@@ -36,20 +36,23 @@ const schemas = {
   ),
   sellers: object({ _id: str, name: str }),
   products: {
-    ...object({
-      _id: str,
-      seller: str,
-      name: str,
-      description: str,
-      category,
-      attributes: {
-        bsonType: "object",
-        minProperties: 1,
-        additionalProperties: str,
+    ...object(
+      {
+        _id: str,
+        seller: str,
+        name: str,
+        description: str,
+        category,
+        attributes: {
+          bsonType: "object",
+          minProperties: 1,
+          additionalProperties: str,
+        },
+        images: list(str, 8),
+        variants: list(object(variant), 10),
       },
-      images: list(str, 8),
-      variants: list(object(variant), 10),
-    }),
+      { embedding: list({ bsonType: ["double", "int"] }, 256, 256) },
+    ),
     oneOf: categories.map((key) => ({
       properties: {
         category: { enum: [key] },

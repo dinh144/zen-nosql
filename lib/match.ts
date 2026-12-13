@@ -1,0 +1,83 @@
+import type { Line, Slot } from "./model.ts";
+export type Offer = Line & { available: number; score: number };
+export type SetSlot = Slot & { offers: Offer[] };
+export const totalPrice = (items: Line[]) =>
+  items.reduce((n, o) => n + o.price * o.qty, 0);
+function available(items: Offer[]) {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const count = (counts.get(item.sku) ?? 0) + 1;
+    if (count > item.available) return false;
+    counts.set(item.sku, count);
+  }
+  return true;
+}
+export function solve(
+  slots: SetSlot[],
+  pins: (Offer | null)[],
+  budget: number,
+) {
+  const groups = slots.map(({ offers }, i) => (pins[i] ? [pins[i]!] : offers));
+  if (groups.some((g) => !g.length)) return [];
+  if (groups.reduce((n, g) => n * g.length, 1) <= 4096) {
+    let best: Offer[] = [],
+      score = -Infinity,
+      cost = Infinity;
+    function visit(items: Offer[], value: number, price: number) {
+      if (items.length === groups.length) {
+        const fits = price <= budget;
+        if (
+          (fits && (value > score || (value === score && price < cost))) ||
+          (!fits && cost > budget && price < cost)
+        ) {
+          best = items.slice();
+          cost = price;
+          score = fits ? value : -Infinity;
+        }
+        return;
+      }
+      for (const o of groups[items.length]) {
+        items.push(o);
+        if (available(items)) visit(items, value + o.score, price + o.price);
+        items.pop();
+      }
+    }
+    visit([], 0, 0);
+    return best;
+  }
+  // Reserve locks first. Greedily match, then repair by the least score lost per dong saved.
+  const items: Offer[] = [];
+  const order = groups
+    .map((_, i) => i)
+    .sort((i, j) => groups[i].length - groups[j].length);
+  for (const i of order) {
+    const item = groups[i].find((o) =>
+      available([...items.filter(Boolean), o]),
+    );
+    if (!item) return [];
+    items[i] = item;
+  }
+  while (totalPrice(items) > budget) {
+    let loss = Infinity,
+      swap: Offer | undefined,
+      index = -1;
+    items.forEach((old, i) => {
+      for (const o of groups[i]) {
+        const saving = old.price - o.price;
+        const delta = (old.score - o.score) / saving;
+        if (
+          saving > 0 &&
+          delta < loss &&
+          available(items.map((v, j) => (i === j ? o : v)))
+        ) {
+          loss = delta;
+          swap = o;
+          index = i;
+        }
+      }
+    });
+    if (!swap) break;
+    items[index] = swap;
+  }
+  return items;
+}

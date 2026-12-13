@@ -1725,3 +1725,25 @@ dialog .buy {
 .live legend {
   font-weight: 700;
 }
+.live .products {
+  overflow: auto;
+  padding: 4px;
+  grid-auto-rows: minmax(190px, 1fr);
+}
+.live .products .product {
+  min-height: 174px;
+}
+.live .offer .name {
+  overflow-wrap: anywhere;
+}
+.live .studio:has(.source) {
+  min-height: 850px;
+}
+@media (max-width: 900px) {
+  .live .products {
+    overflow: visible;
+  }
+  .live .products .product {
+    min-height: 165px;
+  }
+}

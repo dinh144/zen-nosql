@@ -7,6 +7,7 @@ export async function signOut() {
   await logout();
 }
 import { mkdir, writeFile, unlink } from "node:fs/promises";
+import { retrieve } from "../lib/search";
 import { current } from "../lib/auth";
 import { scenes, usage } from "../lib/db";
 import { normalize, detect, parseSlots } from "../lib/vision";
@@ -50,11 +51,12 @@ export async function correct(id: string, slots: Slot[]) {
   const user = await current("buyer");
   if (!user || typeof id !== "string") return null;
   try {
-    return await scenes.findOneAndUpdate(
+    const scene = await scenes.findOneAndUpdate(
       { _id: id, buyer: user._id },
       { $set: { slots: parseSlots(slots) } },
       { returnDocument: "after" },
     );
+    return scene ? { scene, ...(await retrieve(scene.slots)) } : null;
   } catch {
     return null;
   }

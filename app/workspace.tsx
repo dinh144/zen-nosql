@@ -15,43 +15,26 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import { slots } from "./proto/fixture.json";
+import { solve, totalPrice, type Offer, type SetSlot } from "../lib/match";
 import { UserRound } from "lucide-react";
 import Editor from "./editor";
 import { labels as names, type Scene } from "../lib/model";
 import { upload, signIn, signOut } from "./actions";
 import type { Account } from "../lib/model";
 
-type Offer = (typeof slots)[number]["offers"][number];
 const money = (value: number) =>
   new Intl.NumberFormat("vi-VN").format(value) + " ₫";
-const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-
-function match(budget: number, pins: (Offer | null)[]) {
-  const items = slots.map(
-    ({ offers }, i) => pins[i] ?? offers[offers.length - 1],
-  );
-  let left = budget - sum(items.map((item) => item.price));
-  // Reserve every minimum first, then spend spare cash on the closest matches.
-  for (const tier of [1, 0]) {
-    slots.forEach(({ offers }, i) => {
-      const extra = offers[tier].price - items[i].price;
-      if (!pins[i] && extra <= left) {
-        items[i] = offers[tier];
-        left -= extra;
-      }
-    });
-  }
-  return items;
-}
-
 export default function Workspace({
   account,
   latest,
+  sample,
 }: {
   account: Account | null;
   latest: Scene | null;
+  sample: SetSlot[];
 }) {
+  const [slots, setSlots] = useState(sample);
+  const [hybrid, setHybrid] = useState(false);
   const [scene, setScene] = useState(latest);
   const [editing, setEditing] = useState(!!latest);
   const [busy, setBusy] = useState(false);
@@ -67,15 +50,15 @@ export default function Workspace({
   const [labels, setLabels] = useState(true);
   const [budget, setBudget] = useState(4000000);
   const [pins, setPins] = useState<(Offer | null)[]>([
-    slots[0].offers[0],
+    slots[0].offers[0] ?? null,
     null,
     null,
     null,
   ]);
   const review = useRef<HTMLDialogElement>(null);
   const t = (vi: string, en: string) => (lang ? en : vi);
-  const items = match(budget, pins);
-  const total = sum(items.map((item) => item.price));
+  const items = solve(slots, pins, budget);
+  const total = totalPrice(items);
   const toggle = (index: number) =>
     setPins(
       pins.map((pin, i) => (index === i ? (pin ? null : items[i]) : pin)),
@@ -83,7 +66,7 @@ export default function Workspace({
   const pinText = (i: number) =>
     (pins[i] ? t("Bỏ ghim", "Unpin") : t("Ghim", "Pin")) +
     " " +
-    slots[i].label[lang];
+    names[slots[i].category][lang];
   const heading = t("Phối góc làm việc", "Desk builder");
   const hint = t(
     "Ghim món bạn thích, kéo ngân sách để đổi các món còn lại.",
@@ -150,10 +133,11 @@ export default function Workspace({
             className={"tag tag" + i}
             aria-label={pinText(i)}
             aria-pressed={!!pins[i]}
+            disabled={!items.length && !pins[i]}
             onClick={() => toggle(i)}
           >
             <Pin size={14} fill={pins[i] ? "currentColor" : "none"} />
-            {slot.label[lang]}
+            {names[slot.category][lang]}
             <i />
           </button>
         ))}
@@ -163,7 +147,7 @@ export default function Workspace({
     <Slider.Root
       className="budget"
       min={1000000}
-      max={5000000}
+      max={scene ? 12000000 : 5000000}
       step={50000}
       value={budget}
       onValueChange={setBudget}
@@ -181,7 +165,7 @@ export default function Workspace({
       </Slider.Control>
       <div className="split limits">
         <span>{money(1000000)}</span>
-        <span>{money(5000000)}</span>
+        <span>{money(scene ? 12000000 : 5000000)}</span>
       </div>
     </Slider.Root>
   );
@@ -189,15 +173,14 @@ export default function Workspace({
     <div key={i} className={"product product" + i} data-pinned={!!pins[i]}>
       <motion.div
         className="offer"
-        key={item.id}
+        key={item.sku}
         initial={{ opacity: 0, x: 18, scale: 0.95 }}
         animate={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0 }}
         transition={{ duration: 0.2 }}
       >
-        <img src={"/item-" + item.id + ".webp"} alt="" />
+        <img src={item.image} alt="" />
         <div className="name">
-          {slots[i].label[lang]} {item.name}
-          <small>{item.detail[lang]}</small>
+          {names[slots[i].category][lang]} {item.name}
         </div>
         <b>{money(item.price)}</b>
       </motion.div>
@@ -205,6 +188,7 @@ export default function Workspace({
         className="icon pin"
         aria-pressed={!!pins[i]}
         aria-label={pinText(i)}
+        disabled={!items.length && !pins[i]}
         onClick={() => toggle(i)}
       >
         <Pin size={17} fill={pins[i] ? "currentColor" : "none"} />
@@ -219,10 +203,12 @@ export default function Workspace({
       </div>
       <button
         className="buy"
-        disabled={total > budget}
+        disabled={!items.length || total > budget}
         onClick={() => review.current?.showModal()}
       >
-        {total > budget ? (
+        {!items.length ? (
+          t("Hết hàng", "Unavailable")
+        ) : total > budget ? (
           t("Thiếu ", "Short by ") + money(total - budget)
         ) : (
           <>
@@ -322,7 +308,7 @@ export default function Workspace({
                     "Không đọc được ảnh. Thử ảnh bàn JPG, PNG hoặc WebP dưới 5 MB.",
                     "Could not read photo. Try a desk JPG, PNG or WebP under 5 MB.",
                   )
-                : scene
+                : scene && editing
                   ? t(
                       "Kiểm tra nhãn trước khi phối.",
                       "Review the labels before matching.",
@@ -334,6 +320,8 @@ export default function Workspace({
                 className="link"
                 onClick={() => {
                   setScene(null);
+                  setSlots(sample);
+                  setPins(sample.map(() => null));
                   setEditing(false);
                 }}
               >
@@ -348,25 +336,36 @@ export default function Workspace({
                 key={scene._id}
                 scene={scene}
                 lang={lang}
-                onSave={(s) => {
+                onSave={(s, groups, fused) => {
+                  setSlots(groups);
+                  setPins(groups.map(() => null));
+                  setHybrid(fused);
                   setScene(s);
                   setEditing(false);
                 }}
               />
-            ) : scene ? (
-              <button className="buy" onClick={() => setEditing(true)}>
-                {t("Đã lưu · Sửa nhãn", "Saved · Edit labels")}
-              </button>
             ) : (
               <>
                 <div className="boardTitle">
                   <h2>{t("Bộ sản phẩm", "Your set")}</h2>
+                  {scene && (
+                    <button className="link" onClick={() => setEditing(true)}>
+                      {t("Sửa nhãn", "Edit labels")}
+                    </button>
+                  )}
                   <span>
                     <Pin size={14} />
                     {pins.filter(Boolean).length} {t("đã ghim", "pinned")}
                   </span>
                 </div>
                 <div className="products">{products}</div>
+                {scene && (
+                  <small>
+                    {hybrid
+                      ? t("Từ khóa + ngữ nghĩa", "Keyword + semantic")
+                      : t("Chỉ từ khóa", "Text search only")}
+                  </small>
+                )}
                 {slider}
                 {checkout}
               </>
@@ -461,9 +460,9 @@ export default function Workspace({
           </div>
           {items.map((item, i) => (
             <div className="split line" key={i}>
-              <img src={"/item-" + item.id + ".webp"} alt="" />
+              <img src={item.image} alt="" />
               <span>
-                {slots[i].label[lang]} {item.name}
+                {names[slots[i].category][lang]} {item.name}
               </span>
               <b>{money(item.price)}</b>
             </div>

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { categories, labels, type Scene } from "../lib/model";
+import type { SetSlot } from "../lib/match";
 import { correct } from "./actions";
 export default function Editor({
   scene,
@@ -9,9 +10,10 @@ export default function Editor({
 }: {
   scene: Scene;
   lang: number;
-  onSave: (scene: Scene) => void;
+  onSave: (scene: Scene, groups: SetSlot[], hybrid: boolean) => void;
 }) {
   const t = (vi: string, en: string) => (lang ? en : vi);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   return (
     <form
@@ -22,8 +24,10 @@ export default function Editor({
           attributes: String(data.get("a" + i)),
           uncertain: false,
         }));
+        setLoading(true);
         const updated = await correct(scene._id, slots);
-        if (updated) onSave(updated);
+        setLoading(false);
+        if (updated) onSave(updated.scene, updated.groups, updated.hybrid);
         else setError(true);
       }}
     >
@@ -61,7 +65,11 @@ export default function Editor({
           {t("Không thể lưu. Hãy thử lại.", "Could not save. Try again.")}
         </p>
       )}
-      <button className="buy">{t("Lưu nhãn", "Save labels")}</button>
+      <button disabled={loading} className="buy">
+        {loading
+          ? t("Đang tìm…", "Searching…")
+          : t("Lưu và phối", "Save and match")}
+      </button>
     </form>
   );
 }

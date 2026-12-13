@@ -21,6 +21,7 @@ export type User = Account & {
 };
 export type Variant = { sku: string; price: number };
 export type Product = {
+  embedding?: number[];
   _id: string;
   seller: string;
   name: string;
