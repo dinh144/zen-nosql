@@ -1,9 +1,27 @@
 import { defineConfig } from "@playwright/test";
+
+const stripe = process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_");
+const local = "http://127.0.0.1:4417";
+const hosted = "http://127.0.0.1:4419";
+
 export default defineConfig({
   testDir: "e2e",
-  use: { baseURL: "http://127.0.0.1:4417" },
-  webServer: {
-    command: "pnpm start -H 127.0.0.1 -p 4417",
-    url: "http://127.0.0.1:4417",
-  },
+  workers: 1,
+  use: { baseURL: local },
+  webServer: [
+    {
+      command: "pnpm start -H 127.0.0.1 -p 4417",
+      url: local,
+      env: { STRIPE_SECRET_KEY: "", APP_URL: local },
+    },
+    ...(stripe ? [{
+      command: "pnpm start -H 127.0.0.1 -p 4419",
+      url: hosted,
+      env: {
+        STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY!,
+        STRIPE_WEBHOOK_SECRET: "whsec_zen_playwright_local_fixture",
+        APP_URL: hosted,
+      },
+    }] : []),
+  ],
 });

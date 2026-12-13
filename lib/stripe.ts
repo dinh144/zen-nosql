@@ -66,7 +66,7 @@ export async function stripeSession(order: Order) {
     success_url: origin + "/paid?id={CHECKOUT_SESSION_ID}",
     cancel_url: origin,
     expires_at: String(expiry),
-    "payment_method_types[0]": "card",
+    "allowed_payment_method_types[0]": "card",
   });
   order.lines.forEach((l, i) => {
     const key = "line_items[" + i + "]";
@@ -129,4 +129,19 @@ export async function expiredStripeState(order: Order): Promise<"paid" | "expire
     pending ||= data.status !== "expired";
   }
   return pending ? null : "expired";
+}
+
+export async function reconcileStripeEvent(type: string, id: string) {
+  if (!stripeReady || !sessionId.test(id) ||
+    (type !== "checkout.session.completed" && type !== "checkout.session.expired"))
+    return;
+  const data = await stripe<StripeSession>("/" + id);
+  const order = await orders.findOne({ _id: data.client_reference_id });
+  if (!order || !matches(data, order) || (order.stripeSession && order.stripeSession !== id))
+    return;
+  if (type === "checkout.session.completed" && data.payment_status === "paid") {
+    await settle(order.buyer, order._id, "paid");
+  } else if (type === "checkout.session.expired" && data.status === "expired") {
+    await settle(order.buyer, order._id, "expired");
+  }
 }
