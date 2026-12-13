@@ -20,7 +20,7 @@ export function parseQuestion(value: unknown) {
 }
 
 const words = (text: string) => text.toLowerCase().normalize("NFD")
-  .replace(/\p{M}/gu, "").replace(/đ/g, "d").match(/[a-z0-9]+/g) ?? [];
+  .replace(/\p{M}/gu, "").replace(/đ/g, "d").match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) ?? [];
 
 const queryWords = new Set(words(
   "cho toi minh xem tim hay co nao cac mot san pham trong ket qua tim kiem danh muc cua ve " +
@@ -28,9 +28,14 @@ const queryWords = new Set(words(
   "which show me find list what is are the a an of for with and price cost stock available sku finish width depth",
 ));
 
-function relevant(item: Citation, category: Category, question: string) {
-  if (item.category !== category) return false;
+function matchingVariants(item: Citation, category: Category, question: string) {
+  if (item.category !== category) return [];
   const query = words(question);
+  const feature = features[category];
+  if (query.some((word) => word === "rong" || word === "width") &&
+      (feature !== "width" || !item.attributes.width)) return [];
+  if (query.some((word) => word === "sau" || word === "depth") &&
+      (feature !== "depth" || !item.attributes.depth)) return [];
   const topic = new Set(words(labels[category].join(" ")));
   const asksStock = /\b(ton kho|con hang|in stock|available)\b/.test(query.join(" "));
   const budget = /\b(duoi|under) (\d+) (dong|vnd)\b/.exec(query.join(" "));
@@ -42,7 +47,7 @@ function relevant(item: Citation, category: Category, question: string) {
     [item.attributes.finish, item.attributes[features[category]]].filter(Boolean).join(" "),
   ));
   // All hard conditions must hold for one variant, including exact SKU when supplied.
-  return item.variants.some((variant) => {
+  return item.variants.filter((variant) => {
     const sku = variant.sku.toLowerCase();
     return (!asksStock || (variant.available ?? 0) > 0) &&
       (!budget || variant.price < Number(budget[2])) &&
@@ -59,9 +64,12 @@ export function groundedAnswer(raw: unknown, evidence: Citation[], category: Cat
       !raw.indices.every((index) => Number.isInteger(index) && index >= 0 && index < evidence.length))
     return abstain;
   const citations: Citation[] = [...new Map<string, Citation>(raw.indices.map((index: number) => [evidence[index]._id, evidence[index]])).values()];
-  if (!citations.every((item) => relevant(item, category, question))) return abstain;
+  const matches = citations.map((item) => ({
+    ...item, variants: matchingVariants(item, category, question),
+  }));
+  if (matches.some((item) => !item.variants.length)) return abstain;
   return {
     answer: "Đây là thông tin có trong danh mục cho câu hỏi của bạn.",
-    citations,
+    citations: matches,
   };
 }

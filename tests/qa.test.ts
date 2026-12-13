@@ -12,6 +12,27 @@ const answerFor = (selection: unknown, records = evidence) =>
 
 afterEach(() => vi.unstubAllEnvs());
 
+test("a desk depth cannot substantiate a width claim", () => {
+  const desk: Citation = { ...evidence[0], category: "desk", attributes: { finish: "oak", depth: "80 cm" } };
+  const ask = (question: string) => groundedAnswer({ indices: [0] }, [desk], "desk", question);
+  expect(ask("Desk width 80 cm").answer).toBe(insufficient);
+  expect(ask("Bàn chiều rộng 80 cm").answer).toBe(insufficient);
+  expect(ask("Desk depth 80 cm").citations).toEqual([desk]);
+  expect(ask("Desk depth 60 cm").answer).toBe(insufficient);
+});
+
+test("the citation link names a variant satisfying every constraint", () => {
+  const sold = { sku: "G54", price: 340000, available: 0 };
+  const stocked = { sku: "G54-L", price: 390000, available: 2 };
+  const item = { ...evidence[0], variants: [sold, stocked] };
+  const ask = (q: string) => groundedAnswer({ indices: [0] }, [item], "lamp", q);
+  expect(ask("SKU G54-L").citations[0].variants).toEqual([stocked]);
+  expect(ask("Lamp in stock").citations[0].variants).toEqual([stocked]);
+  expect(ask("SKU G54 in stock").answer).toBe(insufficient);
+  expect(ask("Lamp in stock under 360000 VND").answer).toBe(insufficient);
+  expect(item.variants).toEqual([sold, stocked]);
+});
+
 test("only trusted records supply answer prices, SKUs, stock and sellers", () => {
   const reply = answerFor({ indices: [0] });
   expect(reply.citations).toEqual(evidence);
