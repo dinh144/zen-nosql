@@ -259,6 +259,9 @@ export default function Workspace({
     "Ghim món bạn thích, kéo ngân sách để đổi các món còn lại.",
     "Pin your favorites, then adjust the budget to swap the rest.",
   );
+  const swapped = edited?.slots === slots && edited.pins === pins && edited.budget === budget
+    ? items.filter((item, i) => edited.undo?.items[i] && edited.undo.items[i].sku !== item.sku) : [];
+
   const photo = (
     <div className={"photo" + (scene ? " uploaded" : "")}>
       {scene ? (
@@ -303,6 +306,14 @@ export default function Workspace({
             "Oak desk by a window with an orange lamp, riser, headphones and keyboard.",
           )}
         />
+      )}
+      {swapped.length > 0 && (
+        <div className="photo-swaps">
+          <strong>{t("Đã đổi trong bộ", "Changed in your set")}</strong>
+          {swapped.map((item) => (
+            <span key={item.sku}><img src={item.image} alt="" />{item.name}</span>
+          ))}
+        </div>
       )}
       <div className="photoTools">
         <span>
@@ -409,7 +420,7 @@ export default function Workspace({
             {t("Tìm món rẻ hơn", "Find a cheaper item")}
           </button>
           <button className="link" disabled={editBusy} onClick={() => requestSwap(i, "replace")} data-secondary>
-            {t("Đổi món này", "Replace this item")}
+            {t("Chọn món khác", "Choose a different item")}
           </button>
         </div>
       )}
@@ -646,6 +657,7 @@ export default function Workspace({
                         : t("Gợi ý dựa trên mô tả", "Matched by description")}
                     </small>
                   )}
+                  <div className="studio-purchase" data-assistant={inlineEdits || textEdits || catalogueQa}>{slider}{checkout}</div>
                   {(inlineEdits || textEdits || catalogueQa) && (
                     <div className="set-edit-status">
                       {catalogueQa && <Link className="catalogue-back" href={dark ? "/catalogue?theme=dark" : "/catalogue"}>
@@ -705,6 +717,11 @@ export default function Workspace({
                             {preview.budget !== undefined && preview.budget >= totalPrice(preview.next) && (
                               <small>{t("Còn ", "Remaining ")}{money(preview.budget - totalPrice(preview.next))}</small>
                             )}
+                            {totalPrice(preview.previous) !== totalPrice(preview.next) && (
+                              <small>{t("Chênh lệch ", "Difference ")}
+                                {totalPrice(preview.next) > totalPrice(preview.previous) ? "+" : "−"}{money(Math.abs(totalPrice(preview.next) - totalPrice(preview.previous)))}
+                              </small>
+                            )}
                             <small><Pin size={12} />{t("Giữ nguyên món đã ghim", "Pins stay unchanged")}</small>
                           </div>
                           <div className="set-edit-controls">
@@ -727,7 +744,7 @@ export default function Workspace({
                       )}
                     </div>
                   )}
-                  <div className="studio-purchase" data-assistant={inlineEdits || textEdits || catalogueQa}>{slider}{checkout}</div>
+
                 </>
               )}
             </section>

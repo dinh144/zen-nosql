@@ -58,6 +58,7 @@ The demo server uses `ZEN_INLINE_EDITS=1 ZEN_TEXT_EDITS=1 ZEN_CATALOGUE_QA=1`. C
 | 10 | — | — | — | — | `/tmp/zen-judge/round-10/`, `judge.log` |
 | 11 | 6 | 5 | 8 | 5 | `/tmp/zen-judge/round-11/`, `judge.log` |
 | 12 | 7 | 6 | 8 | 6 | `/tmp/zen-judge/round-12/`, `judge.log` |
+| 13 | 7 | 6 | 8 | 7 | `/tmp/zen-judge/round-13/`, `judge-retry.md` |
 
 Astra flagged overlapping cards, a detached Angle Lamp, and indistinguishable evidence links. The next iteration separates card controls from offers, shows both versions of changed items and totals, and anchors the Angle Lamp to the recommendation. Catalogue citations include images, sellers, SKUs, price and stock. Round 10 hit HTTP 429. It does not count toward the stop rule of all four scores at least 9 or two consecutive scored rounds without improvement.
 

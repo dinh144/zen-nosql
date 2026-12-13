@@ -57,12 +57,13 @@ export default function CatalogueQuestion() {
           {(pending || result) && <ZenMark state={pending ? "reading" : result?.citations.length ? "success" : "idle"} />}
           {pending ? "Đang tra danh mục…" : result?.answer}
         </p>
+      {pending && <div className="catalogue-records catalogue-loading" aria-hidden="true"><span /><span /><span /></div>}
       {result && result.citations.length > 0 && (
         <>
           {!result.hybrid && <p>Kết quả tìm theo từ khóa.</p>}
           <ul aria-label="Nguồn trong danh mục">
             {result.citations.map((item, index) => (
-              <li key={item._id}><a href={"#nguon-" + index}><span>{index + 1}</span>{item.name} · {item.variants[0]?.sku}<ArrowDownRight /></a></li>
+              <li key={item._id}><a href={"#nguon-" + index}><span>{index + 1}</span>{item.name} · {item.attributes.finish} · {item.variants[0]?.sku}<ArrowDownRight /></a></li>
             ))}
           </ul>
           <div className="catalogue-records">
