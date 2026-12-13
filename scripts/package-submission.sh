@@ -19,7 +19,7 @@ if not root.is_dir() or root.is_symlink():
     raise SystemExit("Expected a real submission directory")
 
 blocked = re.compile(r"(^|/)(?:\.env[^/]*|secrets?(?:\.[^/]*)?|keys?|credentials|\.ssh|\.aws)(?:/|$)|\.(?:key|pem|pfx|p12|jks|kdbx|ppk)$|/(?:id_(?:ed25519|rsa|ecdsa|dsa))$", re.I)
-credentials = re.compile(rb"\b(?:sk_|whsec_)[A-Za-z0-9_-]+|mongodb(?:\+srv)?://[^\s/<>\"']+@|-----BEGIN [A-Z ]*PRIVATE KEY-----", re.I)
+credentials = re.compile(rb"\b(?:sk_|sk-ant-|whsec_)[A-Za-z0-9_-]+|mongodb(?:\+srv)?://[^\s/<>\"']+@|-----BEGIN [A-Z ]*PRIVATE KEY-----", re.I)
 def reject(name):
     raise SystemExit("Refusing submission containing possible secret in " + name)
 
