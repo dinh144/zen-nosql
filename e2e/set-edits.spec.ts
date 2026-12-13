@@ -8,6 +8,8 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
     await expect(cheaper).toHaveCount(0);
     return;
   }
+  const changed = page.getByRole("list", { name: "Món thay đổi" });
+  await expect(changed).toContainText(/Nấm.*790\.000.*Trăng.*250\.000/);
   await page.getByRole("slider").press("End");
   const total = page.locator(".checkout .total strong");
   const before = await total.innerText();
@@ -18,6 +20,7 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
   await expect(total).toHaveText(before);
   await page.getByRole("button", { name: "Áp dụng thay đổi" }).click();
   await expect(total).not.toHaveText(before);
+  await expect(changed).toContainText(/Nấm.*790\.000.*Trăng.*250\.000/);
   await expect(pinned).toHaveText(fixedName);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
   await expect(total).toHaveText(before);

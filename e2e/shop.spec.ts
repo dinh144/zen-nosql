@@ -74,7 +74,7 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
     (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
   ).toEqual([]);
   await page.locator("fieldset textarea").first().fill("orange dome");
-  await page.click(".board .buy");
+  await page.getByRole("button", { name: "Lưu và phối" }).click();
   await expect(page.getByText("Gợi ý dựa trên mô tả và độ tương đồng")).toBeVisible({
     timeout: 30000,
   });

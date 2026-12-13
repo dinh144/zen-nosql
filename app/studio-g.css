@@ -1,0 +1,312 @@
+.app.studio-g {
+  --bg: var(--g-canvas);
+  --paper: var(--g-surface);
+  --tint: var(--g-raised);
+  --ink: var(--g-ink);
+  --muted: var(--g-muted);
+  --line: var(--g-rule);
+  --accent: var(--g-accent);
+  --btn: #443716;
+  --zen-brand: var(--g-accent);
+  --companion-rail: 0px;
+  position: relative;
+  isolation: isolate;
+  background: #2d241b;
+  padding-inline-end: 0;
+}
+.app.studio-g.dark { --btn: #655121; }
+
+.studio-g > header {
+  position: absolute;
+  z-index: 5;
+  inset: 18px var(--g-edge) auto;
+  border: 0;
+}
+.studio-g > header .nav {
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding: 0;
+  grid-template-columns: 1fr auto 1fr;
+}
+.studio-g > header :is(.tools, nav) {
+  padding: 3px;
+  border: 1px solid var(--g-rule);
+  border-radius: 99px;
+  background: var(--g-glass);
+  backdrop-filter: blur(18px);
+}
+.studio-g > header .brand { color: #fffaf0; font-size: 28px; }
+.studio-g > header .tools { gap: 2px; }
+.studio-g > header a { padding: 8px 12px; border-radius: 99px; }
+.studio-g > header a:hover, .studio-g > header button:hover { background: var(--g-raised); }
+.studio-g .payment-note { position: absolute; z-index: 5; inset: 70px var(--g-edge) auto; width: fit-content; }
+
+.app.studio-g .studio {
+  position: relative;
+  display: grid;
+  grid-template: "intro proposal" 1fr "dock purchase" auto / minmax(0, 1fr) clamp(310px, 26vw, 380px);
+  align-items: end;
+  gap: 14px;
+  width: 100%;
+  height: auto;
+  min-height: 100svh;
+  margin: 0;
+  padding: clamp(118px, 15svh, 155px) var(--g-edge) 24px;
+}
+.app.studio-g .studio:has(.source) {
+  grid-template: "intro proposal" auto "photo proposal" 1fr "dock purchase" auto / minmax(0, 1fr) clamp(310px, 33vw, 465px);
+  padding-top: 82px;
+}
+.app.studio-g .studio[data-editing=true] { align-items: start; }
+.app.studio-g .studio .intro {
+  grid-area: intro;
+  z-index: 2;
+  align-self: start;
+  justify-self: start;
+  width: min(100%, 470px);
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  color: #fffaf0;
+}
+.studio-g .intro h1 {
+  max-width: 9ch;
+  font: 650 clamp(51px, 6.3vw, 96px)/1 "Plus Jakarta Sans Variable", sans-serif;
+  letter-spacing: -.065em;
+  text-shadow: 0 2px 26px #110b06c4;
+}
+.studio-g .intro p {
+  width: fit-content;
+  max-width: 34ch;
+  color: inherit;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #1c150def;
+}
+.studio-g .studio:has(.source) { background: #2d241b; }
+.studio-g .studio:has(.source) .intro h1 { max-width: none; font-size: clamp(30px, 4vw, 53px); }
+.studio-g .studio:has(.source) .intro p { max-width: none; }
+
+.studio-g .studio-g-photo-actions { display: inline-flex; margin-top: 10px; }
+.app.studio-g .intro button, .app.studio-g .photoTools > * {
+  min-height: 44px;
+  border: 1px solid #fff8e768;
+  border-radius: 99px;
+  background: #20190ff0;
+  color: #fffaf0;
+}
+.app.studio-g .intro button { padding-inline: 13px; font-weight: 750; }
+.studio-g .intro > button { margin-top: 8px; }
+.studio-g .studio-g-photo-actions svg { width: 17px; height: 17px; }
+
+.app.studio-g .studio .photo:not(.uploaded) {
+  position: absolute;
+  inset: 0;
+  grid-area: auto;
+  align-self: stretch;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  border-radius: 0;
+  aspect-ratio: auto;
+  background: #2d241b;
+  container-type: size;
+  z-index: 0;
+}
+.studio-g .photo:not(.uploaded)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(104deg, #100b08eb, #100b0880 29%, transparent 60%),
+    linear-gradient(0deg, #14100be6, transparent 36%, transparent 78%, #15100c8c);
+}
+.studio-g .desk { object-position: center bottom; }
+.app.studio-g .photoTools {
+  z-index: 3;
+  inset: 78px var(--g-edge) auto auto;
+  width: fit-content;
+  color: #fffaf0;
+}
+.app.studio-g .photoTools .icon { width: 44px; height: 44px; }
+.app.studio-g .photo .dir-g-marker {
+  translate: -50% -50%;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #fff9e5a3;
+  border-radius: 50%;
+  background: #241d15ef;
+  color: #fff9e5;
+}
+.app.studio-g .photo:not(.uploaded) .dir-g-marker {
+  --stage-width: max(100cqw, 150cqh);
+  --stage-height: max(100cqh, 66.667cqw);
+  left: clamp(22px, calc(50% + var(--stage-width) * var(--marker-x)), calc(100% - 22px));
+  top: clamp(22px, calc(100% - var(--stage-height) * var(--marker-bottom)), calc(100% - 22px));
+}
+.app.studio-g .photo .dir-g-marker:is([aria-pressed=true], [data-selected=true], :hover) { background: #fbe58f; color: #231a0b; }
+.app.studio-g .studio .photo.uploaded {
+  grid-area: photo;
+  align-self: start;
+  width: 100%;
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+}
+.app.studio-g .uploaded .source { width: fit-content; margin: auto; }
+.app.studio-g .uploaded .source img { width: auto; max-height: min(55svh, 570px); }
+.app.studio-g .uploaded .photoTools { inset: 8px 8px auto auto; }
+
+.app.studio-g .studio .board {
+  display: contents;
+}
+.studio-g .studio-g-set { min-width: 0; padding: 12px; }
+.studio-g .boardTitle { min-width: 0; flex-wrap: wrap; }
+.studio-g .dir-g-dock-top { align-items: start; gap: 16px; }
+.studio-g .budget { width: min(55%, 320px); touch-action: pan-y; }
+.studio-g .budget strong { font-size: 15px; }
+.studio-g .budget .control { height: 26px; touch-action: pan-y; }
+.studio-g .budget .track { background: var(--g-line); }
+.studio-g .budget .thumb { background: var(--g-surface); border-color: var(--g-accent); }
+.studio-g .studio-budget-feedback { margin-block: 3px; }
+.app.studio-g .board .products {
+  grid-template: none / none;
+  grid-auto-rows: auto;
+  grid-auto-columns: minmax(164px, 1fr);
+  overflow-x: auto;
+  padding: 6px 4px;
+}
+.app.studio-g .board .product {
+  display: grid;
+  align-content: start;
+  align-items: stretch;
+  min-height: 0;
+  padding: 8px;
+  gap: 4px;
+  border: 1px solid var(--g-rule);
+  border-radius: 12px;
+  background: var(--g-surface);
+  scroll-snap-align: start;
+}
+.app.studio-g .board .product[data-pinned=true] { background: var(--g-selected); }
+.app.studio-g .board .offer {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  height: auto;
+  min-height: 48px;
+  align-content: start;
+  align-items: start;
+  gap: 3px 7px;
+  margin: 0;
+  padding-inline-end: 36px;
+}
+.app.studio-g .board .offer img {
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  grid-row: span 2;
+  border-radius: 6px;
+  background: #ede8dc;
+}
+.app.studio-g .board .offer .name { font-size: 12px; overflow-wrap: anywhere; }
+.app.studio-g .board .offer b { margin-inline: 0; font-size: 12px; }
+.app.studio-g .board .pin { position: absolute; inset: 6px 6px auto auto; margin: 0; }
+.app.studio-g .board .set-edit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: start;
+}
+.studio-g .product .set-edit-controls .link { min-height: 32px; font-size: 12px; }
+
+.app.studio-g .board .dir-g-proposal {
+  align-self: start;
+  min-width: 0;
+  max-height: 51svh;
+  margin: 0;
+  overflow: auto;
+}
+.app.studio-g .board .studio-g-review { max-height: none; }
+.studio-g .studio-g-review form { margin: 0; }
+.studio-g .studio-g-assistant .zen-status { margin-block: 6px; }
+.studio-g .studio-g-assistant .set-edit-request { margin-bottom: 0; }
+.studio-g .studio-g-assistant .set-edit-request label { margin: 0; }
+.studio-g .studio-g-assistant textarea { flex: 1 0 100%; }
+.studio-g .studio-g-changes { display: grid; gap: 7px; margin-top: 8px; }
+.studio-g .studio-g-changes li {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  padding: 7px;
+  border: 1px solid var(--g-rule);
+  border-radius: 10px;
+  background: var(--g-raised);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.studio-g .studio-g-changes li div { gap: 2px; }
+.studio-g .studio-g-changes li div:only-child { grid-column: 1 / -1; }
+.studio-g .studio-g-changes li img { background: #ede8dc; border-radius: 6px; }
+.studio-g .studio-g-changes .studio-g-swap-arrow { grid-column: auto; font-size: 16px; }
+
+.app.studio-g .board .checkout {
+  position: sticky;
+  inset: auto 0 0;
+  display: flex;
+  margin: 0;
+  padding: 11px 13px;
+}
+.studio-g .checkout .total { display: grid; gap: 0; }
+.studio-g .checkout .total span { color: var(--g-muted); font-size: 12px; }
+.app.studio-g .checkout .buy {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 99px;
+  background: var(--g-accent);
+  color: var(--g-on-accent);
+  font-size: 13px;
+}
+.studio-g .zen-companion { z-index: 4; }
+.studio-g > .zen-companion { right: 0; }
+
+@media (max-width: 900px) {
+  .studio-g > header { inset-block-start: 8px; }
+  .studio-g > header .nav { gap: 3px; }
+  .studio-g > header .brand { gap: 3px; }
+  .studio-g > header .brand .zen-mark { width: 24px; height: 24px; }
+  .studio-g > header .studio-g-catalogue-link { padding-inline: 7px; font-size: 11px; text-align: center; }
+  .studio-g > header .tools button { width: 38px; min-width: 38px; min-height: 38px; }
+  .app.studio-g .studio, .app.studio-g .studio:has(.source) {
+    grid-template: "photo" minmax(320px, auto) "dock" auto "proposal" auto "purchase" auto / minmax(0, 1fr);
+    align-content: start;
+    gap: 0;
+    padding: 0;
+  }
+  .app.studio-g .studio:has(.source) {
+    grid-template: "intro" auto "photo" auto "dock" auto "proposal" auto "purchase" auto / minmax(0, 1fr);
+    padding-top: 64px;
+  }
+  .app.studio-g .studio .photo:not(.uploaded) {
+    grid-area: photo;
+    position: relative;
+    min-height: clamp(320px, 85vw, 480px);
+  }
+  .app.studio-g .studio .intro { grid-area: photo; padding: 74px var(--g-edge) 13px; width: 100%; pointer-events: none; }
+  .app.studio-g .studio:has(.source) .intro { grid-area: intro; padding: 4px var(--g-edge) 13px; }
+  .app.studio-g .intro button { pointer-events: auto; }
+  .studio-g .intro h1 { font-size: clamp(37px, 6.4vw, 60px); }
+  .studio-g .intro p { max-width: min(100%, 36ch); font-size: 12px; }
+  .app.studio-g .photo:not(.uploaded) .photoTools { inset: auto var(--g-edge) 13px auto; }
+  .studio-g .photo:not(.uploaded) .tag3 { margin-top: 12px; }
+  .studio-g .studio-g-set { margin-top: -6px; border-radius: 18px 18px 0 0; }
+  .studio-g .dir-g-dock-top { flex-wrap: wrap; gap: 5px; }
+  .studio-g .budget { width: 100%; }
+  .app.studio-g .board .dir-g-proposal { max-height: none; margin: 10px var(--g-edge); }
+  .app.studio-g .board .checkout { border-radius: 0; }
+}
+@media (max-width: 375px) {
+  .studio-g > header .tools button { width: 32px; min-width: 32px; }
+  .studio-g > header .brand { font-size: 22px; }
+}

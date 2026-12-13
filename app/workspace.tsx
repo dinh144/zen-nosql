@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type CSSProperties } from "react";
 import { Slider } from "@base-ui/react/slider";
 import { motion, MotionConfig } from "motion/react";
 import {
@@ -15,6 +15,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { solve, totalPrice, type Offer, type SetSlot } from "../lib/match";
+import { swapOffer } from "../lib/set-edits";
 import { UserRound } from "lucide-react";
 import Overview from "./report";
 import type { Report } from "../lib/reports";
@@ -22,9 +23,13 @@ import Editor from "./editor";
 import { labels as names, type Scene } from "../lib/model";
 import { upload, signIn, signOut } from "./actions";
 import Bag from "./cart";
+import "./dir-g/dir-g.css";
+import "./studio-g.css";
 import { editSetInline, editSetText } from "./set-actions";
 import { ZenMark, ZenCompanion, type ZenState } from "./zen-mark";
 import type { Account, Variant } from "../lib/model";
+
+const samplePins = [[15, 54], [49, 62], [85, 59], [48, 75]];
 
 const money = (value: number) =>
   new Intl.NumberFormat("vi-VN").format(value) + " ₫";
@@ -38,6 +43,7 @@ export default function Workspace({
   inlineEdits,
   textEdits,
   catalogueQa,
+  initialDark,
 }: {
   account: Account | null;
   report: Report | null;
@@ -47,6 +53,7 @@ export default function Workspace({
   inlineEdits: boolean;
   textEdits: boolean;
   catalogueQa: boolean;
+  initialDark: boolean;
   payment: "paid" | "unverified" | null;
 }) {
   const [slots, setSlots] = useState(sample);
@@ -129,16 +136,13 @@ export default function Workspace({
   const login = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState(false);
   const [lang, setLang] = useState(0);
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(initialDark);
 
   const [labels, setLabels] = useState(true);
   const [budget, setBudget] = useState(4000000);
-  const [pins, setPins] = useState<(Offer | null)[]>([
-    slots[0]?.offers[0] ?? null,
-    null,
-    null,
-    null,
-  ]);
+  const [pins, setPins] = useState<(Offer | null)[]>(() =>
+    sample.map(({ offers }, index) => index === (inlineEdits ? 1 : 0) ? offers[0] ?? null : null),
+  );
   const [bag, setBag] = useState<{ items: Variant[] | null } | null>(null);
   const [afterLogin, setAfterLogin] = useState<"cart" | "buy" | "photo" | null>(
     null,
@@ -261,8 +265,15 @@ export default function Workspace({
     "Ghim món bạn thích, kéo ngân sách để đổi các món còn lại.",
     "Pin your favorites, then adjust the budget to swap the rest.",
   );
-  const swapped = edited?.slots === slots && edited.pins === pins && edited.budget === budget
-    ? items.filter((item, i) => edited.undo?.items[i] && edited.undo.items[i].sku !== item.sku) : [];
+  const appliedFrom = edited?.slots === slots && edited.pins === pins && edited.budget === budget
+    ? edited.undo?.items : undefined;
+  const suggested = inlineEdits && !scene && !preview && !appliedFrom && !editStatus && !pins[0] &&
+    swapOffer(items, slots[0]?.offers ?? [], 0, true, budget);
+  const compared = preview ?? (appliedFrom && { previous: appliedFrom, next: items }) ??
+    (suggested ? { previous: items, next: suggested } : null);
+  const changed = compared?.next.flatMap((item, index) =>
+    item.sku === compared.previous[index]?.sku ? [] : [{ item, previous: compared.previous[index] }]
+  ) ?? [];
 
   const photo = (
     <div className={"photo" + (scene ? " uploaded" : "")}>
@@ -275,9 +286,10 @@ export default function Workspace({
           {labels &&
             scene.slots.map(({ category, box }, i) => (
               <button
-                className="tag"
+                className="tag dir-g-marker"
                 key={i}
                 data-selected={activeSlot === i}
+                aria-label={(i + 1) + " " + names[category][lang]}
                 style={{
                   left:
                     "clamp(20px," +
@@ -309,14 +321,6 @@ export default function Workspace({
           )}
         />
       )}
-      {swapped.length > 0 && (
-        <div className="photo-swaps">
-          <strong>{t("Đã đổi trong bộ", "Changed in your set")}</strong>
-          {swapped.map((item) => (
-            <span key={item.sku}><img src={item.image} alt="" />{item.name}</span>
-          ))}
-        </div>
-      )}
       <div className="photoTools">
         <span>
           <ScanLine size={16} />
@@ -336,18 +340,17 @@ export default function Workspace({
       </div>
       {!scene &&
         labels &&
-        slots.map((slot, i) => (
+        slots.map((_, i) => (
           <button
             key={i}
-            className={"tag tag" + i}
-            aria-label={pinText(i)}
+            className={"tag dir-g-marker tag" + i}
+            style={{ "--marker-x": (samplePins[i][0] - 50) / 100, "--marker-bottom": (100 - samplePins[i][1]) / 100 } as CSSProperties}
+            aria-label={(i + 1) + " · " + pinText(i)}
             aria-pressed={!!pins[i]}
             disabled={!items.length && !pins[i]}
             onClick={() => toggle(i)}
           >
-            <Pin size={14} fill={pins[i] ? "currentColor" : "none"} />
-            {names[slot.category][lang]}
-            <i />
+            <span>{i + 1}</span>
           </button>
         ))}
     </div>
@@ -439,7 +442,7 @@ export default function Workspace({
     </div>
   ));
   const checkout = (
-    <div className="checkout">
+    <div className="checkout dir-g-purchase">
       <div className="total" aria-live="polite">
         <span>{t("Tổng cộng", "Set total")}</span>
         <strong>{money(total)}</strong>
@@ -466,7 +469,8 @@ export default function Workspace({
   return (
     <MotionConfig reducedMotion="user">
       <div
-        className={"app b live" + (dark ? " dark" : "")}
+        className={"app b live" + (report ? "" : " dir-g studio-g") + (dark ? " dark" : "")}
+        data-theme={report ? undefined : dark ? "dark" : "light"}
         data-studio-assistant={!report && (inlineEdits || textEdits || catalogueQa)}
         lang={t("vi", "en")}
         onPointerOver={(e) => {
@@ -500,40 +504,13 @@ export default function Workspace({
                   ? t("Quản trị", "Admin")
                   : t("Bán hàng", "Seller")}
               </strong>
-            ) : (
-              <nav>
-                <input
-                  ref={picker}
-                  hidden
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  aria-label={t("Ảnh bàn", "Desk photo")}
-                  data-zen-photo-ready={photoReady}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!file || busy) return;
-                    if (user?.role === "buyer") void readPhoto(file);
-                    else {
-                      pendingPhoto.current = file;
-                      setAfterLogin("photo");
-                      login.current?.showModal();
-                    }
-                  }}
-                />
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    user
-                      ? picker.current?.click()
-                      : (setAfterLogin("photo"), login.current?.showModal())
-                  }
-                >
-                  {busy ? <ZenMark state="reading" /> : <ScanLine />}
-                  {busy ? t("Đang đọc…", "Reading…") : t("Tải ảnh", "Upload")}
-                </button>
+            ) : catalogueQa ? (
+              <nav aria-label={t("Điều hướng Studio", "Studio navigation")}>
+                <Link href={dark ? "/catalogue?theme=dark" : "/catalogue"} className="studio-g-catalogue-link">
+                  {t("Hỏi về danh mục", "Ask about the catalogue")}
+                </Link>
               </nav>
-            )}
+            ) : <span />}
             <div className="tools">
               {(!user || user.role === "buyer") && (
                 <button
@@ -581,9 +558,42 @@ export default function Workspace({
         {report ? (
           <Overview report={report} lang={lang} />
         ) : (
-          <main className="studio" id="main">
+          <main className="studio" id="main" data-editing={Boolean(scene && editing)}>
+            {photo}
             <div className="intro">
               <h1>{heading}</h1>
+              <div className="studio-g-photo-actions">
+              <input
+                ref={picker}
+                hidden
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-label={t("Ảnh bàn", "Desk photo")}
+                data-zen-photo-ready={photoReady}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file || busy) return;
+                  if (user?.role === "buyer") void readPhoto(file);
+                  else {
+                    pendingPhoto.current = file;
+                    setAfterLogin("photo");
+                    login.current?.showModal();
+                  }
+                }}
+              />
+              <button
+                disabled={busy}
+                onClick={() =>
+                  user
+                    ? picker.current?.click()
+                    : (setAfterLogin("photo"), login.current?.showModal())
+                }
+              >
+                {busy ? <ZenMark state="reading" /> : <ScanLine />}
+                {busy ? t("Đang đọc…", "Reading…") : t("Tải ảnh", "Upload")}
+              </button>
+              </div>
               <p aria-live="polite">
                 {failed
                   ? t(
@@ -615,60 +625,65 @@ export default function Workspace({
                 </button>
               )}
             </div>
-            {photo}
-            <section className="board">
+            <div className="board">
               {scene && editing ? (
-                <Editor
-                  key={scene._id}
-                  scene={scene}
-                  lang={lang}
-                  active={activeSlot}
-                  onSelect={setActiveSlot}
-                  onLoading={setMatching}
-                  onError={() => react("error")}
-                  onSave={(s, groups, fused) => {
-                    invalidatePreview();
-                    setEdited(null);
-                    setSlots(groups);
-                    setPins(groups.map(() => null));
-                    setHybrid(fused);
-                    setScene(s);
-                    setEditing(false);
-                  }}
-                />
+                <div className="studio-g-review dir-g-proposal">
+                  <Editor
+                    key={scene._id}
+                    scene={scene}
+                    lang={lang}
+                    active={activeSlot}
+                    onSelect={setActiveSlot}
+                    onLoading={setMatching}
+                    onError={() => react("error")}
+                    onSave={(s, groups, fused) => {
+                      invalidatePreview();
+                      setEdited(null);
+                      setSlots(groups);
+                      setPins(groups.map(() => null));
+                      setHybrid(fused);
+                      setScene(s);
+                      setEditing(false);
+                    }}
+                  />
+                </div>
               ) : (
                 <>
-                  <div className="boardTitle">
-                    <h2>{t("Bộ sản phẩm", "Your set")}</h2>
-                    {scene && (
-                      <button className="link" onClick={() => { invalidatePreview(); setEditing(true); }}>
-                        {t("Sửa nhãn", "Edit labels")}
-                      </button>
+                  <section className="studio-g-set dir-g-dock" aria-labelledby="studio-set-title">
+                    <div className="dir-g-dock-top">
+                      <div className="boardTitle dir-g-panel-head">
+                        <h2 id="studio-set-title">{t("Bộ sản phẩm", "Your set")}</h2>
+                        {scene && (
+                          <button className="link" onClick={() => { invalidatePreview(); setEditing(true); }}>
+                            {t("Sửa nhãn", "Edit labels")}
+                          </button>
+                        )}
+                        <span>
+                          <Pin size={14} />
+                          {pins.filter(Boolean).length} {t("đã ghim", "pinned")}
+                        </span>
+                      </div>
+                      {slider}
+                    </div>
+                    <div className="products dir-g-rail" data-assistant={inlineEdits}>{products}</div>
+                    {!items.length && (
+                      <p className="zen-status"><ZenMark state="empty" />
+                        {t("Chưa tìm được bộ phù hợp.", "No matching set yet.")}
+                      </p>
                     )}
-                    <span>
-                      <Pin size={14} />
-                      {pins.filter(Boolean).length} {t("đã ghim", "pinned")}
-                    </span>
-                  </div>
-                  <div className="products" data-assistant={inlineEdits}>{products}</div>
-                  {!items.length && (
-                    <p className="zen-status"><ZenMark state="empty" />
-                      {t("Chưa tìm được bộ phù hợp.", "No matching set yet.")}
-                    </p>
-                  )}
-                  {scene && (
-                    <small>
-                      {hybrid
-                        ? t("Gợi ý dựa trên mô tả và độ tương đồng", "Matched by description and similarity")
-                        : t("Gợi ý dựa trên mô tả", "Matched by description")}
-                    </small>
-                  )}
-                  <div className="studio-purchase" data-assistant={inlineEdits || textEdits || catalogueQa}>{slider}{checkout}</div>
-                  {(inlineEdits || textEdits || catalogueQa) && (
-                    <div className="set-edit-status">
-                      {catalogueQa && <Link className="catalogue-back" href={dark ? "/catalogue?theme=dark" : "/catalogue"}>
-                        {t("Hỏi về danh mục", "Ask about the catalogue")}
-                      </Link>}
+                    {scene && (
+                      <small>
+                        {hybrid
+                          ? t("Gợi ý dựa trên mô tả và độ tương đồng", "Matched by description and similarity")
+                          : t("Gợi ý dựa trên mô tả", "Matched by description")}
+                      </small>
+                    )}
+                  </section>
+                  {(inlineEdits || textEdits) && (
+                    <section className="set-edit-status dir-g-proposal studio-g-assistant" aria-labelledby="studio-proposal-title">
+                      <div className="dir-g-panel-head"><h2 id="studio-proposal-title">
+                        {t("Đề xuất của zen", "Zen proposals")}
+                      </h2></div>
                       {textEdits && (user ? (
                         <form className="set-edit-request" onSubmit={(event) => {
                           event.preventDefault();
@@ -693,20 +708,26 @@ export default function Workspace({
                       <p className="zen-status" role="status">
                         {editStatus && <><ZenMark state={preview ? "hop" : pulse === "success" ? "success" : "idle"} />{editStatus}</>}
                       </p>
+                      {changed.length > 0 && (
+                        <ul className="set-edit-changes studio-g-changes" aria-label={t("Món thay đổi", "Changed items")}>
+                          {changed.map(({ item, previous }) => (
+                            <li key={item.sku}>
+                              {previous && <>
+                                <div><img src={previous.image} alt="" /><span>{previous.name}</span><span>{money(previous.price)}</span></div>
+                                <span className="studio-g-swap-arrow" aria-hidden="true">→</span>
+                              </>}
+                              <div><img src={item.image} alt="" /><strong>{item.name}</strong><b>{money(item.price)}</b></div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {suggested && (
+                        <button className="link" disabled={editBusy} onClick={() => requestSwap(0, "cheaper")}>
+                          {t("Kiểm tra phương án", "Check this swap")}
+                        </button>
+                      )}
                       {preview && (
                         <motion.div className="set-edit-preview" initial={{ x: -5, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.16 }}>
-                          {preview.next.some((item, i) => item.sku !== preview.previous[i]?.sku) && (
-                            <p className="set-edit-legend"><span>{t("Món đề xuất", "Proposed item")}</span>
-                              <span><Pin size={12} />{t("Đã ghim", "Pinned")}</span></p>
-                          )}
-                          <ul className="set-edit-changes">
-                            {preview.next.map((item, i) => item.sku !== preview.previous[i]?.sku && (
-                              <li key={i}>
-                                {preview.previous[i] && <div><img src={preview.previous[i].image} alt="" /><span>{preview.previous[i].name}</span><span>{money(preview.previous[i].price)}</span></div>}
-                                <div><img src={item.image} alt="" /><strong>{item.name}</strong><b>{money(item.price)}</b></div>
-                              </li>
-                            ))}
-                          </ul>
                           {preview.budget !== undefined && preview.budget !== budget && (
                             <p>{t("Ngân sách mới", "New budget")} {money(preview.budget)}</p>
                           )}
@@ -748,12 +769,12 @@ export default function Workspace({
                           setEditStatus(t("Đã hoàn tác.", "Change undone."));
                         }}>{t("Hoàn tác", "Undo")}</button>
                       )}
-                    </div>
+                    </section>
                   )}
-
+                  {checkout}
                 </>
               )}
-            </section>
+            </div>
           </main>
         )}
         <dialog ref={login} aria-labelledby="account" className="account-dialog">

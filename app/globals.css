@@ -2619,16 +2619,16 @@ body:has(.live dialog[open]) {
   clip-path: inset(0 -100vmax);
 }
 
-.live .studio:has(.products[data-assistant="true"]) {
+.live:where(:not(.studio-g)) .studio:has(.products[data-assistant="true"]) {
   height: auto;
 }
 
-.live .studio:has(.products[data-assistant="true"]) .board {
+.live:where(:not(.studio-g)) .studio:has(.products[data-assistant="true"]) .board {
   background: var(--bg);
 }
 
 @media (min-width: 901px) {
-  .live .studio:has(.products[data-assistant="true"]) .photo:not(.uploaded) {
+  .live:where(:not(.studio-g)) .studio:has(.products[data-assistant="true"]) .photo:not(.uploaded) {
     align-self: start;
     min-height: clamp(390px, 60svh, 720px);
   }
@@ -2669,7 +2669,7 @@ body:has(.live dialog[open]) {
 .catalogue-thumbnail { height: 75px; }
 
 @media (min-width: 901px) {
-  .live .studio:has(.products[data-assistant="true"]) .photo:not(.uploaded) {
+  .live:where(:not(.studio-g)) .studio:has(.products[data-assistant="true"]) .photo:not(.uploaded) {
     position: sticky;
     top: 8px;
     min-height: clamp(470px, 72svh, 800px);
@@ -2714,7 +2714,7 @@ body:has(.live dialog[open]) {
 }
 
 @media (min-width: 1160px) {
-  .live .studio:has(.products[data-assistant="true"]) {
+  .live:where(:not(.studio-g)) .studio:has(.products[data-assistant="true"]) {
     grid-template-columns: minmax(0, 1fr) clamp(490px, 43%, 730px);
   }
   .live .products[data-assistant="true"] .offer img { height: 112px; }
@@ -2788,19 +2788,19 @@ body:has(.live dialog[open]) {
 }
 
 @media (min-width: 901px) and (min-height: 680px) {
-  .live[data-studio-assistant="true"] .studio:has(.products):not(:has(.source)) {
+  .live[data-studio-assistant="true"]:where(:not(.studio-g)) .studio:has(.products):not(:has(.source)) {
     height: calc(100svh - 70px);
     min-height: 0;
     grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .live[data-studio-assistant="true"] .studio:has(.products):not(:has(.source)) .photo {
+  .live[data-studio-assistant="true"]:where(:not(.studio-g)) .studio:has(.products):not(:has(.source)) .photo {
     align-self: stretch;
     min-height: 0;
     aspect-ratio: auto;
   }
 
-  .live[data-studio-assistant="true"] .studio:has(.products) .board {
+  .live[data-studio-assistant="true"]:where(:not(.studio-g)) .studio:has(.products) .board {
     overflow-y: auto;
     scrollbar-gutter: stable;
   }

@@ -5,9 +5,9 @@ import { orders, scenes } from "../lib/db";
 import { current } from "../lib/auth";
 import { qaEnabled } from "../lib/assistant/qa-contract";
 import Workspace from "./workspace";
-export default async function Home({ searchParams }: { searchParams: Promise<{ payment?: string | string[] }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ payment?: string | string[]; theme?: string }> }) {
   const account = await current();
-  const { payment } = await searchParams;
+  const { payment, theme } = await searchParams;
   const paid = account?.role === "buyer" && typeof payment === "string" &&
     /^[a-f0-9-]{36}$/.test(payment) &&
     await orders.findOne({ _id: payment, buyer: account._id, state: "paid" }, { projection: { _id: 1 } });
@@ -31,6 +31,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       textEdits={process.env.ZEN_TEXT_EDITS === "1"}
       catalogueQa={qaEnabled()}
       latest={latest}
+      initialDark={!report && theme === "dark"}
       payment={paid ? "paid" : payment === "unverified" ? "unverified" : null}
     />
   );
