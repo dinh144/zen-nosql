@@ -136,9 +136,10 @@ export async function expiredStripeState(order: Order): Promise<"paid" | "expire
 }
 
 export async function reconcileStripeEvent(type: string, id: string) {
-  if (!stripeReady || !sessionId.test(id) ||
+  if (!sessionId.test(id) ||
     (type !== "checkout.session.completed" && type !== "checkout.session.expired"))
     return;
+  if (!stripeReady) throw new Error("Stripe reconciliation is unavailable");
   const data = await stripe<StripeSession>("/" + id);
   const order = await orders.findOne({ _id: data.client_reference_id });
   if (!order || !matches(data, order) || (order.stripeSession && order.stripeSession !== id))
