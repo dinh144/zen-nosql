@@ -10,8 +10,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 root = Path(__file__).resolve().parent
 os.chdir(root)
-work = Path(".work")
-out = Path("out")
+work = Path(os.environ.get("VIDEO_WORK_DIR", ".work"))
+out = Path(os.environ.get("VIDEO_OUT_DIR", "out"))
 out.mkdir(exist_ok=True)
 parts = re.split(r"^## ([\w-]+) \| (\d+)\s*$", Path("script.vi.md").read_text(), flags=re.M)
 shots = [(parts[i], int(parts[i+1]), parts[i+2]) for i in range(1, len(parts), 3)]
@@ -130,3 +130,8 @@ run("-i", work / "picture.mp4", "-i", work / "narration.wav", "-vf",
     final_video)
 run("-i", final_video, "-vf", "fps=1/5:start_time=0,scale=320:180,tile=8x10", "-frames:v", 1,
     out / "zen-demo-contact-sheet.jpg")
+video_seconds = duration(final_video)
+narration_seconds = duration(work / "narration.wav")
+if abs(video_seconds - narration_seconds) > 1:
+    raise SystemExit("Video and narration durations differ by more than one second")
+print(f"Video {video_seconds:.3f}s, narration {narration_seconds:.3f}s")

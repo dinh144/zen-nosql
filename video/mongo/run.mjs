@@ -1,11 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
 import { addSet, reserve, settle } from "../../lib/checkout.ts";
 import { client, carts, inventory, orders, products } from "../../lib/db.ts";
 
 const authority = process.env.MONGODB_URI?.split("://")[1]?.split("/")[0]?.split("@").at(-1);
 if (!/^(localhost|127\.0\.0\.1):\d+$/.test(authority ?? "")) throw Error("Use the local demo MongoDB");
-mkdirSync("video/.work", { recursive: true });
+const work = resolve(process.env.VIDEO_WORK_DIR ?? "video/.work");
+mkdirSync(work, { recursive: true });
 function run(shot, env = process.env) {
   const args = ["--nodb", "--quiet", "--file", "video/mongo/" + shot + ".js"];
   let result = spawnSync("mongosh", args, { encoding: "utf8", env });
@@ -20,7 +22,7 @@ function run(shot, env = process.env) {
 }
 try {
   for (const shot of ["product", "indexes", "fusion", "seller"]) {
-    writeFileSync("video/.work/mongo-" + shot + ".txt", run(shot));
+    writeFileSync(resolve(work, "mongo-" + shot + ".txt"), run(shot));
   }
   const suffix = crypto.randomUUID();
   const sku = "DEMO-SKU-" + suffix.slice(0, 8);
@@ -41,7 +43,7 @@ try {
     const held = read();
     await settle(buyer, id, "cancelled");
     const released = read();
-    writeFileSync("video/.work/mongo-inventory.txt", "Trước khi giữ\n" + before +
+    writeFileSync(resolve(work, "mongo-inventory.txt"), "Trước khi giữ\n" + before +
       "\n\nSau khi giữ một đơn vị\n" + held + "\n\nSau khi hủy\n" + released);
   } finally {
     if (id) {

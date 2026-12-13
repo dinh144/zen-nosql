@@ -1,6 +1,14 @@
 # zen demo video
 
-This kit uses only the loopback app and local demo database. Enable `ZEN_INLINE_EDITS`, `ZEN_TEXT_EDITS`, and `ZEN_CATALOGUE_QA` on the main capture server. Configure the existing seed accounts, Claude, and Vertex ADC. Keep Stripe disabled on the hold server and run a separate local Next.js instance configured for Stripe test mode for shot 06. Set `VIDEO_APP_URL` and `VIDEO_STRIPE_URL` to the respective loopback origins if they differ from 4428 and 4679. Never point the scripts at a deployed instance. Do not enable Playwright debug tracing during sign-in.
+From the project root, run the entire re-shoot with the local demo MongoDB and its Search indexes running. Configure the three seed account passwords, Claude, Vertex ADC and a Stripe test key as for the app.
+
+```sh
+video/capture.sh --reshoot --out video/out/reshoot
+```
+
+The re-shoot builds current source once in a temporary project with its own dependency tree. Turbopack cannot resolve a `node_modules` symlink that leaves the project root. In the capture reproduction, that failure left the Next.js build manifest missing and the page returned HTTP 500. Both loopback production servers use the fresh build, with Stripe disabled on the hold server and enabled on the second server. Set `VIDEO_APP_PORT` and `VIDEO_STRIPE_PORT` if 4428 or 4679 are occupied. The runner checks MongoDB Search readiness and fails any take with a browser HTTP error. It writes the build, server and capture logs alongside the MP4, SRT and contact sheet.
+
+The default Studio and catalogue routes are `/` and `/catalogue`. To film an alternate Studio or catalogue, pass `--studio-route /dir-a` or `--catalogue-route /dir-b/catalogue` with routes that support the recorded interactions. Login, seller and admin use the main home route. When running an individual shot against already-running servers, set `VIDEO_APP_URL`, `VIDEO_STRIPE_URL`, `VIDEO_STUDIO_ROUTE` and `VIDEO_CATALOGUE_ROUTE` as needed. Enable `ZEN_INLINE_EDITS`, `ZEN_TEXT_EDITS` and `ZEN_CATALOGUE_QA` on those servers. Keep Playwright debug tracing off during sign-in.
 
 Run from the project root. Each command creates a fresh persistent Chromium profile, authenticates the seeded account in an unrecorded context, records the shot at 1920×1080, saves click coordinates and AI wait durations, and removes the profile. One session per seeded account should run at a time. Re-record any affected shot after changing UI selectors.
 
@@ -19,8 +27,8 @@ Run from the project root. Each command creates a fresh persistent Chromium prof
 
 The MongoDB take renders selected mongosh output as clean cards. It uses the current Search indexes, an existing document vector for the hybrid example and a temporary demo SKU for the hold/cancel transaction. The vector and URI stay off-screen. The fixture is removed after the reading. The Stripe take ends at the local test checkout button and leaves the hosted session and billing details outside the recording.
 
-After editing `video/script.vi.md`, run `python video/voice.py` to recreate the HoaiMy WAV and SRT for every shot. To regenerate one shot, run `python video/voice.py 03-edits` with the desired shot ID. The voice uses +0% at natural speed. Set `EDGE_TTS` if the installed `edge-tts` CLI is outside `PATH`. The four MongoDB paragraphs start at 0, 15, 47, and 64 seconds within that shot, with the fusion card appearing at 25 seconds.
+The re-shoot reuses the HoaiMy WAV and SRT when the cached subtitle text matches the script, ignoring whitespace. It synthesizes missing or changed narration. To refresh the cache independently, run `python video/voice.py` or pass one shot ID such as `03-edits`. The voice uses +0% at natural speed. Set `EDGE_TTS` if the installed `edge-tts` CLI is outside `PATH`. The four MongoDB paragraphs start at 0, 15, 47, and 64 seconds within that shot, with the fusion card appearing at 25 seconds.
 
 For the owner's voice, replace `video/.work/<shot-id>.wav` and update the matching per-shot `.srt` with cue times measured from that WAV's start. Keep each WAV within the shot's allotted time. Run `python video/assemble.py` with FFmpeg, Pillow and Noto Sans available. The assembler pads visuals and audio and normalizes the finished narration to approximately −16 LUFS. Waits longer than eight seconds are marked in the take's JSON and their middle is cut in assembly.
 
-The outputs are `video/out/zen-demo.mp4`, `video/out/zen-demo.srt`, and `video/out/zen-demo-contact-sheet.jpg`. The review sheet samples one frame every five seconds. Review it at full size for private data and Vietnamese diacritics. Generated media and browser profiles are ignored by Git.
+Standalone assembly writes `video/out/zen-demo.mp4`, `video/out/zen-demo.srt`, and `video/out/zen-demo-contact-sheet.jpg`. The review sheet samples one frame every five seconds. Review it at full size for private data and Vietnamese diacritics. Generated media and browser profiles are ignored by Git.

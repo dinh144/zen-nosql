@@ -7,4 +7,4 @@ test("local Stripe test checkout entry", () => take("06-stripe", "buyer", async 
   await click(page.getByRole("button", { name: "Mua cả bộ" }));
   await expect(page.getByRole("button", { name: "Thanh toán thử" })).toBeVisible();
   // Keep the hosted session URL, billing fields and all account details outside the recording.
-}, true));
+}, { stripe: true }));

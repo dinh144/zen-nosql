@@ -3,6 +3,7 @@ import concurrent.futures
 import os
 from pathlib import Path
 import re
+from shutil import copyfile
 import subprocess
 import sys
 import time
@@ -13,11 +14,18 @@ work.mkdir(exist_ok=True)
 parts = re.split(r"^## ([\w-]+) \| (\d+)\s*$", (root / "script.vi.md").read_text(), flags=re.M)
 tts = os.environ.get("EDGE_TTS", "edge-tts")
 
+def cached(shot, body):
+    wav, srt = (work / (shot + ext) for ext in (".wav", ".srt"))
+    if not wav.is_file() or not wav.stat().st_size or not srt.is_file():
+        return False
+    cues = re.split(r"\n\s*\n", srt.read_text().strip())
+    text = " ".join(" ".join(cue.splitlines()[2:]) for cue in cues)
+    return text.split() == body.split()
+
 def request(shot, body):
-    mp3 = work / (shot + ".mp3")
-    if os.environ.get("ZEN_VIDEO_RESUME") == "1" and all((work / (shot + ext)).is_file() and
-            (work / (shot + ext)).stat().st_size for ext in (".srt", ".wav")):
+    if cached(shot, body):
         return
+    mp3 = work / (shot + ".mp3")
     args = [tts, "--voice", "vi-VN-HoaiMyNeural", "--rate=+0%", "--text",
             body.strip(), "--write-media", str(mp3), "--write-subtitles", str(work / (shot + ".srt"))]
     proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
@@ -37,6 +45,9 @@ def request(shot, body):
                     "-ac", "1", str(work / (shot + ".wav"))], check=True)
 
 def render(shot, body):
+    if cached(shot, body):
+        print(f"{shot} (cached narration)", flush=True)
+        return
     # Keep MongoDB paragraphs on the product, search, seller and stock cards.
     proof_slots = (15, 32, 17, 26) if shot == "09-mongo" else ()
     if len(body) < 650 and not proof_slots:
@@ -78,6 +89,13 @@ def render(shot, body):
         (work / f"{shot}.srt").write_text("\n\n".join(entries) + "\n")
     print(shot, flush=True)
 
+def prepare(shot, body):
+    render(shot, body)
+    if target := os.environ.get("VIDEO_WORK_DIR"):
+        for ext in (".wav", ".srt"):
+            name = shot + ext
+            copyfile(work / name, Path(target) / name)
+
 with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-    for job in [pool.submit(render, parts[i], parts[i + 2]) for i in range(1, len(parts), 3) if not sys.argv[1:] or parts[i] in sys.argv[1:]]:
+    for job in [pool.submit(prepare, parts[i], parts[i + 2]) for i in range(1, len(parts), 3) if not sys.argv[1:] or parts[i] in sys.argv[1:]]:
         job.result()
