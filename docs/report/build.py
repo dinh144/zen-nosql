@@ -1,4 +1,4 @@
-"""Builds bao-cao.docx: the cover from the previous generated report + bao-cao.md.
+"""Build bao-cao.docx from the bundled cover and bao-cao.md.
 
     python3 -I build.py
 
@@ -15,38 +15,17 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# TODO: Restore the original teacher template when it becomes available.
-TEMPLATE = Path.home() / "Downloads" / "csdlpqh" / "bao-cao" / "bao-cao.docx"
+TEMPLATE = HERE / "cover.docx"
 OUT = HERE / "bao-cao.docx"
 
 TOPIC = "Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)"
 COVER_TEXT = {
-    "NGUYỄN HỮU ĐỊNH": "Nguyễn Hữu Định · Nguyễn Minh Tuệ",
-    "XÂY DỰNG ỨNG DỤNG GHI NHỚ TRỰC QUAN ZEN VỚI MONGODB (VECTOR SEARCH, NEXT.JS)": TOPIC,
-    "Đà Nẵng, tháng 11 năm 2026": "Đà Nẵng, tháng 12 năm 2026",
+    "MEMBERS": "Nguyễn Hữu Định · Nguyễn Minh Tuệ",
+    "TOPIC": TOPIC,
+    "DATE": "Đà Nẵng, tháng 12 năm 2026",
 }
 
 FONT = "Times New Roman"
-
-
-def text_of(p: str) -> str:
-    return "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", p))
-
-
-def replace_text(p: str, old: str, new: str) -> str:
-    """Puts `new` in the paragraph's first text run and empties the rest (Word splits text across runs)."""
-    if old not in text_of(p):
-        raise SystemExit(f"cover text not found: {old}")
-    full = text_of(p).replace(old, new)
-    done = False
-
-    def one(_: re.Match) -> str:
-        nonlocal done
-        value = "" if done else full
-        done = True
-        return f'<w:t xml:space="preserve">{value}</w:t>'
-
-    return re.sub(r"<w:t[^>]*>[^<]*</w:t>", one, p)
 
 
 def reference_doc(tmp: Path) -> Path:
@@ -116,20 +95,12 @@ def main() -> None:
             cover_image = z.read("word/media/cover-frame.jpeg")
             cover_footer = z.read("word/footer-cover.xml")
 
-        # The cover: everything up to and including the paragraph that closes its section.
-        tpl_body = tpl_doc[tpl_doc.index("<w:body>") + len("<w:body>") :]
-        paras = re.findall(r"<w:p[ >].*?</w:p>|<w:tbl>.*?</w:tbl>", tpl_body, flags=re.S)
-        end = next(i for i, p in enumerate(paras) if "<w:sectPr" in p)
-        cover = []
-        for p in paras[: end + 1]:
-            for old, new in COVER_TEXT.items():
-                if old in text_of(p):
-                    p = replace_text(p, old, new)
-            cover.append(p)
-        cover_xml = "".join(cover).replace('r:embed="rId8"', 'r:embed="rIdCoverImg"').replace(
-            'r:id="rId9"', 'r:id="rIdCoverFtr"'
-        )
-        cover_xml = re.sub(r'r:(id|embed)="rId8"', r'r:\1="rIdCoverImg"', cover_xml)
+        # Preserve nested paragraphs in the cover text boxes.
+        cover_xml = tpl_doc.split("<w:body>", 1)[1].split("</w:body>", 1)[0]
+        for marker, value in COVER_TEXT.items():
+            if cover_xml.count(marker) != 1:
+                raise SystemExit(f"Expected a single cover field for {marker}")
+            cover_xml = cover_xml.replace(marker, value)
 
         doc_path = out / "word" / "document.xml"
         doc = doc_path.read_text(encoding="utf-8")

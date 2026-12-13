@@ -77,7 +77,7 @@ trap cleanup EXIT
 temp="$work/submission"
 mkdir -p "$temp/database/json" "$temp/database/dump" "$db_dir/data"
 mkdir -p "$work/report"
-cp -- docs/report/{bao-cao.md,build.py,build_slides.py,build_task_sheet.py,huong-dan.md,template.pptx} "$work/report/"
+cp -- docs/report/{bao-cao.md,build.py,build_slides.py,build_task_sheet.py,cover.docx,huong-dan.md,template.pptx} "$work/report/"
 cp -a -- docs/report/img "$work/report/"
 python3 -I "$work/report/build.py"
 python3 "$work/report/build_slides.py"
