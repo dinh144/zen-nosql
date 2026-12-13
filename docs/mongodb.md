@@ -89,6 +89,10 @@ Run on the restored MongoDB 9.0.9 and mongot 1.80.0 catalog. Each query fixes th
 
 For “neon blue rubber,” lexical ranked oak felt P49 first. Vector ranked orange linen P119 first, while rank fusion chose orange linen P1319 and score fusion chose orange linen P1019. The seeded mat descriptions contain category terms, so lexical can retrieve mats on the category terms alone. The category-filtered vector branch can also return a nearest neighbor when the requested material is absent. Fusion combines the retrieved candidates, so the top product can change even when all methods miss the requested attributes. The eleven positive queries were judged on repeated seeded attribute combinations, and this sample showed no relevance gain from switching fusion methods. Timings exclude embedding and inventory retrieval, and the comparison did not measure multi-slot budget feasibility.
 
+### Constraint validation rehearsal
+
+On MongoDB 9.0.9, a disposable collection started with a legacy row whose integer quantity was −1. Applying a strict validator requiring a nonnegative integer preserved the row. A `collMod` with `validationLevel: "constraint"` rejected promotion with code 12370902 and identified that row. After repairing its quantity to 1, a separate `collMod` set `prepareConstraintValidationLevel: true`, then the promotion succeeded. An invalid write failed with code 121. The same write with `bypassDocumentValidation: true` failed with code 2. The rehearsal dropped the disposable collection after checking that it still contained only the repaired row.
+
 ## Reproduce the checks
 
 On the seeded database run `pnpm test`, `pnpm build` and `pnpm e2e`. Set LIVE_PHOTO=1 for the live Playwright case, which sends the original prototype photo to Claude and uses Vertex ADC for retrieval. It writes screenshots to test-results and cancels its hold. Browser tests use the missing-Stripe configuration and leave demo accounts and cancelled order history. Vitest removes its temporary race documents.
