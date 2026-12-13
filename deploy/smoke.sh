@@ -20,7 +20,7 @@ else
         'sudo docker exec zen-demo-app-1 node deploy/app.mjs search'
 fi
 node --input-type=module - "$origin" <<'JS'
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 const origin = process.argv[2];
@@ -30,6 +30,16 @@ try {
   const page = await context.newPage();
   await page.goto(origin, { timeout: 20000 });
   await page.getByRole('slider').press('End', { timeout: 15000 });
+  for (const [flag, selector] of [
+    ['ZEN_INLINE_EDITS', '.set-edit-controls button'],
+    ['ZEN_TEXT_EDITS', '.set-edit-status button'],
+    ['ZEN_CATALOGUE_QA', 'a[href^="/catalogue"]'],
+  ]) {
+    const control = page.locator(selector).first();
+    if (process.env[flag] === '1') await expect(control).toBeVisible();
+    else await expect(control).toHaveCount(0);
+    console.log(flag, process.env[flag] === '1' ? 'enabled' : 'disabled');
+  }
   await page.getByRole('button', { name: /Mua cả bộ|Buy the set/i }).click({ timeout: 15000 });
   await page.locator('[name=email]').fill(randomUUID() + '@example.test', { timeout: 15000 });
   await page.locator('[name=password]').fill(randomUUID(), { timeout: 15000 });
@@ -43,7 +53,7 @@ try {
   await page.getByText('test session created', { exact: true }).waitFor({ timeout: 25000 });
   console.log('Stripe Checkout: test session created');
 } catch {
-  console.error('Stripe Checkout smoke failed before confirming a test session.');
+  console.error('Assistant or Stripe Checkout smoke failed.');
   process.exitCode = 1;
 } finally {
   await browser.close();

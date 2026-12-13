@@ -23,6 +23,7 @@ Times are relative to the presentation in ICT (UTC+7).
 
    ~~~bash
    export AWS_PROFILE=your-demo-profile
+   export ZEN_INLINE_EDITS=1 ZEN_TEXT_EDITS=1 ZEN_CATALOGUE_QA=1
    export ZEN_BUDGET_EMAIL=owner@example.com
    export ZEN_SSH_KEY_NAME=your-lightsail-key-name
    export ZEN_SSH_KEY="$HOME/.ssh/your-lightsail-key"
@@ -53,11 +54,12 @@ After grading, disable or delete the Stripe test destination. From the same AWS 
 
 ## Local rehearsal
 
-Use existing test-mode credentials and absolute file paths. Compose runs the same services and binds Caddy to loopback with a local CA.
+Use existing test-mode credentials and absolute file paths. Compose runs the same services and binds Caddy to loopback with a local CA. Keep the same flag exports for deployment and smoke testing. Each flag defaults to 0. The presentation enables all three.
 
 ~~~bash
 cfn-lint -r ap-southeast-1 -t deploy/lightsail.yaml
 export ZEN_STATE="$(mktemp -d)"
+export ZEN_INLINE_EDITS=1 ZEN_TEXT_EDITS=1 ZEN_CATALOGUE_QA=1
 deploy/bootstrap.sh --local "$PWD/.env" "$HOME/.config/gcloud/application_default_credentials.json"
 deploy/smoke.sh
 ZEN_SITE=localhost APP_URL=https://localhost:8443 \

@@ -44,6 +44,9 @@ services:
     mem_limit: 1024m
     environment:
       APP_URL: ${APP_URL:?}
+      ZEN_INLINE_EDITS: ${ZEN_INLINE_EDITS:-0}
+      ZEN_TEXT_EDITS: ${ZEN_TEXT_EDITS:-0}
+      ZEN_CATALOGUE_QA: ${ZEN_CATALOGUE_QA:-0}
       GOOGLE_APPLICATION_CREDENTIALS: /run/zen/adc.json
       CLOUDSDK_CONFIG: /tmp/zen-gcloud
     volumes:

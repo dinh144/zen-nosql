@@ -1,23 +1,29 @@
 """Convert masked input to an SSM request or materialize private runtime files."""
 import json
+import os
 import secrets
 import sys
 from pathlib import Path
 
 NAMES = ("ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET")
+FLAGS = ("ZEN_INLINE_EDITS", "ZEN_TEXT_EDITS", "ZEN_CATALOGUE_QA")
 PASSWORDS = ("SEED_BUYER_PASSWORD", "SEED_SELLER_PASSWORD", "SEED_ADMIN_PASSWORD")
 
 
 def read_config(dotenv, adc):
     pairs = dict(line.split("=", 1) for line in Path(dotenv).read_text().splitlines()
-                 if line.split("=", 1)[0] in NAMES and "=" in line)
+                 if line.split("=", 1)[0] in NAMES + FLAGS and "=" in line)
     config = {key: pairs.get(key, "") for key in NAMES}
+    config.update({key: os.environ.get(key, pairs.get(key, "0")) for key in FLAGS})
     config.update({key: secrets.token_urlsafe(24) for key in PASSWORDS})
     config["adc"] = json.loads(Path(adc).read_text())
     return config
 
 
 def validate(config):
+    for key in FLAGS:
+        if config.get(key, "0") not in ("0", "1"):
+            raise ValueError(f"{key} must be 0 or 1")
     for name in NAMES:
         if not isinstance(config.get(name), str) or not config[name]:
             raise ValueError(f"{name} is missing")
@@ -41,6 +47,7 @@ def prepare(state, config):
     uri = f"mongodb://zen:{(db / 'app').read_text()}@mongo:27017/goc?replicaSet=rs0"
     app = {key: config[key] for key in NAMES}
     app["MONGODB_URI"] = uri
+    (state / "flags.env").write_text("".join(f"{key}={config.get(key, '0')}\n" for key in FLAGS))
     (state / "app/app.json").write_text(json.dumps(app))
     (state / "seed.json").write_text(json.dumps({key: config[key] for key in PASSWORDS}))
     (state / "app/adc.json").write_text(json.dumps(config["adc"]))

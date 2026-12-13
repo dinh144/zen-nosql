@@ -25,7 +25,7 @@ if [[ $(id -u) != 1000 ]]; then
     chown -R 1000:1000 "$ZEN_STATE/mongo" "$ZEN_STATE/app" "$ZEN_STATE/seed.json"
 fi
 
-compose() { docker compose --project-name zen-demo "$@"; }
+compose() { docker compose --env-file "$ZEN_STATE/flags.env" --project-name zen-demo "$@"; }
 compose build app
 compose up -d mongo
 for ((attempt=1; attempt<=60; attempt++)); do
