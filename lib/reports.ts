@@ -1,5 +1,5 @@
 import { orders, usage, products, sellers, inventory } from "./db.ts";
-import type { Category } from "./model.ts";
+import type { AiOperation, Category } from "./model.ts";
 const day = {
   $dateToString: {
     format: "%Y-%m-%d",
@@ -67,14 +67,14 @@ export async function adminReport() {
       .next(),
     usage
       .aggregate<{
-        _id: { day: string; model: string };
+        _id: { day: string; model: string; operation: AiOperation };
         cost: number;
         count: number;
       }>([
         { $match: { created: { $gte: start } } },
         {
           $group: {
-            _id: { day, model: "$model" },
+            _id: { day, model: "$model", operation: { $ifNull: ["$operation", "photo"] } },
             cost: { $sum: "$costUSD" },
             count: { $sum: 1 },
           },

@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { categories, type Slot } from "./model.ts";
-import { usage } from "./db.ts";
+import { recordAiUsage } from "./ai-usage.ts";
 
 const model = "claude-haiku-5-5";
 const schema = {
@@ -98,15 +98,7 @@ export async function detect(photo: Buffer, buyer: string, language = "vi") {
   if (!result.ok) throw Error("Vision HTTP " + result.status);
   const response = await result.json();
   const { input_tokens: input, output_tokens: output } = response.usage;
-  await usage.insertOne({
-    _id: crypto.randomUUID(),
-    buyer,
-    model,
-    input,
-    output,
-    costUSD: (input * 0.1 + output * 0.5) / 1e6,
-    created: new Date(),
-  });
+  await recordAiUsage(buyer, "photo", model, input, output);
   return parseSlots(
     JSON.parse(
       response.content.find((block: { type: string }) => block.type === "text")

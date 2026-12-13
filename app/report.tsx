@@ -169,9 +169,13 @@ export default function Overview({
         </div>
         <div>
           {data.costs.map((c) => (
-            <div key={c._id.day + c._id.model} className="line">
+            <div key={c._id.day + c._id.model + c._id.operation} className="line">
               <span>
-                {short(c._id.day)} · {t("Đọc ảnh", "Photo reading")}
+                {short(c._id.day)} · {{
+                  photo: t("Đọc ảnh", "Photo reading"),
+                  "set-edit": t("Chỉnh bộ sản phẩm", "Set editing"),
+                  catalogue: t("Hỏi về sản phẩm", "Catalogue questions"),
+                }[c._id.operation]}
               </span>
               <small>× {c.count}</small>
               <b>${c.cost.toFixed(4)}</b>

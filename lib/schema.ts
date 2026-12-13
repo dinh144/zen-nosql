@@ -1,5 +1,5 @@
 import { client, db, users, products, orders, scenes, usage } from "./db.ts";
-import { categories, features } from "./model.ts";
+import { aiOperations, categories, features } from "./model.ts";
 const str = { bsonType: "string", minLength: 1 };
 const count = { bsonType: "int", minimum: 0 };
 const positive = { ...count, minimum: 1 };
@@ -97,7 +97,7 @@ const schemas = {
     output: count,
     costUSD: { bsonType: ["double", "int"], minimum: 0 },
     created: date,
-  }),
+  }, { operation: { enum: aiOperations } }),
 };
 try {
   const existing = await db.listCollections().toArray();
@@ -121,7 +121,7 @@ try {
   );
   await usage.createIndex({ created: -1 });
   await scenes.createIndex({ buyer: 1, created: -1 });
-  await usage.createIndex({ buyer: 1, created: -1 });
+  await usage.createIndex({ buyer: 1, operation: 1, created: -1 });
   console.log("Validated", Object.keys(schemas).length, "collections");
 } finally {
   await client.close();

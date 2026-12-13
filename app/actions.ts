@@ -9,7 +9,8 @@ export async function signOut() {
 import { mkdir, writeFile, unlink } from "node:fs/promises";
 import { retrieve } from "../lib/search";
 import { current } from "../lib/auth";
-import { scenes, usage } from "../lib/db";
+import { scenes } from "../lib/db";
+import { aiUsageAllowed } from "../lib/ai-usage";
 import { normalize, detect, parseSlots } from "../lib/vision";
 import type { Scene, Slot } from "../lib/model";
 
@@ -18,13 +19,7 @@ export async function upload(data: FormData): Promise<Scene | null> {
     file = data.get("file");
   if (!user || !(file instanceof File)) return null;
   const buyer = user._id;
-  if (
-    (await usage.countDocuments({
-      buyer,
-      created: { $gt: new Date(Date.now() - 3600000) },
-    })) >= 12
-  )
-    return null;
+  if (!(await aiUsageAllowed(buyer, "photo"))) return null;
   try {
     const photo = await normalize(file);
     const scene = {
