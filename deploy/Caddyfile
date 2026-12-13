@@ -1,0 +1,4 @@
+{$ZEN_SITE} {
+    {$ZEN_TLS}
+    reverse_proxy app:3000
+}

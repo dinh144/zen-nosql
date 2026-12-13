@@ -1,0 +1,69 @@
+services:
+  mongo:
+    image: mongodb/mongodb-community-server:9.0.9-ubi9
+    command:
+      - mongod
+      - --bind_ip_all
+      - --replSet
+      - rs0
+      - --keyFile
+      - /run/zen-db/key
+      - --wiredTigerCacheSizeGB
+      - "0.5"
+      - --setParameter
+      - mongotHost=localhost:27028
+      - --setParameter
+      - searchIndexManagementHostAndPort=localhost:27028
+      - --setParameter
+      - skipAuthenticationToSearchIndexManagementServer=false
+      - --setParameter
+      - useGrpcForSearch=true
+    restart: unless-stopped
+    mem_limit: 1536m
+    volumes:
+      - mongo:/data/db
+      - ${ZEN_STATE:?}/mongo:/run/zen-db:ro
+      - ./mongo-init.js:/opt/zen/mongo-init.js:ro
+  search:
+    image: mongodb/mongodb-community-search:1.80.0
+    entrypoint: ["/mongot-community/mongot", "--config", "/etc/mongot/zen.yml"]
+    network_mode: service:mongo
+    restart: unless-stopped
+    mem_limit: 1664m
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms256m -Xmx1024m"
+    volumes:
+      - search:/var/lib/mongot
+      - ./mongot.yaml:/etc/mongot/zen.yml:ro
+      - ${ZEN_STATE:?}/mongo/search:/run/search:ro
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    mem_limit: 1024m
+    environment:
+      APP_URL: ${APP_URL:?}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/zen/adc.json
+      CLOUDSDK_CONFIG: /tmp/zen-gcloud
+    volumes:
+      - ${ZEN_STATE:?}/app:/run/zen:ro
+      - photos:/app/.photos
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    mem_limit: 192m
+    environment:
+      ZEN_SITE: ${ZEN_SITE:?}
+      ZEN_TLS: ${ZEN_TLS:-}
+    ports:
+      - "${ZEN_HTTP_BIND:-80}:80"
+      - "${ZEN_HTTPS_BIND:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+volumes:
+  mongo:
+  search:
+  photos:
+  caddy:

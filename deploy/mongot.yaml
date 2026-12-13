@@ -1,0 +1,18 @@
+syncSource:
+  replicaSet:
+    hostAndPort: "localhost:27017"
+    scramAuth:
+      username: search
+      authSource: admin
+      passwordFile: /run/search/password
+      tls:
+        enabled: false
+  replicationReader:
+    readPreference: primary
+storage:
+  dataPath: /var/lib/mongot
+server:
+  grpc:
+    address: "localhost:27028"
+    tls:
+      mode: disabled

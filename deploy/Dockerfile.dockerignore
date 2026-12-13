@@ -1,0 +1,13 @@
+**
+!app/
+!lib/
+!public/
+!deploy/
+deploy/*
+!deploy/app.mjs
+!instrumentation.ts
+!next.config.ts
+!tsconfig.json
+!package.json
+!pnpm-lock.yaml
+!deploy/check-search.mjs

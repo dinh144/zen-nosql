@@ -27,4 +27,20 @@ android {
     buildFeatures {
         buildConfig true
     }
+
+    buildTypes {
+        demo {
+            initWith debug
+            debuggable false
+            manifestPlaceholders = [cleartext: false]
+        }
+    }
+}
+
+tasks.matching { it.name == 'preDemoBuild' }.configureEach {
+    doFirst {
+        if (origin.scheme != 'https') {
+            throw new GradleException('Set -PzenOrigin to the deployed HTTPS origin for assembleDemo')
+        }
+    }
 }

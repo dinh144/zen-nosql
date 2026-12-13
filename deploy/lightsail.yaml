@@ -1,0 +1,61 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: zen Studio grading demo in Singapore
+Parameters:
+  BudgetEmail:
+    Type: String
+    AllowedPattern: '[^ @]+@[^ @]+\.[^ @]+'
+  SshKeyName:
+    Type: String
+  SshCidr:
+    Type: String
+    AllowedPattern: '(\d{1,3}\.){3}\d{1,3}/32'
+Resources:
+  Host:
+    Type: AWS::Lightsail::Instance
+    Properties:
+      InstanceName: !Ref AWS::StackName
+      BlueprintId: ubuntu_24_04
+      BundleId: large_3_0
+      AvailabilityZone: ap-southeast-1a
+      KeyPairName: !Ref SshKeyName
+      Networking:
+        Ports:
+          - { FromPort: 22, ToPort: 22, Protocol: tcp, Cidrs: [!Ref SshCidr] }
+          - { FromPort: 80, ToPort: 80, Protocol: tcp, Cidrs: [0.0.0.0/0] }
+          - { FromPort: 443, ToPort: 443, Protocol: tcp, Cidrs: [0.0.0.0/0] }
+      Tags:
+        - { Key: ZenDemo, Value: !Ref AWS::StackName }
+      UserData: |
+        #!/bin/bash
+        set -eu
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update
+        apt-get install -y docker.io docker-compose-v2
+        systemctl enable --now docker
+  Address:
+    Type: AWS::Lightsail::StaticIp
+    DependsOn: Host
+    Properties:
+      StaticIpName: !Sub '${AWS::StackName}-ip'
+      AttachedTo: !Ref AWS::StackName
+  Spending:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub '${AWS::StackName}-five-usd'
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: 5, Unit: USD }
+        CostFilters:
+          Service: [Amazon Lightsail]
+      NotificationsWithSubscribers:
+        - Notification:
+            ComparisonOperator: GREATER_THAN
+            NotificationType: ACTUAL
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - { SubscriptionType: EMAIL, Address: !Ref BudgetEmail }
+Outputs:
+  StaticIp:
+    Value: !GetAtt Address.IpAddress
