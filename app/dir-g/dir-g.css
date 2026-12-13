@@ -30,6 +30,7 @@
   color-scheme: light;
 }
 .dir-g {
+  --muted: var(--g-muted);
   --g-edge: clamp(20px, 2.6vw, 48px);
   min-height: 100svh;
   background: var(--g-canvas);
@@ -517,3 +518,15 @@
   :is(.dir-g, .dir-g-inspector, .dir-g-login) *, :is(.dir-g, .dir-g-inspector, .dir-g-login) *::before,
   :is(.dir-g, .dir-g-inspector, .dir-g-login) *::after { transition: none !important; scroll-behavior: auto !important; }
 }
+
+.dir-g .catalogue-query fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+.dir-g .dir-g-answer .zen-status { color: var(--g-ink); }
+.dir-g .dir-g-answer .zen-mark { width: 25px; height: 25px; }
+.dir-g .dir-g-answer a { overflow-wrap: anywhere; }
+.dir-g .dir-g-evidence .catalogue-loading span { background: var(--g-surface); border-color: var(--g-rule); }
+.dir-g .dir-g-records h2 { display: flex; justify-content: space-between; gap: 6px; }
+.dir-g .dir-g-records dt { color: var(--g-muted); }
