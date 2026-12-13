@@ -19,8 +19,9 @@ HERE = Path(__file__).resolve().parent
 TEMPLATE = Path.home() / "Downloads" / "csdlpqh" / "bao-cao" / "bao-cao.docx"
 OUT = HERE / "bao-cao.docx"
 
-TOPIC = "XÂY DỰNG CỬA HÀNG BỐ TRÍ GÓC LÀM VIỆC ZEN VỚI MONGODB VÀ AI"
+TOPIC = "Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)"
 COVER_TEXT = {
+    "NGUYỄN HỮU ĐỊNH": "Nguyễn Hữu Định · Nguyễn Minh Tuệ",
     "XÂY DỰNG ỨNG DỤNG GHI NHỚ TRỰC QUAN ZEN VỚI MONGODB (VECTOR SEARCH, NEXT.JS)": TOPIC,
     "Đà Nẵng, tháng 11 năm 2026": "Đà Nẵng, tháng 12 năm 2026",
 }

@@ -83,7 +83,7 @@ python3 -I "$work/report/build.py"
 python3 "$work/report/build_slides.py"
 python3 "$work/report/build_task_sheet.py"
 pandoc "$work/report/huong-dan.md" -o "$temp/Huong-dan-su-dung.docx"
-cp -- "$work/report/bao-cao.docx" "$temp/126CPQH02-Nhom14-NguyenHuuDinh-Bao-cao.docx"
+cp -- "$work/report/bao-cao.docx" "$temp/126CPQH02-Nhom14-Bao-cao.docx"
 cp -- "$work/report/slides.pptx" "$temp/126CPQH02-Nhom14-Thuyet-trinh.pptx"
 cp -- "$work/report/phan-cong-nhiem-vu.docx" "$temp/Phan-cong-nhiem-vu.docx"
 

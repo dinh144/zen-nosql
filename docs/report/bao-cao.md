@@ -5,7 +5,7 @@ toc-title: MỤC LỤC
 
 # LỜI MỞ ĐẦU {.unnumbered}
 
-Đề tài **Xây dựng cửa hàng bố trí góc làm việc zen với MongoDB và AI** giải quyết bài toán chọn một bộ phụ kiện theo ảnh, sở thích và ngân sách. Người mua tải ảnh bàn làm việc, kiểm tra nhãn gợi ý, ghim món muốn giữ, xem giá và đặt giữ hàng. Người bán xem danh mục và các dòng hàng của mình. Quản trị viên xem số đơn, doanh thu và chi phí AI.
+Đề tài **Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)** giải quyết bài toán chọn một bộ phụ kiện theo ảnh, sở thích và ngân sách. Người mua tải ảnh bàn làm việc, kiểm tra nhãn gợi ý, ghim món muốn giữ, xem giá và đặt giữ hàng. Người bán xem danh mục và các dòng hàng của mình. Quản trị viên xem số đơn, doanh thu và chi phí AI.
 
 Báo cáo trình bày cách tổ chức dữ liệu theo document, kiểm tra tính đúng của dữ liệu, tìm kiếm lai và bảo vệ tồn kho khi nhiều người mua cùng lúc. Dữ liệu kiểm thử là dữ liệu tổng hợp. Luồng thanh toán sử dụng Stripe test mode.
 
@@ -207,13 +207,19 @@ Dữ liệu tổng hợp giới hạn khả năng đánh giá chất lượng t�
 
 **BẢNG TỔNG HỢP CHỨC NĂNG ĐÃ THỰC HIỆN**
 
-| MSSV | Họ tên | Email và điện thoại | Số nhóm chức năng đã thực hiện |
-|---|---|---|---|
-| Chờ xác nhận | Nguyễn Hữu Định | Chờ xác nhận | 6 |
+| MSSV | Họ tên | Email và điện thoại | Đóng góp | Số nhóm chức năng đã thực hiện |
+|---|---|---|---|---|
+| Chờ xác nhận | Nguyễn Hữu Định | Chờ xác nhận | 50% | 3 |
+| Chờ xác nhận | Nguyễn Minh Tuệ | Chờ xác nhận | 50% | 3 |
+
+**Nguyễn Hữu Định**
 
 1. Studio người mua: ảnh, nhãn, ghim, ngân sách và bộ đề xuất.
 2. Danh mục: Search, Vector Search và trợ lý dẫn nguồn.
-3. Giỏ và đơn: giữ hàng, hủy, hết hạn và thanh toán thử.
-4. Người bán: danh mục, tồn kho và dòng hàng của mình.
-5. Quản trị: tổng hợp đơn, doanh thu và chi phí AI.
-6. Hạ tầng và kiểm thử: validation, chỉ mục, replica set, build và kiểm thử tích hợp.
+3. Hạ tầng và kiểm thử: validation, chỉ mục, replica set, build và kiểm thử tích hợp.
+
+**Nguyễn Minh Tuệ**
+
+1. Giỏ và đơn: giữ hàng, hủy, hết hạn và thanh toán thử.
+2. Người bán: danh mục, tồn kho và dòng hàng của mình.
+3. Quản trị: tổng hợp đơn, doanh thu và chi phí AI.

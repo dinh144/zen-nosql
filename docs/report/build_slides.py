@@ -9,7 +9,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 slides = [
-    ("zen · Cửa hàng bố trí góc làm việc", ["Cơ sở dữ liệu phi quan hệ", "Nhóm 14 · 126CPQH02 · Nguyễn Hữu Định"], "guest-studio.jpg"),
+    ("Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)", ["Cơ sở dữ liệu phi quan hệ · Nhóm 14 · 126CPQH02", "Nguyễn Hữu Định · Nguyễn Minh Tuệ"], None),
     ("Bài toán", ["Phối phụ kiện theo ảnh, sở thích và ngân sách.", "Giữ sản phẩm đã ghim khi thử phương án khác.", "Đối chiếu tồn kho trước khi xác nhận."], "buyer-set.jpg"),
     ("Tác nhân và chức năng", ["Khách vãng lai: thử bộ mẫu.", "Khách hàng: tải ảnh, phối bộ, hỏi và giữ hàng.", "Người bán: danh mục và dòng bán.", "Admin: doanh thu, đơn và chi phí AI."], None),
     ("MongoDB trong zen", ["BSON document, strict validation và replica set.", "Search, Vector Search và rank fusion.", "Transaction giữ hàng và aggregation báo cáo."], None),
@@ -34,12 +34,12 @@ for index, (title, bullets, figure) in enumerate(slides, 1):
     slide = prs.slides.add_slide(prs.slide_layouts[4])
     slide.background.fill.solid()
     slide.background.fill.fore_color.rgb = RGBColor.from_string("F6F4EB")
-    heading = slide.shapes.add_textbox(Inches(.55), Inches(.4), Inches(8.9), Inches(1.0))
+    heading = slide.shapes.add_textbox(Inches(.55), Inches(.4), Inches(8.9), Inches(1.4))
     heading.text_frame.word_wrap = True
     heading.text_frame.text = title
-    heading.text_frame.paragraphs[0].font.size = Pt(29)
+    heading.text_frame.paragraphs[0].font.size = Pt(23 if index == 1 else 29)
     heading.text_frame.paragraphs[0].font.bold = True
-    body = slide.shapes.add_textbox(Inches(.62), Inches(1.65), Inches(4 if figure else 8.5), Inches(5))
+    body = slide.shapes.add_textbox(Inches(.62), Inches(2.05 if index == 1 else 1.65), Inches(4 if figure else 8.5), Inches(5))
     frame = body.text_frame
     frame.word_wrap = True
     for offset, bullet in enumerate(bullets):
