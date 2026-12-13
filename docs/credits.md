@@ -6,6 +6,6 @@ The app serves [Lora](https://github.com/cyrealtype/Lora-Cyrillic), [Plus Jakart
 
 The [comparison](proto/README.md) identifies the visual references. The screenshots and animations show the local app.
 
-Studio's Fold companion uses the MIT-licensed [Open Bot Avatar](https://github.com/DominikScholz/open-bot-avatar) renderer with zen's original silhouette and custom pose definitions. [Bloub](https://github.com/jeremy-prt/bloub) informed the motion vocabulary. See the [reference comparison](bot-research.md).
+Studio uses the stock Lightbulb preset and renderer from MIT-licensed [Open Bot Avatar](https://github.com/DominikScholz/open-bot-avatar), with custom app-triggered poses. [MIT license](brand/open-bot-avatar-LICENSE.txt). [Bloub](https://github.com/jeremy-prt/bloub) informed the motion vocabulary. See the [reference comparison](bot-research.md).
 
 The six catalog category photographs in `public/category-*.webp` were generated with the built-in OpenAI image generation tool on 13 December 2026 and encoded as 512 × 512 WebP with Sharp. Each photograph shows a standalone product under soft side light on a warm-white studio backdrop. The six prompts specified a graphite wireless mouse, charcoal mesh task chair, rounded white oak desk, two-tier oak shelf, potted pothos and sage felt mat. They are original category illustrations and do not depict actual products.

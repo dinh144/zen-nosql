@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>zen · Studio</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <header><img alt="" src="/icon-48.png" width="35" height="35"><h1>zen</h1></header>
+    <form id="settings">
+      <label for="origin">Địa chỉ zen</label>
+      <input id="origin" type="url" value="http://localhost:4418" required>
+    </form>
+    <button id="selected" type="button" disabled>Lưu ảnh đã chọn</button>
+    <button id="page" type="button">Lưu ảnh trang hiện tại</button>
+    <button id="cart" type="button">Thêm bộ đang mở vào giỏ</button>
+    <p id="status" role="status">Nhấp chuột phải vào ảnh để chọn ảnh sản phẩm.</p>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

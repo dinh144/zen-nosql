@@ -1,10 +1,8 @@
-# zen · Fold
+# zen · Lightbulb
 
-Fold is a single diagonal shape with a pinch where one plane bends into the next. It represents the small adjustment that turns an example desk into a set of your own. The silhouette is also the companion's body. Its eyes belong in the live companion and disappear from the wordmark, favicons and platform assets.
+Studio uses Open Bot Avatar's ready-made Lightbulb, a recognizable workspace object that also signals photo analysis and finding alternatives. The owner superseded the drawn options with a ready-made requirement. Orca returned the final preset decision to the worker. Lightbulb ranked first for the desk theme, available states and the silhouette's legibility at favicon size. [Ready-made shortlist and live recordings](brand/ready/) · [Reference research](bot-research.md)
 
-The options were put to the owner through Orca. The coordinator stopped and returned the choice to this worker. Fold was selected because its diagonal pinch stayed readable at 16 px, the original shape carried a directional gesture, and the silhouette accommodated eyes without losing its contour. Orbit was a close runner-up. Its opening narrowed at small sizes and under compression. Plumb read as a common drop, Tide lost its central dip, Tilt still needed a sharper diagonal, and Sprout read like a tilted heart. [Six original SVGs](brand/concepts/) · [Rendered options](brand/options/) · [Reference research](bot-research.md)
-
-Terracotta `#b95847` is the mark colour on either theme. It has a 4.62:1 contrast ratio against white, 4.08:1 against the dark canvas and 3.59:1 against dark paper. Studio cobalt still indicates controls. The adjacent wordmark uses theme ink. Allow one quarter of the mark's box around it. The icon audit and browser and rendered shelf checks covered 16 and 32 px, black and white, reversed monochrome, and a developer-tool comparison.
+The original amber fill `#f8a01c` and upstream geometry are preserved. Small platform icons place the stock silhouette over Studio ink `#111525` for contrast. The animated lockup uses the same ink tile in both themes. Amber on ink measures 8.6:1. The tile against white measures 18.2:1. Keep at least a quarter of the mark's box clear around it.
 
 ## Assets
 
@@ -16,7 +14,7 @@ Terracotta `#b95847` is the mark colour on either theme. It has a 4.62:1 contras
 
 ## Motion
 
-The header interpolates the same original cubic Bézier contour with Motion. The companion uses [Open Bot Avatar 0.5.2](https://github.com/DominikScholz/open-bot-avatar) with its Canvas renderer and custom poses. It deforms a volume inferred from the same contour and gives gaze its own layer. The pointer trail uses a transform updated by an interruptible damped spring. Position updates stop when the spring settles, and the companion returns to its corner after twelve seconds without mouse activity. The system pointer, text caret and keyboard focus remain native. The companion is decorative, above the app but below native modal dialogs, and receives no pointer events. Fine-pointer-only rendering and a stationary corner pose cover coarse input and reduced motion respectively. The reduced-motion header retains one static outline.
+The header applies Motion springs and breathing transforms to the preset's stock static SVG export, rasterized at 180 pixels on an ink tile. The companion uses [Open Bot Avatar 0.5.2](https://github.com/DominikScholz/open-bot-avatar) with its Canvas renderer and custom poses. It uses the preset's own volume, eye placement and gaze. The pointer trail uses a transform updated by an interruptible damped spring. Position updates stop when the spring settles, and the companion returns to its corner after twelve seconds without mouse activity. The system pointer, text caret and keyboard focus remain native. The companion is decorative, above the app but below native modal dialogs, and receives no pointer events. The companion lives in a dedicated desktop gutter so it cannot cover content, and is hidden on narrow or coarse-pointer views. Reduced motion parks it in the gutter as a static SVG. The reduced-motion header retains one static outline.
 
 | State | Trigger in Studio | Reference and reason |
 | --- | --- | --- |
@@ -29,8 +27,10 @@ The header interpolates the same original cubic Bézier contour with Motion. The
 | Press and squash | Pointer down on a button or lockup. | Duolingo and Emil Kowalski. Immediate feedback starts before release. |
 | Horizontal stretch | Drag budget or change it with the keyboard. | Bloub wide and Apple's direct manipulation. The posture tracks recomposition and rebounds on release. |
 | Reading sweep | Claude processes an uploaded photo. | ChatGPT Voice, Gemini Live, Claude's spark and Bloub thinking. Repeating, visible reading direction while the photograph is still present. |
-| Loading | Label corrections retrieve product matches or a cart operation waits. | thinking-orbs working and Bloub orbit. A compact pulse differs from the reading sweep. |
-| Cheer | A successful checkout return is verified against the buyer's paid order. | Bloub exclaim, Rive and Duolingo. A short bounce is reserved for purchase completion. |
+| Working | Label corrections retrieve product matches. | thinking-orbs working and Bloub orbit. A compact pulse differs from the reading sweep. |
+| Done and happy | A successful checkout return is verified against the buyer's paid order. The header bounces while the companion uses the library's done and happy modes. | Bloub exclaim, Rive and Duolingo. A short bounce is reserved for purchase completion. |
+| Waiting | A cart operation runs. | The library's waiting pose separates a network wait from reading Claude output. |
+| Blocked | Sign-in fails and needs buyer input. | The library's blocked pose calls attention to the form error. |
 | Shake | Photo, label, checkout or payment verification fails. | Bloub burst and Apple feedback. One recoil then the error stays readable. |
 | Sleep | Empty result or empty cart. | Bloub sleep and bot-avatars. Narrow eye posture and low silhouette. |
 | Transition hop | Enter Studio or open and close the cart. | Bloub comet and Duolingo. A single brief arrival gesture. |

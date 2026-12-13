@@ -7,7 +7,7 @@ The owner chose [Studio](docs/proto/b-hero-1440x900-light.png). Follow the split
 | Canvas | #fff | #101119 |
 | Paper | #fff | #1b1e2b |
 | Ink | #111525 | #f1f5ff |
-| Terracotta mark | #b95847 | #b95847 |
+| Stock Lightbulb | #f8a01c on #111525 | #f8a01c |
 | Cobalt | #143cff | #9cb5ff |
 | Button with white text | #143cff | #2146ed |
 

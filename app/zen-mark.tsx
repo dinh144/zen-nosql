@@ -1,27 +1,11 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import type { AvatarStateDefinition, StateContext } from "open-bot-avatar";
+import { getExample, type AvatarState, type AvatarStateDefinition, type StateContext } from "open-bot-avatar";
 import { useEffect, useRef } from "react";
 
-export const brandColor = "#b95847";
-const outline = [
-  12, 66, 14, 46, 34, 27, 61, 17, 74, 12, 84, 14, 88, 22, 94, 35, 84, 48, 70, 53,
-  60, 57, 64, 65, 58, 74, 50, 85, 32, 88, 19, 81, 13, 77, 11, 72, 12, 66,
-];
-function path(scaleX = 1, scaleY = 1, lean = 0, lift = 0) {
-  const positions = outline.map((n, i) =>
-    Math.round(
-      (i % 2 ? 50 + (n - 50) * scaleY + lift :
-        50 + (n - 50) * scaleX + lean * (50 - outline[i + 1]) / 35) * 10,
-    ) / 10,
-  );
-  let result = "M" + positions.slice(0, 2).join(" ");
-  for (let i = 2; i < positions.length; i += 6)
-    result += " C" + positions.slice(i, i + 6).join(" ");
-  return result + " Z";
-}
-export const brandPath = path();
+const definition = getExample("lightbulb")!;
+const brandColor = "#f8a01c";
 
 const poses = {
   product: [0.94, 1.09, 7, -2],
@@ -36,6 +20,8 @@ const poses = {
   error: [0.91, 0.87, -6, 5],
   empty: [1.05, 0.76, -5, 8],
   loading: [0.93, 1.05, 0, -1],
+  waiting: [1.04, 0.94, 0, 2],
+  blocked: [1.03, 0.89, -4, 4],
   hop: [0.97, 1.12, 5, -6],
   theme: [0.78, 1.03, 5, 0],
   language: [1.04, 0.94, -8, 1],
@@ -43,22 +29,24 @@ const poses = {
 } as const;
 export type ZenState = "idle" | keyof typeof poses;
 const loops = {
-  idle: { frames: [brandPath, path(1.035, 1.045, 1), path(1.06, 0.94, -1), brandPath], duration: 4.2 },
-  reading: { frames: [path(...poses.reading), path(1.04, 0.93, 8), path(...poses.reading)], duration: 1.8 },
-  loading: { frames: [path(...poses.loading), path(1.07, 0.9, -3), path(...poses.loading)], duration: 1.2 },
+  idle: { targets: { scaleY: [1, 1.045, 0.96, 1] }, duration: 4.2 },
+  reading: { targets: { skewX: [-5, 7, -5], scaleY: [1.06, 0.93, 1.06] }, duration: 1.8 },
+  loading: { targets: { scaleX: [0.93, 1.07, 0.93], scaleY: [1.05, 0.9, 1.05] }, duration: 1.2 },
 };
 
 export function ZenMark({ state = "idle" }: { state?: ZenState }) {
   const reduced = useReducedMotion();
   const loop = state in loops ? loops[state as keyof typeof loops] : null;
-  const animatedPath = state === "idle" ? brandPath : path(...poses[state]);
+  const [scaleX, scaleY, skewX, y] = state === "idle" ? [1, 1, 0, 0] : poses[state];
+  const rest = { scaleX: 1, scaleY: 1, skewX: 0, y: 0 };
   return (
     <svg className="zen-mark" data-pose={state} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-      <motion.path
-        fill="currentColor"
-        d={brandPath}
+      <motion.image
+        href="/brand/icon-180.png"
+        width={100}
+        height={100}
         initial={false}
-        animate={{ d: reduced ? brandPath : loop?.frames ?? animatedPath }}
+        animate={reduced ? rest : loop ? { ...rest, ...loop.targets } : { scaleX, scaleY, skewX, y }}
         transition={
           loop && !reduced
             ? { duration: loop.duration, repeat: Infinity, ease: "easeInOut" }
@@ -103,6 +91,15 @@ const avatarStates = Object.fromEntries(
   (Object.keys(poses) as (keyof typeof poses)[]).map((state) => [state, customState(state)]),
 ) as Record<keyof typeof poses, AvatarStateDefinition>;
 
+const nativeStates: Partial<Record<ZenState, AvatarState>> = {
+  idle: "idle",
+  reading: "thinking",
+  loading: "working",
+  waiting: "waiting",
+  blocked: "blocked",
+  success: "done",
+};
+
 export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle: boolean) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const liveState = useRef(state);
@@ -117,7 +114,7 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
     const fine = matchMedia("(pointer: fine)");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const size = 50;
-    const corner = () => ({ x: innerWidth - size - 18, y: innerHeight - size - 18 });
+    const corner = () => ({ x: innerWidth - size - 12, y: innerHeight - size - 18 });
     let target = corner();
     let position = { ...target };
     let velocity = { x: 0, y: 0 };
@@ -179,7 +176,10 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
       node.style.transform = `translate3d(${position.x.toFixed(2)}px, ${position.y.toFixed(2)}px, 0)`;
       const next = resting ? "idle" : asleep && liveState.current === "idle" ? "sleepy" : liveState.current;
       if (next !== appliedState) {
-        avatar?.update({ state: next === "idle" ? "idle" : avatarStates[next] });
+        avatar?.update({
+          state: nativeStates[next] ?? avatarStates[next as keyof typeof avatarStates],
+          mood: next === "success" || next === "language" ? "happy" : "neutral",
+        });
         appliedState = next;
       }
       const nextLook = resting || next === "reading" ? null : look;
@@ -204,17 +204,14 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
       cancelAnimationFrame(frame);
       frame = 0;
       last = 0;
-      if (!fine.matches) return;
+      if (!fine.matches || innerWidth <= 900) return;
       const { mountAvatar } = await import("open-bot-avatar/dom");
       if (cancelled || !fine.matches || avatar) return;
       appliedState = undefined;
       velocity = { x: 0, y: 0 };
       position = corner();
       avatar = mountAvatar(node, {
-        definition: {
-          version: 1, id: "zen-fold", name: "Fold",
-          body: { path: brandPath }, eyes: { x: 53, y: 49, spacing: 16, scale: 0.83 },
-        },
+        definition,
         color: brandColor, eyeColor: "#111525", depth: 3, label: "",
         still: reduced.matches, reducedMotion: reduced.matches,
       });
@@ -231,6 +228,8 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
     window.addEventListener("pointermove", point, { passive: true });
     window.addEventListener("blur", park);
     window.addEventListener("keydown", park);
+    const layout = matchMedia("(min-width: 901px)");
+    layout.addEventListener("change", updateMedia);
     window.addEventListener("resize", park);
     document.documentElement.addEventListener("pointerleave", park);
     fine.addEventListener("change", updateMedia);
@@ -244,6 +243,7 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
       window.removeEventListener("pointermove", point);
       window.removeEventListener("blur", park);
       window.removeEventListener("keydown", park);
+      layout.removeEventListener("change", updateMedia);
       window.removeEventListener("resize", park);
       document.documentElement.removeEventListener("pointerleave", park);
       fine.removeEventListener("change", updateMedia);

@@ -1,0 +1,13 @@
+{
+  "name": "zen-browser-extension",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "build": "wxt build -b chrome && wxt build -b edge && wxt build -b firefox"
+  },
+  "devDependencies": {
+    "wxt": "0.21.5"
+  }
+}

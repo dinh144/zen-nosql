@@ -47,6 +47,7 @@ export default function Workspace({
   const [editing, setEditing] = useState(!!latest);
   const [busy, setBusy] = useState(false);
   const [matching, setMatching] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [idle, setIdle] = useState(false);
   const [hover, setHover] = useState<ZenState>("idle");
@@ -74,10 +75,42 @@ export default function Workspace({
       window.removeEventListener("pointercancel", releaseDrag);
     };
   }, []);
-  const pose = busy ? "reading" : matching ? "loading" : dragging ? "drag" : pulse !== "idle" ? pulse : idle ? "sleepy" : hover;
+  const pose = busy ? "reading" : matching ? "loading" : dragging ? "drag" :
+    pulse !== "idle" ? pulse : waiting ? "waiting" : idle ? "sleepy" : hover;
 
   const [failed, setFailed] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const pendingPhoto = useRef<File | null>(null);
+  const [photoReady, setPhotoReady] = useState(false);
+  useEffect(() => setPhotoReady(true), []);
+  async function readPhoto(file: File) {
+    if (file.size > 5000000) {
+      setFailed(true);
+      react("error");
+      return;
+    }
+    setBusy(true);
+    setFailed(false);
+    const form = new FormData();
+    form.set("file", file);
+    form.set("language", t("vi", "en"));
+    try {
+      const result = await upload(form);
+      if (result) {
+        setScene(result);
+        setEditing(true);
+        setLabels(true);
+      } else {
+        setFailed(true);
+        react("error");
+      }
+    } catch {
+      setFailed(true);
+      react("error");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const [user, setUser] = useState(account);
   const login = useRef<HTMLDialogElement>(null);
@@ -271,6 +304,7 @@ export default function Workspace({
       </div>
       <button
         className="buy"
+        data-zen-buy-set
         disabled={!items.length || total > budget}
         onClick={() => openBag(true)}
       >
@@ -331,35 +365,16 @@ export default function Workspace({
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   aria-label={t("Ảnh bàn", "Desk photo")}
-                  onChange={async (e) => {
+                  data-zen-photo-ready={photoReady}
+                  onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
-                    if (!file) return;
-                    if (file.size > 5000000) {
-                      setFailed(true);
-                      react("error");
-                      return;
-                    }
-                    setBusy(true);
-                    setFailed(false);
-                    const form = new FormData();
-                    form.set("file", file);
-                    form.set("language", t("vi", "en"));
-                    try {
-                      const result = await upload(form);
-                      if (result) {
-                        setScene(result);
-                        setEditing(true);
-                        setLabels(true);
-                      } else {
-                        setFailed(true);
-                        react("error");
-                      }
-                    } catch {
-                      setFailed(true);
-                      react("error");
-                    } finally {
-                      setBusy(false);
+                    if (!file || busy) return;
+                    if (user?.role === "buyer") void readPhoto(file);
+                    else {
+                      pendingPhoto.current = file;
+                      setAfterLogin("photo");
+                      login.current?.showModal();
                     }
                   }}
                 />
@@ -535,6 +550,7 @@ export default function Workspace({
               action={async (data) => {
                 const result = await signIn(data);
                 setError(!result);
+                if (!result) react("blocked");
                 if (result) {
                   setUser(result);
                   if (result.role !== "buyer") location.reload();
@@ -547,6 +563,11 @@ export default function Workspace({
                     });
 
                   login.current?.close();
+                  if (result.role === "buyer" && afterLogin === "photo" && pendingPhoto.current) {
+                    const file = pendingPhoto.current;
+                    pendingPhoto.current = null;
+                    void readPhoto(file);
+                  }
                 }
               }}
             >
@@ -600,6 +621,7 @@ export default function Workspace({
             items={bag.items}
             close={() => { setBag(null); react("hop"); }}
             onPose={react}
+            onPending={setWaiting}
           />
         )}
       </div>

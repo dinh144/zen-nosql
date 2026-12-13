@@ -20,18 +20,24 @@ export default function Bag({
   ready,
   close,
   onPose,
+  onPending,
 }: {
   lang: number;
   items: Variant[] | null;
   ready: boolean;
   close: () => void;
   onPose: (state: ZenState, duration?: number) => void;
+  onPending: (pending: boolean) => void;
 }) {
   const t = (vi: string, en: string) => (lang ? en : vi);
   const [data, setData] = useState<Cart | Order | null>(null);
   const [history, setHistory] = useState<Order[]>([]);
   const [pending, run] = useTransition();
   const [error, setError] = useState(false);
+  useEffect(() => {
+    onPending(pending);
+    return () => onPending(false);
+  }, [pending, onPending]);
   useEffect(() => {
     run(async () => {
       try {

@@ -1918,10 +1918,14 @@ dialog .buy {
 }
 
 :root {
-  --zen-brand: #b95847;
+  --zen-brand: #f8a01c;
 }
 .zen-mark {
   color: var(--zen-brand);
+}
+.zen-mark image {
+  transform-box: view-box;
+  transform-origin: center;
 }
 .live .brand {
   gap: 5px;

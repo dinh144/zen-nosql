@@ -22,6 +22,10 @@ export default function Editor({
   const [error, setError] = useState(false);
   return (
     <form
+      onSubmit={() => {
+        setLoading(true);
+        onLoading(true);
+      }}
       action={async (data) => {
         const slots = scene.slots.map((slot, i) => ({
           ...slot,
@@ -29,9 +33,7 @@ export default function Editor({
           attributes: String(data.get("a" + i)),
           uncertain: false,
         }));
-        setLoading(true);
         setError(false);
-        onLoading(true);
         try {
           const updated = await correct(scene._id, slots);
           if (updated) onSave(updated.scene, updated.groups, updated.hybrid);
