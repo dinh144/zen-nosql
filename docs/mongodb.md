@@ -65,6 +65,30 @@ The MongoDB 9.0.9 rehearsal restored the seeded catalog to the `zenRehearsal` re
 
 mongot 1.80.0 ran on loopback port 27128 with the existing dedicated SCRAM service user and a separate index data directory. Both `words` and `visual` reported `READY` and queryable. Live application retrieval for “graphite claw grip” reported hybrid ranking and returned eight offers. The production-start Playwright photo case parsed the desk photo, displayed the hybrid result and reserved and released a set. The original mongot package remains beside 1.80.0 in the local toolchain.
 
+### Judged fusion comparison
+
+Run on the restored MongoDB 9.0.9 and mongot 1.80.0 catalog. Each query fixes the category and uses the app's Vertex query embedding. The lexical and vector branches each return up to 40 products, with 400 vector candidates. Rank fusion uses equal branch weights. Score fusion uses `minMaxScaler` and `avg`. After each pipeline returns, the same inventory snapshot filters out products without an available SKU. A hit requires both judged attributes in the table. The table shows the first hit's rank before cheap backfill and budget optimization.
+
+| Category and query | Judged finish / feature | Lexical | Vector | `$rankFusion` | `$scoreFusion` |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Mouse, chuột cầm lòng bàn tay màu kem | ivory / palm | 1 | 1 | 1 | 1 |
+| Mouse, graphite claw grip | graphite / claw | 1 | 1 | 1 | 1 |
+| Chair, ghế lưới màu bạc | silver / mesh | 1 | 1 | 1 | 1 |
+| Chair, high back orange | orange / high | 1 | 1 | 1 | 1 |
+| Desk, bàn gỗ sồi sâu 70 cm | oak / 70 cm | 1 | 1 | 1 | 1 |
+| Desk, 80 cm moss green | moss / 80 cm | 1 | 1 | 1 | 1 |
+| Shelf, kệ bạc 2 tầng | silver / 2 tiers | 1 | 1 | 1 | 1 |
+| Shelf, orange three tiers | orange / 3 tiers | 1 | 1 | 1 | 1 |
+| Plant, dương xỉ chậu màu kem | ivory / fern | 1 | 1 | 1 | 1 |
+| Plant, pothos in a graphite pot | graphite / pothos | 1 | 1 | 1 | 1 |
+| Mat, thảm nỉ gỗ sồi | oak / felt | 1 | 1 | 1 | 1 |
+| Mat, neon blue rubber | blue / rubber | miss | miss | miss | miss |
+| Hits in top 3 | out of 12 | 11 | 11 | 11 | 11 |
+| Mean reciprocal rank | miss counts as 0 | 0.917 | 0.917 | 0.917 | 0.917 |
+| Median aggregation time | local ms, one pass | 14 | 13 | 28.5 | 36 |
+
+For “neon blue rubber,” lexical ranked oak felt P49 first. Vector ranked orange linen P119 first, while rank fusion chose orange linen P1319 and score fusion chose orange linen P1019. The seeded mat descriptions contain category terms, so lexical can retrieve mats on the category terms alone. The category-filtered vector branch can also return a nearest neighbor when the requested material is absent. Fusion combines the retrieved candidates, so the top product can change even when all methods miss the requested attributes. The eleven positive queries were judged on repeated seeded attribute combinations, and this sample showed no relevance gain from switching fusion methods. Timings exclude embedding and inventory retrieval, and the comparison did not measure multi-slot budget feasibility.
+
 ## Reproduce the checks
 
 On the seeded database run `pnpm test`, `pnpm build` and `pnpm e2e`. Set LIVE_PHOTO=1 for the live Playwright case, which sends the original prototype photo to Claude and uses Vertex ADC for retrieval. It writes screenshots to test-results and cancels its hold. Browser tests use the missing-Stripe configuration and leave demo accounts and cancelled order history. Vitest removes its temporary race documents.
