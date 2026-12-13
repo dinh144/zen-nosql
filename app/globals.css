@@ -2338,3 +2338,28 @@ body:has(.live dialog[open]) {
   .live .seller .rank { min-height: 58px; }
   .live .uploaded { overflow: hidden; }
 }
+
+.live .set-edit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.live :is(.set-edit-controls, .set-edit-status) button {
+  min-height: 44px;
+}
+
+.live .set-edit-status .zen-status:empty {
+  margin: 0;
+}
+
+.live .set-edit-status .zen-mark {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.live .set-edit-preview {
+  border-inline-start: 3px solid var(--zen-brand);
+  padding-inline-start: 10px;
+}

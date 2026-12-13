@@ -3,10 +3,10 @@ export type Offer = Line & { available: number; score: number };
 export type SetSlot = Slot & { offers: Offer[] };
 export const totalPrice = (items: Line[]) =>
   items.reduce((n, o) => n + o.price * o.qty, 0);
-function available(items: Offer[]) {
+export function available(items: Offer[]) {
   const counts = new Map<string, number>();
   for (const item of items) {
-    const count = (counts.get(item.sku) ?? 0) + 1;
+    const count = (counts.get(item.sku) ?? 0) + item.qty;
     if (count > item.available) return false;
     counts.set(item.sku, count);
   }
