@@ -45,6 +45,7 @@ export default function Workspace({
   const [hybrid, setHybrid] = useState(false);
   const [scene, setScene] = useState(latest);
   const [editing, setEditing] = useState(!!latest);
+  const [activeSlot, setActiveSlot] = useState(0);
   const [busy, setBusy] = useState(false);
   const [matching, setMatching] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -76,7 +77,7 @@ export default function Workspace({
     };
   }, []);
   const pose = busy ? "reading" : matching ? "loading" : dragging ? "drag" :
-    pulse !== "idle" ? pulse : waiting ? "waiting" : idle ? "sleepy" : hover;
+    pulse !== "idle" ? pulse : waiting ? "waiting" : hover !== "idle" ? hover : idle ? "sleepy" : "idle";
 
   const [failed, setFailed] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -99,6 +100,7 @@ export default function Workspace({
       if (result) {
         setScene(result);
         setEditing(true);
+        setActiveSlot(0);
         setLabels(true);
       } else {
         setFailed(true);
@@ -170,6 +172,7 @@ export default function Workspace({
               <button
                 className="tag"
                 key={i}
+                data-selected={activeSlot === i}
                 style={{
                   left:
                     "clamp(20px," +
@@ -181,8 +184,8 @@ export default function Workspace({
                     "%,calc(100% - 20px))",
                 }}
                 onClick={() => {
-                  if (editing) document.getElementById("review-" + i)?.focus();
-                  else document.getElementById("offer-" + i)?.focus();
+                  setActiveSlot(i);
+                  if (!editing) document.getElementById("offer-" + i)?.focus();
                 }}
               >
                 <span className="tag-index">{i + 1}</span>{" "}
@@ -474,6 +477,8 @@ export default function Workspace({
                   key={scene._id}
                   scene={scene}
                   lang={lang}
+                  active={activeSlot}
+                  onSelect={setActiveSlot}
                   onLoading={setMatching}
                   onError={() => react("error")}
                   onSave={(s, groups, fused) => {
@@ -507,8 +512,8 @@ export default function Workspace({
                   {scene && (
                     <small>
                       {hybrid
-                        ? t("Từ khóa + ngữ nghĩa", "Keyword + semantic")
-                        : t("Chỉ từ khóa", "Text search only")}
+                        ? t("Gợi ý dựa trên mô tả và độ tương đồng", "Matched by description and similarity")
+                        : t("Gợi ý dựa trên mô tả", "Matched by description")}
                     </small>
                   )}
                   {slider}
@@ -518,9 +523,9 @@ export default function Workspace({
             </section>
           </main>
         )}
-        <dialog ref={login} aria-labelledby="account">
+        <dialog ref={login} aria-labelledby="account" className="account-dialog">
           <div className="split">
-            <h2 id="account">
+            <h2 id="account"><ZenMark state={error ? "blocked" : "idle"} />
               {user ? t("Tài khoản", "Account") : t("Đăng nhập", "Sign in")}
             </h2>
             <button

@@ -75,7 +75,7 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   ).toEqual([]);
   await page.locator("fieldset textarea").first().fill("orange dome");
   await page.click(".board .buy");
-  await expect(page.getByText("Từ khóa + ngữ nghĩa")).toBeVisible({
+  await expect(page.getByText("Gợi ý dựa trên mô tả và độ tương đồng")).toBeVisible({
     timeout: 30000,
   });
   await page.locator(".pin").first().click();

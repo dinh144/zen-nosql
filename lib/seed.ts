@@ -60,13 +60,26 @@ const options = [
 ];
 const floors = [220, 230, 360, 350, 120, 850, 990, 390, 80, 90];
 const offers = fixture.slots.flatMap((s) => s.offers);
+const collectionNames = [
+  ["Nắng Xiên", "Mây Lụa", "Góc Sáng", "Đốm Hổ Phách"],
+  ["Gác Gỗ", "Lưng Đồi", "Mặt Thềm", "Sớm Mai"],
+  ["Vòm Mây", "Tiếng Mưa", "Bên Hiên", "Nhịp Êm"],
+  ["Hạt Mưa", "Trầm Lam", "Gõ Mộc", "Phím Nắng"],
+  ["Giọt Than", "Lướt Êm", "Gió Nhẹ", "Vệt Lam"],
+  ["Tựa Mây", "Lưng Êm", "Hiên Gió", "Dáng Lặng"],
+  ["Bàn Thềm", "Hiên Mộc", "Góc Nắng", "Mặt Gỗ"],
+  ["Bậc Mộc", "Kệ Hiên", "Thềm Sáng", "Giá Nâu"],
+  ["Lá Non", "Mầm Xanh", "Dương Xỉ", "Lá Bên Cửa"],
+  ["Lót Sương", "Mặt Nỉ", "Thảm Mây", "Nền Dịu"],
+];
+
 function product(i: number): Product {
   const example = offers.find((o) => o.id === i);
   const c = example ? i % 4 : i % 10;
   const category = categories[c],
     tier = Math.floor(i / 10);
   const name =
-    example?.name ?? shops[tier % 20] + " " + String(i).padStart(4, "0");
+    example?.name ?? collectionNames[c][tier % 4];
   const image = example?.id ?? c + 4 * (tier % 3);
   const finish =
     example?.detail.join(" ") ??
@@ -146,6 +159,16 @@ try {
   );
   const catalog = Array.from({ length: 5000 }, (_, i) => product(i));
   await insert(products, catalog);
+  await products.bulkWrite(catalog.slice(12).map((p, offset) => {
+    const i = offset + 12;
+    const previous = shops[Math.floor(i / 10) % 20] + " " + String(i).padStart(4, "0");
+    return {
+      updateOne: {
+        filter: { _id: p._id, name: previous },
+        update: { $set: { name: p.name } },
+      },
+    };
+  }));
   for (const category of categories.slice(4)) {
     const ids = catalog.filter((p) => p.category === category).map((p) => p._id);
     await products.updateMany(

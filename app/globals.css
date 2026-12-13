@@ -2243,3 +2243,76 @@ body:has(.live dialog[open]) {
 .zen-morph {
   opacity: 0;
 }
+
+.live {
+  --muted: color-mix(in srgb, var(--ink) 82%, var(--bg));
+}
+.live .uploaded {
+  background: var(--bg);
+  overflow: visible;
+}
+.live .studio:has(.source) {
+  height: auto;
+  min-height: calc(100svh - 70px);
+}
+.live .source,
+.live .source img {
+  border-radius: 14px;
+}
+.live .source img { max-height: none; }
+.live .uploaded .photoTools { z-index: 2; }
+.live .source .tag[data-selected="true"] {
+  outline: 3px solid #143cff;
+  outline-offset: 2px;
+}
+.live .review-objects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.live .review-objects button {
+  min-height: 44px;
+  justify-content: flex-start;
+  padding-inline: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  text-align: start;
+}
+.live .review-objects [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.live .review-objects .match-number { margin: 0; }
+.live .review-uncertain { grid-column: 1/-1; }
+.live fieldset label { margin-block: 0; }
+.live fieldset[hidden] { display: none; }
+.live .account-dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.live .account-dialog h2 .zen-mark { width: 33px; height: 33px; }
+.live dialog .icon { min-width: 44px; min-height: 44px; }
+.live .overview .rank { font-size: 15px; }
+.live .zen-companion[data-modal="true"] { width: 30px; height: 30px; }
+@media (max-width: 540px) {
+  .live .tools button,
+  .live .photoTools .icon,
+  .live .overview .icon {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .live .nav {
+    grid-template-columns: auto 1fr auto;
+    gap: 2px;
+  }
+  .live .nav nav button { min-height: 44px; padding-inline: 5px; }
+  .live .nav nav button > svg { display: none; }
+  .live .pin { min-width: 44px; min-height: 44px; top: 0; right: 0; }
+  .live .source .tag { min-width: 44px; min-height: 44px; }
+  .live .source .tag:nth-of-type(2) { margin-left: -24px; }
+  .live .source .tag:nth-of-type(4) { margin-left: 24px; }
+  .live .intro p, .live .form-hint { font-size: 14px; }
+  .live .overview .rank { font-size: 14px; }
+  .live .uploaded { overflow: hidden; }
+}

@@ -260,9 +260,11 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
     void updateMedia();
     window.addEventListener("pointermove", point, { passive: true });
     window.addEventListener("pointerdown", point, { passive: true });
-    const dialogs = new MutationObserver(modalChanged);
+    const dialogs = new MutationObserver(() => {
+      if (dialog !== document.querySelector("dialog[open]")) modalChanged();
+    });
     dialogs.observe(node.closest(".live") ?? document.body, {
-      subtree: true, attributes: true, attributeFilter: ["open"],
+      subtree: true, childList: true, attributes: true, attributeFilter: ["open"],
     });
     window.addEventListener("blur", park);
     window.addEventListener("keydown", park);
