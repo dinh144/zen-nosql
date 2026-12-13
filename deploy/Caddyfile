@@ -1,4 +1,10 @@
 {$ZEN_SITE} {
     {$ZEN_TLS}
+    header {
+        Content-Security-Policy "frame-ancestors 'none'"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        Strict-Transport-Security "max-age=86400"
+    }
     reverse_proxy app:3000
 }

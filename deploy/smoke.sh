@@ -12,6 +12,12 @@ if [[ $origin == https://localhost:8443 ]]; then
 fi
 status=$(curl "${curl_args[@]}" -fsS --retry 4 --retry-connrefused --max-time 20 -o /dev/null -w '%{http_code}' "$origin/")
 [[ $status == 200 ]]
+headers=$(curl "${curl_args[@]}" -fsS --max-time 20 -D - -o /dev/null "$origin/" | tr -d '\r')
+for expected in "Content-Security-Policy: frame-ancestors 'none'" \
+    "X-Content-Type-Options: nosniff" "Referrer-Policy: no-referrer" \
+    "Strict-Transport-Security: max-age=86400"; do
+    grep -Fxiq "$expected" <<< "$headers" || { echo "Missing header $expected" >&2; exit 1; }
+done
 printf 'HTTPS %s %s\n' "$status" "$origin"
 if [[ $origin == https://localhost:8443 ]]; then
     docker exec zen-demo-app-1 node deploy/app.mjs search
