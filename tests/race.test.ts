@@ -1,6 +1,7 @@
 import { test, expect, afterAll } from "vitest";
 import { products, inventory, client, carts, orders } from "../lib/db";
-import { addSet, reserve, settle, Conflict } from "../lib/checkout";
+import { addSet, reserve, settle, holdDuration, Conflict } from "../lib/checkout";
+import { expireHolds } from "../lib/expire-holds";
 afterAll(() => client.close());
 test("two buyers, one unit, full rollback, idempotent retry and release", async () => {
   const sku = crypto.randomUUID(),
@@ -57,5 +58,40 @@ test("two buyers, one unit, full rollback, idempotent retry and release", async 
     await carts.deleteMany({ _id: { $in: buyers } });
     await inventory.deleteMany({ _id: { $in: [sku, extra] } });
     await products.deleteOne({ _id: sku });
+  }
+});
+
+test("automatic expiry preserves order history and returns all stock only once", async () => {
+  const id = crypto.randomUUID();
+  const buyer = crypto.randomUUID();
+  const skus = [id + "-a", id + "-b"];
+  const now = new Date();
+  const created = new Date(now.getTime() - holdDuration);
+  const order = {
+    _id: id,
+    buyer,
+    state: "held" as const,
+    stripeStarted: false,
+    created,
+    lines: skus.map((sku) => ({
+      sku, qty: 2, price: 2500, category: "lamp" as const,
+      name: "test", seller: "test", image: "/item-0.webp",
+    })),
+    total: 10000,
+  };
+  try {
+    await orders.insertOne(order);
+    await inventory.insertMany(skus.map((_id) => ({ _id, available: 3, held: 2 })));
+    await expireHolds(new Date(now.getTime() - 1));
+    expect(await orders.findOne({ _id: id })).toMatchObject({ state: "held" });
+    expect(await inventory.findOne({ _id: skus[0] })).toMatchObject({ available: 3, held: 2 });
+    await Promise.all([expireHolds(now), expireHolds(now)]);
+    expect(await orders.findOne({ _id: id })).toEqual({ ...order, state: "expired" });
+    expect(await settle(buyer, id, "paid")).toMatchObject({ state: "expired" });
+    for (const sku of skus)
+      expect(await inventory.findOne({ _id: sku })).toMatchObject({ available: 5, held: 0 });
+  } finally {
+    await orders.deleteOne({ _id: id });
+    await inventory.deleteMany({ _id: { $in: skus } });
   }
 });

@@ -43,7 +43,9 @@ export type Cart = { _id: string; revision: string; lines: Line[] };
 export type Order = {
   _id: string;
   buyer: string;
-  state: "held" | "paid" | "cancelled" | "shipped";
+  state: "held" | "paid" | "cancelled" | "expired" | "shipped";
+  stripeStarted?: boolean;
+  stripeSession?: string;
   created: Date;
   lines: Line[];
   total: number;

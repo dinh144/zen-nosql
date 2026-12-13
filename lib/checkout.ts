@@ -44,6 +44,7 @@ export async function addSet(buyer: string, items: Variant[]) {
 }
 
 export class Conflict extends Error {}
+export const holdDuration = 45 * 60 * 1000;
 export async function reserve(buyer: string, revision: string) {
   return client.withSession((session) =>
     session.withTransaction(async () => {
@@ -74,6 +75,7 @@ export async function reserve(buyer: string, revision: string) {
         buyer,
         state: "held",
         created: new Date(),
+        stripeStarted: false,
         lines: cart.lines,
         total: totalPrice(cart.lines),
       };
@@ -86,12 +88,21 @@ export async function reserve(buyer: string, revision: string) {
 export async function settle(
   buyer: string,
   id: string,
-  state: "paid" | "cancelled",
+  state: "paid" | "cancelled" | "expired",
+  now = new Date(),
 ) {
   return client.withSession((session) =>
     session.withTransaction(async () => {
       const order = await orders.findOneAndUpdate(
-        { _id: id, buyer, state: "held" },
+        {
+          _id: id,
+          buyer,
+          state: "held",
+          ...(state === "cancelled" && { stripeStarted: { $ne: true } }),
+          ...(state === "expired" && {
+            created: { $lte: new Date(now.getTime() - holdDuration) },
+          }),
+        },
         { $set: { state } },
         { session, returnDocument: "after" },
       );
@@ -102,7 +113,7 @@ export async function settle(
           {
             $inc: {
               held: -line.qty,
-              available: state === "cancelled" ? line.qty : 0,
+              available: state === "paid" ? 0 : line.qty,
             },
           },
           { session },

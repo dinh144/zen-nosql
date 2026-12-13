@@ -65,11 +65,11 @@ const schemas = {
   orders: object({
     _id: str,
     buyer: str,
-    state: { enum: ["held", "paid", "shipped", "cancelled"] },
+    state: { enum: ["held", "paid", "shipped", "cancelled", "expired"] },
     created: date,
     lines,
     total: { bsonType: ["int", "long", "double"], minimum: 1, multipleOf: 1 },
-  }),
+  }, { stripeStarted: { bsonType: "bool" }, stripeSession: str }),
   scenes: object({
     _id: str,
     buyer: str,
@@ -115,6 +115,10 @@ try {
   await orders.createIndex({ "lines.seller": 1, created: -1 });
   await orders.createIndex({ buyer: 1, created: -1 });
   await orders.createIndex({ created: -1, state: 1 });
+  await orders.createIndex(
+    { created: 1 },
+    { partialFilterExpression: { state: "held" }, name: "held_by_age" },
+  );
   await usage.createIndex({ created: -1 });
   await scenes.createIndex({ buyer: 1, created: -1 });
   await usage.createIndex({ buyer: 1, created: -1 });

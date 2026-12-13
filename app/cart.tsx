@@ -8,6 +8,7 @@ const money = (n: number) => n.toLocaleString("vi-VN") + " ₫";
 export const stateNames = {
   held: ["Đã giữ hàng", "Reserved"],
   cancelled: ["Đã hủy", "Cancelled"],
+  expired: ["Đã hết hạn giữ hàng", "Reservation expired"],
   paid: ["Đã thanh toán", "Paid"],
   shipped: ["Đã giao", "Shipped"],
 };
@@ -135,8 +136,8 @@ export default function Bag({
               <>
                 <p>
                   {t(
-                    "Chưa thu tiền. Hủy đơn để trả hàng về kho.",
-                    "No payment taken. Cancel to release stock.",
+                    "Chưa thu tiền. Đơn giữ hàng tự hết hạn sau 45 phút.",
+                    "No payment taken. Reservations expire after 45 minutes.",
                   )}
                 </p>
                 <button
