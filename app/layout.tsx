@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { qaEnabled } from "../lib/assistant/qa-contract";
 import "@fontsource-variable/lora";
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/nunito";
@@ -28,12 +26,7 @@ export const metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="vi">
-      <body>
-        {children}
-        {qaEnabled() && (
-          <footer className="live"><Link href="/catalogue">Hỏi về danh mục</Link></footer>
-        )}
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

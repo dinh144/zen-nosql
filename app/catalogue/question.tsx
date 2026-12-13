@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useState, type FormEvent } from "react";
 import { insufficient, type Citation } from "../../lib/assistant/qa-contract";
 import { categories, labels } from "../../lib/model";
@@ -14,6 +16,7 @@ const attributeLabels: Record<string, string> = {
 type Result = { answer: string; citations: Citation[]; hybrid: boolean };
 
 export default function CatalogueQuestion() {
+  const reduced = useReducedMotion();
   const [result, setResult] = useState<Result | null>(null);
   const [pending, setPending] = useState(false);
   async function ask(event: FormEvent<HTMLFormElement>) {
@@ -39,31 +42,37 @@ export default function CatalogueQuestion() {
 
   return (
     <>
-      <form onSubmit={ask}>
+      <form className="catalogue-query" onSubmit={ask}>
         <fieldset disabled={pending}>
-          <legend>Câu hỏi về sản phẩm</legend>
+
           <p><label>Danh mục <select name="category">
             {categories.map((category) => <option key={category} value={category}>{labels[category][0]}</option>)}
           </select></label></p>
-          <p><label>Câu hỏi <textarea name="question" maxLength={400} required /></label></p>
+          <p><label>Câu hỏi <textarea name="question" maxLength={400} placeholder="Ví dụ: Chuột nào còn hàng?" required /></label></p>
           <button type="submit" className="buy">Gửi câu hỏi</button>
         </fieldset>
       </form>
-      <p role="status" className="zen-status">
-        <ZenMark state={pending ? "reading" : "idle"} />
-        {pending ? "Đang tra danh mục…" : result?.answer}
-      </p>
+      <div className="catalogue-answer" aria-busy={pending}>
+        <p role="status" className="zen-status">
+          {(pending || result) && <ZenMark state={pending ? "reading" : result?.citations.length ? "success" : "idle"} />}
+          {pending ? "Đang tra danh mục…" : result?.answer}
+        </p>
       {result && result.citations.length > 0 && (
         <>
           {!result.hybrid && <p>Kết quả tìm theo từ khóa.</p>}
           <ul aria-label="Nguồn trong danh mục">
             {result.citations.map((item, index) => (
-              <li key={item._id}><a href={"#nguon-" + index}>{item.name}</a></li>
+              <li key={item._id}><a href={"#nguon-" + index}><span>{index + 1}</span>{item.name} · {item.variants[0]?.sku}<ArrowDownRight /></a></li>
             ))}
           </ul>
+          <div className="catalogue-records">
           {result.citations.map((item, index) => (
-            <article key={item._id} id={"nguon-" + index}>
-              <h2>{item.name}</h2>
+            <motion.article key={item._id} id={"nguon-" + index} tabIndex={-1}
+              initial={reduced ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reduced ? 0 : 0.18, delay: reduced ? 0 : index * 0.05 }}>
+              <h2><span>{index + 1}</span>{item.name}<ArrowUpRight aria-hidden="true" /></h2>
+              {item.image && <img className="catalogue-thumbnail" src={item.image} alt="" />}
               <dl>
                 <dt>Người bán</dt><dd>{item.seller}</dd>
                 {Object.entries(item.attributes).map(([key, value]) => (
@@ -75,10 +84,12 @@ export default function CatalogueQuestion() {
                   v.available === null ? "Chưa rõ tồn kho" : "Còn " + v.available
                 }</li>
               ))}</ul>
-            </article>
+            </motion.article>
           ))}
+          </div>
         </>
       )}
+      </div>
     </>
   );
 }

@@ -3,6 +3,7 @@ import { stripeReady } from "../lib/stripe";
 import { example } from "../lib/search";
 import { orders, scenes } from "../lib/db";
 import { current } from "../lib/auth";
+import { qaEnabled } from "../lib/assistant/qa-contract";
 import Workspace from "./workspace";
 export default async function Home({ searchParams }: { searchParams: Promise<{ payment?: string | string[] }> }) {
   const account = await current();
@@ -28,6 +29,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       account={account}
       inlineEdits={process.env.ZEN_INLINE_EDITS === "1"}
       textEdits={process.env.ZEN_TEXT_EDITS === "1"}
+      catalogueQa={qaEnabled()}
       latest={latest}
       payment={paid ? "paid" : payment === "unverified" ? "unverified" : null}
     />

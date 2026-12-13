@@ -46,3 +46,15 @@ The independent judge returned HTTP 429 twice and provided no scores. The three 
 Dialogs place the mark in the heading or within the held-order banner. Uploaded photos retain their original proportions and align at the top of the workspace. Seller and admin headings use Studio typography and the terracotta accent. Seller rows are more compact.
 
 The capture audited 20 screens with zero axe violations. Upload and product matching timeouts prevented a complete capture. The opt-in Playwright live-photo case timed out waiting for review, and direct MongoDB text search returned code 50. The last complete independent scores are round 5's.
+
+## Assistant demo judging
+
+The demo server uses `ZEN_INLINE_EDITS=1 ZEN_TEXT_EDITS=1 ZEN_CATALOGUE_QA=1`. Captures cover inline preview and undo, a live Claude budget proposal, and live catalogue citations at 1440 light, 1440 dark with reduced motion, and 390 light. Astra receives timestamp-ordered frames from the WebMs alongside screenshots.
+
+| Round | Design | Usability | Creativity | Content | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| 8 | 5 | 4 | 7 | 5 | `/tmp/zen-judge/round-8/`, `judge-retry.log` |
+| 9 | — | — | — | — | `/tmp/zen-judge/round-9/`, intermediate captures |
+| 10 | — | — | — | — | `/tmp/zen-judge/round-10/`, `judge.log` |
+
+Astra flagged overlapping cards, a detached Angle Lamp, and indistinguishable evidence links. The next iteration separates card controls from offers, shows both versions of changed items and totals, and anchors the Angle Lamp to the recommendation. Catalogue citations include images, sellers, SKUs, price and stock. Round 10 hit HTTP 429. It does not count toward the stop rule of all four scores at least 9 or two consecutive scored rounds without improvement.

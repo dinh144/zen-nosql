@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import { Slider } from "@base-ui/react/slider";
 import { motion, MotionConfig } from "motion/react";
@@ -36,6 +37,7 @@ export default function Workspace({
   payment,
   inlineEdits,
   textEdits,
+  catalogueQa,
 }: {
   account: Account | null;
   report: Report | null;
@@ -44,6 +46,7 @@ export default function Workspace({
   sample: SetSlot[];
   inlineEdits: boolean;
   textEdits: boolean;
+  catalogueQa: boolean;
   payment: "paid" | "unverified" | null;
 }) {
   const [slots, setSlots] = useState(sample);
@@ -235,6 +238,7 @@ export default function Workspace({
     setBudget(nextBudget);
     setEdited({ slots: nextSlots, pins: nextPins, budget: nextBudget, items: preview.next, undo });
     setPreview(null);
+    react("success", 650);
     setEditStatus(t("Đã đổi bộ sản phẩm. Tổng mới ", "Set updated. New total ") + money(totalPrice(preview.next)) + ".");
   }
 
@@ -367,7 +371,7 @@ export default function Workspace({
     </Slider.Root>
   );
   const products = items.map((item, i) => (
-    <div key={i} className={"product product" + i} data-pinned={!!pins[i]} id={"offer-" + i} tabIndex={scene ? -1 : undefined}>
+    <div key={i} data-proposed={Boolean(preview && preview.next[i]?.sku !== preview.previous[i]?.sku)} className={"product product" + i} data-pinned={!!pins[i]} id={"offer-" + i} tabIndex={scene ? -1 : undefined}>
       <motion.div
         className="offer"
         key={item.sku}
@@ -613,7 +617,7 @@ export default function Workspace({
                       {pins.filter(Boolean).length} {t("đã ghim", "pinned")}
                     </span>
                   </div>
-                  <div className="products">{products}</div>
+                  <div className="products" data-assistant={inlineEdits}>{products}</div>
                   {!items.length && (
                     <p className="zen-status"><ZenMark state="empty" />
                       {t("Chưa tìm được bộ phù hợp.", "No matching set yet.")}
@@ -626,8 +630,11 @@ export default function Workspace({
                         : t("Gợi ý dựa trên mô tả", "Matched by description")}
                     </small>
                   )}
-                  {(inlineEdits || textEdits) && (
+                  {(inlineEdits || textEdits || catalogueQa) && (
                     <div className="set-edit-status">
+                      {catalogueQa && <Link className="catalogue-back" href={dark ? "/catalogue?theme=dark" : "/catalogue"}>
+                        {t("Hỏi về danh mục", "Ask about the catalogue")}
+                      </Link>}
                       {textEdits && (user ? (
                         <form className="set-edit-request" onSubmit={(event) => {
                           event.preventDefault();
@@ -650,22 +657,31 @@ export default function Workspace({
                         </button>
                       ))}
                       <p className="zen-status" role="status">
-                        {editStatus && <><ZenMark state="idle" />{editStatus}</>}
+                        {editStatus && <><ZenMark state={preview ? "hop" : pulse === "success" ? "success" : "idle"} />{editStatus}</>}
                       </p>
                       {preview && (
-                        <div className="set-edit-preview">
-                          <ul>
+                        <motion.div className="set-edit-preview" initial={{ x: -5, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.16 }}>
+                          <ul className="set-edit-changes">
                             {preview.next.map((item, i) => item.sku !== preview.previous[i]?.sku && (
-                              <li key={i}>{preview.previous[i] ? preview.previous[i].name + " → " : ""}{item.name} · {money(item.price)}</li>
+                              <li key={i}>
+                                {preview.previous[i] && <div><img src={preview.previous[i].image} alt="" /><span>{preview.previous[i].name}</span><span>{money(preview.previous[i].price)}</span></div>}
+                                <div><img src={item.image} alt="" /><strong>{item.name}</strong><b>{money(item.price)}</b></div>
+                              </li>
                             ))}
                           </ul>
                           {preview.budget !== undefined && preview.budget !== budget && (
                             <p>{t("Ngân sách mới", "New budget")} {money(preview.budget)}</p>
                           )}
-                          <p>{t("Tổng mới", "New total")} {money(totalPrice(preview.next))} · {t("Giữ nguyên món đã ghim", "Pins stay unchanged")}</p>
-                          <button className="link" onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
-                          <button className="link" onClick={invalidatePreview}>{t("Bỏ đề xuất", "Dismiss proposal")}</button>
-                        </div>
+                          <div className="set-edit-ledger">
+                            <span>{t("Tổng mới", "New total")}</span>
+                            <strong><del>{money(totalPrice(preview.previous))}</del> → {money(totalPrice(preview.next))}</strong>
+                            <small><Pin size={12} />{t("Giữ nguyên món đã ghim", "Pins stay unchanged")}</small>
+                          </div>
+                          <div className="set-edit-controls">
+                            <button className="buy" onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
+                            <button className="link" onClick={invalidatePreview}>{t("Bỏ đề xuất", "Dismiss proposal")}</button>
+                          </div>
+                        </motion.div>
                       )}
                       {edited?.slots === slots && edited.pins === pins && edited.budget === budget && edited.undo && (
                         <button className="link" onClick={() => {
