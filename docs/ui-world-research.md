@@ -80,4 +80,26 @@ The [daily](https://github.com/trending/typescript?since=daily), [weekly](https:
 4. **Mantine** for a seller/admin-focused prototype. Styling and provider adoption cost is moderate in a route and larger across Studio.
 5. **Radix Themes** as a compact styled benchmark. It is quick to demo and needs renewed visual and accessibility checks under zen’s typography and palette.
 
-The five scratch builds and the corresponding rendered product card, slider and dialog measurements are still pending. Install compatibility, open Next 16 issues, bundle deltas and visual language coverage are not inferred from peer dependencies.
+## Next 16 compatibility probe
+
+Five packages installed together in an isolated app under `/tmp/zen-ui-probe` with Next 16.5.1, React 19.3.1 and pnpm 12.26.0. The optimized production build passed. Each route rendered “Phối góc làm việc”, a product card with “Đèn bàn Ánh Nắng” and a VND figure. Chromium verified that the slider changed on Arrow Right, the dark mode switched, and the comparison dialog opened. The last column measures cold production route JavaScript transfer, including shared Next and React script bytes. It excludes CSS and fonts and is not a package-only bundle comparison. The raw results are in `/tmp/zen-ui-probe/results.json` and each dialog has a corresponding PNG.
+
+| Implementation | Color scheme | Axe beyond the scratch page title | Cold JS |
+| --- | --- | --- | ---: |
+| Base UI | CSS tokens + browser color scheme | None across light, dark and modal | 163 KiB |
+| Astryx | Neutral theme provider in light and dark | None across light, dark and modal | 298 KiB |
+| React Aria Components | CSS tokens + browser color scheme | None across light, dark and modal | 165 KiB |
+| Mantine | Provider-driven light and dark | Light contrast and unnamed close control in modal | 176 KiB |
+| Radix Themes | Theme appearance light and dark | Slider accessible name and dark contrast | 171 KiB |
+
+The harness lacked document titles and axe reported this on the pages. The Mantine and Radix findings describe the small probe configuration rather than the libraries as a whole. Vietnamese text rendered in Chromium with this harness, but the run did not measure individual font-glyph coverage or screen-reader announcements. Peer compatibility was verified by a production build and browser interactions for these five packages only. Published issue history is incomplete because the GitHub API rate-limited the sweep.
+
+## Prototype directions
+
+| Direction | Route and captures | Trade-off |
+| --- | --- | --- |
+| A, Astryx | `/dir-a`, `/tmp/zen-ui-directions/A/` | Packaged theme and slider give a structured workbench. The probe transferred 135 KiB more JS than Base UI on a cold route. |
+| B, commerce | Separate implementation and captures in `/tmp/zen-ui-directions/B/`. See the [commerce survey](ui-world-research-commerce.md). | Commerce-first navigation makes pricing and product decisions prominent. |
+| C, editorial | `/dir-c`, `/tmp/zen-ui-directions/C/` | Existing Base UI with a larger scene, serif headings and compact offer rows. More bespoke visual styling, with no new UI runtime dependency for this direction. |
+
+A and C use the same fixed prototype fixtures to isolate layout differences. Each route has Studio, applied edit and catalogue captures at 1440 light, 1440 dark and 390 light. All 18 captures passed the selected axe AA rules and the horizontal overflow check. These two routes demonstrate selection, pinning, preview/apply/undo, budget display and catalogue filtering. They do not use the live assistant or checkout.
