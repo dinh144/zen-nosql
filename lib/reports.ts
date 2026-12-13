@@ -1,0 +1,148 @@
+import { orders, usage, products, sellers, inventory } from "./db.ts";
+import type { Category } from "./model.ts";
+const day = {
+  $dateToString: {
+    format: "%Y-%m-%d",
+    date: "$created",
+    timezone: "Asia/Ho_Chi_Minh",
+  },
+};
+type Metrics = {
+  daily: { _id: string; count: number }[];
+  shops: { _id: string; amount: number }[];
+  top: {
+    _id: string;
+    count: number;
+    name: string;
+    category: Category;
+    image: string;
+  }[];
+};
+export async function adminReport() {
+  const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  const end = new Date(today + "T00:00:00+07:00").getTime();
+  const start = new Date(end - 6 * 86400000);
+  const [metrics, costs, names] = await Promise.all([
+    orders
+      .aggregate<Metrics>([
+        {
+          $match: {
+            created: { $gte: start },
+            state: { $in: ["paid", "shipped"] },
+          },
+        },
+        {
+          $facet: {
+            daily: [{ $group: { _id: day, count: { $sum: 1 } } }],
+            shops: [
+              { $unwind: "$lines" },
+              {
+                $group: {
+                  _id: "$lines.seller",
+                  amount: {
+                    $sum: { $multiply: ["$lines.price", "$lines.qty"] },
+                  },
+                },
+              },
+              { $sort: { amount: -1 } },
+              { $limit: 5 },
+            ],
+            top: [
+              { $unwind: "$lines" },
+              {
+                $group: {
+                  _id: "$lines.sku",
+                  count: { $sum: "$lines.qty" },
+                  name: { $first: "$lines.name" },
+                  category: { $first: "$lines.category" },
+                  image: { $first: "$lines.image" },
+                },
+              },
+              { $sort: { count: -1, _id: 1 } },
+              { $limit: 5 },
+            ],
+          },
+        },
+      ])
+      .next(),
+    usage
+      .aggregate<{
+        _id: { day: string; model: string };
+        cost: number;
+        count: number;
+      }>([
+        { $match: { created: { $gte: start } } },
+        {
+          $group: {
+            _id: { day, model: "$model" },
+            cost: { $sum: "$costUSD" },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { "_id.day": -1 } },
+      ])
+      .toArray(),
+    sellers.find().toArray(),
+  ]);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(start.getTime() + 7 * 3600000 + i * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    return {
+      date,
+      count: metrics?.daily.find((d) => d._id === date)?.count ?? 0,
+    };
+  });
+  return {
+    kind: "admin" as const,
+    days,
+    top: metrics?.top ?? [],
+    shops: (metrics?.shops ?? []).map((shop) => ({
+      ...shop,
+      name: names.find((n) => n._id === shop._id)?.name ?? shop._id,
+    })),
+    costs,
+  };
+}
+export async function sellerReport(id: string, page = 0) {
+  const [seller, rows, count, sales] = await Promise.all([
+    sellers.findOne({ _id: id }),
+    products
+      .find({ seller: id }, { projection: { embedding: 0 } })
+      .sort({ _id: 1 })
+      .skip(page * 10)
+      .limit(10)
+      .toArray(),
+    products.countDocuments({ seller: id }),
+    orders
+      .find({ "lines.seller": id })
+      .sort({ created: -1 })
+      .limit(10)
+      .toArray(),
+  ]);
+  const stock = await inventory
+    .find({ _id: { $in: rows.flatMap((p) => p.variants.map((v) => v.sku)) } })
+    .toArray();
+  return {
+    kind: "seller" as const,
+    name: seller?.name,
+    page,
+    count,
+    rows: rows.map((p) => ({
+      ...p,
+      available: p.variants.reduce(
+        (sum, v) => sum + (stock.find((s) => s._id === v.sku)?.available ?? 0),
+        0,
+      ),
+    })),
+    sales: sales.map((o) => ({
+      _id: o._id,
+      created: o.created,
+      state: o.state,
+      lines: o.lines.filter((l) => l.seller === id),
+    })),
+  };
+}
+export type Report = Awaited<
+  ReturnType<typeof adminReport | typeof sellerReport>
+>;

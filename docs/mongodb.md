@@ -29,3 +29,34 @@ For each saved label, $search uses category tokens and description text. $vector
 Buying a set replaces the active cart with a server-priced quote. A random revision doubles as the order primary key. The transaction consumes that exact cart, checks current prices, moves each quantity from available to held using a conditional update, then inserts the frozen order. A failed match aborts all writes. A repeat returns the buyer's existing order. The driver retries transient write conflicts. The race test exercises the real replica set and checks rollback of a second SKU.
 
 With no Stripe test secret, users can reserve or cancel and see recent orders. Set STRIPE_SECRET_KEY to a test-mode secret and APP_URL to the trusted application origin for hosted card Checkout. Only a server lookup of the returned test session with matching currency, amount and order owner can convert held stock to paid. Cancellation of unpaid local reservations restores stock. Seeded shipped orders illustrate historical fulfillment. Stripe return handling requires the buyer to come back. Webhook reconciliation and automatic expiration of abandoned holds are outside this local demo.
+
+## Seller and administrator
+
+The server reads the authenticated role from MongoDB. A seller query filters by the signed-in ID and removes other sellers' lines and buyer identities before serialization. The admin pipeline matches paid and shipped orders over seven Vietnam calendar days. A single $facet produces daily order counts before unwinding, plus top SKUs by units and sellers by gross VND after unwinding. A separate $group on aiUsage by day and model sums estimated Claude costs without multiplying them by order lines. Date-first indexes support these reporting windows.
+
+### Seller query evidence
+
+Measured 13 December 2026 on the local replica set. The natural scan simulates the unindexed plan without removing a working index. Both plans returned the same number of rows. Timings reflect a single local run.
+
+```js
+const query = { "lines.seller": "U20", created: { $lt: new Date("2026-12-13T00:00:00Z") } }
+for (const hint of [{ $natural: 1 }, { "lines.seller": 1, created: -1 }]) {
+  const result = await orders.find(query).sort({ created: -1 }).limit(20)
+    .hint(hint).explain("executionStats")
+  const { nReturned, totalDocsExamined, totalKeysExamined, executionTimeMillis } = result.executionStats
+  console.log(nReturned, totalDocsExamined, totalKeysExamined, executionTimeMillis)
+}
+```
+
+| Plan | Returned | Documents examined | Index entries | ms |
+| --- | ---: | ---: | ---: | ---: |
+| Before, natural scan | 20 | 100001 | 0 | 38 |
+| After, seller then descending date | 20 | 20 | 20 | 0 |
+
+The compound multikey index narrows the scan to the seller, supplies the sort and lets MongoDB stop at the twentieth result.
+
+## Reproduce the checks
+
+On the seeded database run `pnpm test`, `pnpm build` and `pnpm e2e`. Set LIVE_PHOTO=1 for the live Playwright case, which sends the original prototype photo to Claude and uses Vertex ADC for retrieval. It writes screenshots to test-results and cancels its hold. Browser tests use the missing-Stripe configuration and leave demo accounts and cancelled order history. Vitest removes its temporary race documents.
+
+[Live photo and matches](demo/core.png) · [Phone layout](demo/phone.png) · [Reserved order](demo/reserved.png)

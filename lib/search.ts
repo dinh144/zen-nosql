@@ -90,19 +90,17 @@ export async function example() {
     .sort({ "variants.price": -1 })
     .toArray();
   return Promise.all(
-    categories
-      .slice(0, 4)
-      .map((category) =>
-        stocked(
-          {
-            category,
-            box: [0, 0, 1, 1],
-            attributes: category,
-            uncertain: false,
-          },
-          rows,
-        ),
+    categories.slice(0, 4).map((category) =>
+      stocked(
+        {
+          category,
+          box: [0, 0, 1, 1],
+          attributes: category,
+          uncertain: false,
+        },
+        rows,
       ),
+    ),
   );
 }
 export async function retrieve(slots: Slot[]) {
@@ -119,7 +117,9 @@ export async function retrieve(slots: Slot[]) {
         : null;
       const run = (pipeline: Document[]) =>
         products
-          .aggregate<Product>([...pipeline, { $project: { embedding: 0 } }])
+          .aggregate<Product>([...pipeline, { $project: { embedding: 0 } }], {
+            maxTimeMS: 6000,
+          })
           .toArray();
       let rows: Product[] = [];
       if (vector) rows = await run(ranking(slot, vector)).catch(() => []);

@@ -27,3 +27,83 @@ test("buy pinned set, reserve and release without Stripe", async ({ page }) => {
   await page.getByRole("button", { name: "Hủy đơn" }).click();
   await expect(page.getByRole("heading", { name: "Đã hủy" })).toBeVisible();
 });
+for (const [user, selector] of [
+  ["u1", ".seller"],
+  ["u0", ".admin"],
+]) {
+  test(user + " sees the right report in both languages", async ({ page }) => {
+    test.skip(!process.env.SEED_PASSWORD, "Demo accounts disabled");
+    await page.goto("/");
+    await page.click(".tools .icon:nth-child(2)");
+    await page.fill("[name=email]", user + "@zen.example");
+    await page.fill("[name=password]", process.env.SEED_PASSWORD!);
+    await page.click("[value=login]");
+    await expect(page.locator(selector)).toBeVisible();
+    await expect(page.locator(".checkout")).toHaveCount(0);
+    if (user === "u1") {
+      await page.getByLabel("Trang sau").click();
+      await expect(page.getByText(/^2 \/ /)).toBeVisible();
+    } else await expect(page.locator(".day")).toHaveCount(7);
+    await page.getByText("EN", { exact: true }).click();
+    await page.getByLabel("Dark theme").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(390);
+    expect(
+      (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+    ).toEqual([]);
+  });
+}
+test("live photo to hybrid set and stock reservation", async ({ page }) => {
+  test.skip(
+    process.env.LIVE_PHOTO !== "1",
+    "Requires external vision and embedding calls",
+  );
+  test.setTimeout(100000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await page.fill("[name=email]", crypto.randomUUID() + "@example.test");
+  await page.fill("[name=password]", crypto.randomUUID());
+  await page.click("[value=register]");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await page.locator("input[type=file]").setInputFiles("public/desk.webp");
+  await page.locator("fieldset").first().waitFor({ timeout: 50000 });
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+  ).toEqual([]);
+  await page.locator("fieldset input").first().fill("orange dome");
+  await page.click(".board .buy");
+  await expect(page.getByText("Từ khóa + ngữ nghĩa")).toBeVisible({
+    timeout: 30000,
+  });
+  await page.locator(".pin").first().click();
+  const name = await page.locator(".offer .name").first().innerText();
+  const slider = page.getByRole("slider");
+  await slider.press("Home");
+  await slider.press("PageUp");
+  await expect(slider).toHaveAttribute("aria-valuenow", "1500000");
+  for (let i = 0; i < 5; i++) await slider.press("PageUp");
+  await expect(page.locator(".offer .name").first()).toHaveText(name);
+  if (await page.locator(".checkout .buy").isDisabled())
+    await slider.press("End");
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: "test-results/core.png", fullPage: true });
+  await page.getByText("Mua cả bộ").click();
+  await page.getByText("Đặt giữ hàng").click();
+  await expect(page.getByText("Đã giữ hàng")).toBeVisible();
+  await page.screenshot({ path: "test-results/reserved.png", fullPage: true });
+  await page.getByRole("button", { name: "Hủy đơn" }).click();
+  await expect(page.getByText("Đã hủy")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "test-results/phone.png", fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+  ).toEqual([]);
+});

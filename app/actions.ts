@@ -101,3 +101,10 @@ export async function release(id: string) {
   if (!user || typeof id !== "string" || stripeReady) return null;
   return settle(user._id, id, "cancelled");
 }
+import { sellerReport } from "../lib/reports";
+export async function catalogPage(page: number) {
+  const seller = await current("seller");
+  if (!seller || !Number.isSafeInteger(page) || page < 0 || page > 500)
+    return null;
+  return sellerReport(seller._id, page);
+}
