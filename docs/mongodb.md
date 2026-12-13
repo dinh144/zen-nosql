@@ -57,6 +57,10 @@ for (const hint of [{ $natural: 1 }, { "lines.seller": 1, created: -1 }]) {
 
 The compound multikey index narrows the scan to the seller, supplies the sort and lets MongoDB stop at the twentieth result.
 
+### Replica-set rehearsal
+
+The MongoDB 9.0.9 rehearsal restored the seeded catalog to the `zenRehearsal` replica set on loopback port 27117. Its primary reported 5,000 products with 5,000 stored embeddings. The nine Vitest checks passed against the restored database, including two-buyer last-unit contention, full rollback, repeat checkout and idempotent release on expiry. The 9.0.4 binary and original data directory remain available for rollback.
+
 ## Reproduce the checks
 
 On the seeded database run `pnpm test`, `pnpm build` and `pnpm e2e`. Set LIVE_PHOTO=1 for the live Playwright case, which sends the original prototype photo to Claude and uses Vertex ADC for retrieval. It writes screenshots to test-results and cancels its hold. Browser tests use the missing-Stripe configuration and leave demo accounts and cancelled order history. Vitest removes its temporary race documents.
