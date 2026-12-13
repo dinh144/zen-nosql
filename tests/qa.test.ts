@@ -1,0 +1,43 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { groundedAnswer, insufficient, parseQuestion, qaEnabled, type Citation } from "../lib/assistant/qa-contract";
+
+const evidence: Citation[] = [{
+  _id: "P42", name: "Đèn mẫu", category: "lamp", seller: "S1",
+  attributes: { finish: "Cam", shade: "dome" },
+  variants: [{ sku: "G42", price: 299000, available: 3 }],
+}];
+
+afterEach(() => vi.unstubAllEnvs());
+
+test("only trusted records supply answer prices, SKUs, stock and sellers", () => {
+  const reply = groundedAnswer({ indices: [0] }, evidence);
+  expect(reply.citations).toEqual(evidence);
+  expect(JSON.stringify(reply)).toContain('"sku":"G42","price":299000');
+  for (const forged of [
+    { indices: [1] },
+    { indices: ["G999"] },
+    { indices: [0], price: 990000, sku: "G999" },
+    { indices: [0], answer: "SKU G999 giá 990000 đồng" },
+  ]) {
+    const answer = groundedAnswer(forged, evidence);
+    expect(answer).toEqual({ answer: insufficient, citations: [] });
+    expect(JSON.stringify(answer)).not.toMatch(/G999|990000/);
+  }
+});
+
+test("abstains when evidence is missing or no records are selected", () => {
+  expect(groundedAnswer({ indices: [0] }, []).answer).toBe(insufficient);
+  expect(groundedAnswer({ indices: [] }, evidence).answer).toBe(insufficient);
+});
+
+test("flag defaults off and the question contract rejects arbitrary tool fields", () => {
+  vi.stubEnv("ZEN_CATALOGUE_QA", undefined);
+  expect(qaEnabled()).toBe(false);
+  vi.stubEnv("ZEN_CATALOGUE_QA", "1");
+  expect(qaEnabled()).toBe(true);
+  expect(parseQuestion({ category: "lamp", question: "  Giá bao nhiêu? " })).toEqual({
+    category: "lamp", question: "Giá bao nhiêu?",
+  });
+  expect(parseQuestion({ category: "lamp", question: "Điều này?", pipeline: [] })).toBeNull();
+  expect(parseQuestion({ category: "orders", question: "Đơn hàng?" })).toBeNull();
+});
