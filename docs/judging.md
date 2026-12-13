@@ -7,6 +7,7 @@ The owner set a target of 10/10 in design, usability, creativity and content, wi
 | 1 | 7.4 | 6.1 | 8.0 | 5.8 | `/tmp/zen-judge/round-1/` |
 | 2 | 8.1 | 7.6 | 8.3 | 7.7 | `/tmp/zen-judge/round-2/` |
 | 3 | 7.5 | 7.0 | 7.5 | 6.5 | `/tmp/zen-judge/round-3/` |
+| 4 | 7.8 | 7.6 | 7.3 | 7.2 | `/tmp/zen-judge/round-4/` |
 
 The evidence covers Vietnamese home, scene review, matched scene, sign-in, cart, held order, seller, administrator, empty cart and sign-in error at 1440 px light, 1440 px dark and 390 px light. Each screening run also writes its axe results as `axe.json`.
 
@@ -24,3 +25,7 @@ The second judge used the three attached contact sheets and reported that the sh
 ## Round 3
 
 The stock Lightbulb build captured 30 states with zero axe violations. The judge flagged small typography, plain recognition fields, less immersive uploaded photos, similar reservation and checkout screens, and mixed thumbnail treatments. The following changes target those defects while retaining the currently committed fallback brand.
+
+## Round 4
+
+All 30 captures passed axe. The independent judge cited image framing, mascot placement, mobile marker association, small secondary type and a tall mobile review. The warm workspace image and clearly labelled 45-minute hold remained strengths.

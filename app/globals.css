@@ -1918,7 +1918,7 @@ dialog .buy {
 }
 
 :root {
-  --zen-brand: #f8a01c;
+  --zen-brand: #be553c;
 }
 .zen-mark {
   color: var(--zen-brand);
@@ -2234,4 +2234,12 @@ body:has(.live dialog[open]) {
 }
 @media (prefers-reduced-motion: reduce) {
   .zen-mark image { transform: none !important; }
+}
+.zen-renderer,
+.zen-morph {
+  position: absolute;
+  inset: 0;
+}
+.zen-morph {
+  opacity: 0;
 }

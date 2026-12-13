@@ -1,11 +1,15 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { getExample, type AvatarState, type AvatarStateDefinition, type StateContext } from "open-bot-avatar";
+import { validateAvatar, type AvatarState, type AvatarStateDefinition, type StateContext } from "open-bot-avatar";
 import { useEffect, useRef } from "react";
+import lamp from "./angle-lamp.json";
+import { createLampMorph } from "./lamp-morph";
 
-const definition = getExample("lightbulb")!;
-const brandColor = "#f8a01c";
+const result = validateAvatar(lamp);
+if (!result.ok) throw new Error("Invalid Angle Lamp geometry");
+const definition = result.value;
+const brandColor = "#be553c";
 
 const poses = {
   product: [0.94, 1.09, 7, -2],
@@ -106,6 +110,10 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
   dense?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const renderer = useRef<HTMLDivElement>(null);
+  const layer = useRef<SVGSVGElement>(null);
+  const silhouette = useRef<SVGPathElement>(null);
+  const face = useRef<SVGGElement>(null);
   const liveState = useRef(state);
   const wake = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
@@ -132,6 +140,7 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
     let velocity = { x: 0, y: 0 };
     let look: { x: number; y: number } | null = null;
     let avatar: import("open-bot-avatar/dom").MountedAvatar | undefined;
+    let morph: ReturnType<typeof createLampMorph> = null;
     let frame = 0;
     let last = 0;
     let parkTimer: ReturnType<typeof setTimeout> | undefined;
@@ -199,11 +208,13 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
           state: nativeStates[next] ?? avatarStates[next as keyof typeof avatarStates],
           mood: next === "success" || next === "language" ? "happy" : "neutral",
         });
+        if (!resting) morph?.set(next);
         appliedState = next;
       }
       const nextLook = resting || next === "reading" ? null : look;
       if (nextLook !== appliedLook) {
         avatar?.update({ lookAt: nextLook });
+        morph?.look(nextLook);
         appliedLook = nextLook;
       }
       const inMotion =
@@ -218,6 +229,8 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
     }
 
     async function updateMedia() {
+      morph?.destroy();
+      morph = null;
       avatar?.destroy();
       avatar = undefined;
       cancelAnimationFrame(frame);
@@ -228,7 +241,9 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
       appliedState = undefined;
       velocity = { x: 0, y: 0 };
       position = corner();
-      avatar = mountAvatar(node, {
+      if (!reduced.matches && silhouette.current && face.current && layer.current && renderer.current)
+        morph = createLampMorph(silhouette.current, face.current, layer.current, renderer.current, definition.body.path);
+      avatar = mountAvatar(renderer.current!, {
         definition,
         color: brandColor, eyeColor: "#111525", depth: 3, label: "",
         still: reduced.matches, reducedMotion: reduced.matches,
@@ -261,6 +276,7 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
       wake.current = undefined;
       clearTimeout(parkTimer);
       cancelAnimationFrame(frame);
+      morph?.destroy();
       avatar?.destroy();
       dialogs.disconnect();
       window.removeEventListener("pointermove", point);
@@ -274,6 +290,17 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
       reduced.removeEventListener("change", updateMedia);
     };
   }, [dense, onIdle]);
-  return <div ref={host} className="zen-companion" popover="manual" role="presentation"
-    aria-hidden="true" data-pose={state} data-dense={dense} />;
+  return (
+    <div ref={host} className="zen-companion" popover="manual" role="presentation"
+      aria-hidden="true" data-pose={state} data-dense={dense}>
+      <div ref={renderer} className="zen-renderer" />
+      <svg ref={layer} className="zen-morph" viewBox="0 0 100 100" focusable="false">
+        <path ref={silhouette} fill={brandColor} d={definition.body.path} />
+        <g ref={face} fill="#111525">
+          <rect x="39" y="30" width="5.5" height="15" rx="2.75" />
+          <rect x="55.5" y="30" width="5.5" height="15" rx="2.75" />
+        </g>
+      </svg>
+    </div>
+  );
 }
