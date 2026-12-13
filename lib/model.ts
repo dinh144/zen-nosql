@@ -39,7 +39,7 @@ export type Line = Variant & {
   seller: string;
   image: string;
 };
-export type Cart = { _id: string; lines: Line[] };
+export type Cart = { _id: string; revision: string; lines: Line[] };
 export type Order = {
   _id: string;
   buyer: string;

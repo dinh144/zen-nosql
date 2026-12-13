@@ -11,7 +11,6 @@ import {
   X,
   ScanLine,
   Layers,
-  Check,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -20,16 +19,19 @@ import { UserRound } from "lucide-react";
 import Editor from "./editor";
 import { labels as names, type Scene } from "../lib/model";
 import { upload, signIn, signOut } from "./actions";
-import type { Account } from "../lib/model";
+import Bag from "./cart";
+import type { Account, Variant } from "../lib/model";
 
 const money = (value: number) =>
   new Intl.NumberFormat("vi-VN").format(value) + " ₫";
 export default function Workspace({
   account,
+  ready,
   latest,
   sample,
 }: {
   account: Account | null;
+  ready: boolean;
   latest: Scene | null;
   sample: SetSlot[];
 }) {
@@ -55,7 +57,20 @@ export default function Workspace({
     null,
     null,
   ]);
-  const review = useRef<HTMLDialogElement>(null);
+  const [bag, setBag] = useState<{ items: Variant[] | null } | null>(null);
+  const [afterLogin, setAfterLogin] = useState<"cart" | "buy" | "photo" | null>(
+    null,
+  );
+  function openBag(buy: boolean) {
+    if (!user) {
+      setAfterLogin(buy ? "buy" : "cart");
+      login.current?.showModal();
+      return;
+    }
+    setBag({
+      items: buy ? items.map(({ sku, price }) => ({ sku, price })) : null,
+    });
+  }
   const t = (vi: string, en: string) => (lang ? en : vi);
   const items = solve(slots, pins, budget);
   const total = totalPrice(items);
@@ -204,7 +219,7 @@ export default function Workspace({
       <button
         className="buy"
         disabled={!items.length || total > budget}
-        onClick={() => review.current?.showModal()}
+        onClick={() => openBag(true)}
       >
         {!items.length ? (
           t("Hết hàng", "Unavailable")
@@ -267,7 +282,9 @@ export default function Workspace({
               <button
                 disabled={busy}
                 onClick={() =>
-                  user ? picker.current?.click() : login.current?.showModal()
+                  user
+                    ? picker.current?.click()
+                    : (setAfterLogin("photo"), login.current?.showModal())
                 }
               >
                 <ScanLine />
@@ -275,12 +292,24 @@ export default function Workspace({
               </button>
             </nav>
             <div className="tools">
+              {(!user || user.role === "buyer") && (
+                <button
+                  aria-label={t("Giỏ hàng", "Cart")}
+                  className="icon"
+                  onClick={() => openBag(false)}
+                >
+                  <ShoppingBag />
+                </button>
+              )}
               <button
                 className="icon"
                 aria-label={
                   user ? t("Tài khoản", "Account") : t("Đăng nhập", "Sign in")
                 }
-                onClick={() => login.current?.showModal()}
+                onClick={() => {
+                  setAfterLogin(null);
+                  login.current?.showModal();
+                }}
               >
                 <UserRound />
               </button>
@@ -405,6 +434,15 @@ export default function Workspace({
                 setError(!result);
                 if (result) {
                   setUser(result);
+                  if (result.role !== "buyer") location.reload();
+                  else if (afterLogin === "cart" || afterLogin === "buy")
+                    setBag({
+                      items:
+                        afterLogin === "buy"
+                          ? items.map(({ sku, price }) => ({ sku, price }))
+                          : null,
+                    });
+
                   login.current?.close();
                 }
               }}
@@ -447,41 +485,14 @@ export default function Workspace({
             </form>
           )}
         </dialog>
-        <dialog ref={review} aria-labelledby="reviewTitle">
-          <div className="split">
-            <h2 id="reviewTitle">{t("Bộ sản phẩm", "Your set")}</h2>
-            <button
-              className="icon"
-              aria-label={t("Đóng", "Close")}
-              onClick={() => review.current?.close()}
-            >
-              <X />
-            </button>
-          </div>
-          {items.map((item, i) => (
-            <div className="split line" key={i}>
-              <img src={item.image} alt="" />
-              <span>
-                {names[slots[i].category][lang]} {item.name}
-              </span>
-              <b>{money(item.price)}</b>
-            </div>
-          ))}
-          <div className="split line">
-            <strong>{t("Tổng cộng", "Set total")}</strong>
-            <strong>{money(total)}</strong>
-          </div>
-          <p>
-            {t(
-              "Bản dùng thử không tạo đơn hàng hay thu tiền.",
-              "This demo creates no order or charge.",
-            )}
-          </p>
-          <button className="buy" onClick={() => review.current?.close()}>
-            <Check size={18} />
-            {t("Quay lại", "Back to desk")}
-          </button>
-        </dialog>
+        {bag && (
+          <Bag
+            lang={lang}
+            ready={ready}
+            items={bag.items}
+            close={() => setBag(null)}
+          />
+        )}
       </div>
     </MotionConfig>
   );

@@ -61,3 +61,43 @@ export async function correct(id: string, slots: Slot[]) {
     return null;
   }
 }
+import { orders, carts } from "../lib/db";
+import { addSet, reserve, settle } from "../lib/checkout";
+import { stripeReady, stripeSession } from "../lib/stripe";
+import type { Variant } from "../lib/model";
+export async function add(items: Variant[]) {
+  const user = await current("buyer");
+  return user ? addSet(user._id, items) : null;
+}
+export async function historyForBuyer() {
+  const user = await current("buyer");
+  if (!user) return null;
+  return {
+    cart: await carts.findOne({ _id: user._id }),
+    orders: await orders
+      .find({ buyer: user._id })
+      .sort({ created: -1 })
+      .limit(10)
+      .toArray(),
+  };
+}
+export async function confirm(revision: string) {
+  const user = await current("buyer");
+  if (
+    !user ||
+    typeof revision !== "string" ||
+    !/^[-a-f0-9]{36}$/.test(revision)
+  )
+    return null;
+  try {
+    const order = await reserve(user._id, revision);
+    return { order, url: await stripeSession(order).catch(() => null) };
+  } catch {
+    return null;
+  }
+}
+export async function release(id: string) {
+  const user = await current("buyer");
+  if (!user || typeof id !== "string" || stripeReady) return null;
+  return settle(user._id, id, "cancelled");
+}

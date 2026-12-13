@@ -1,3 +1,4 @@
+import { stripeReady } from "../lib/stripe";
 import { example } from "../lib/search";
 import { scenes } from "../lib/db";
 import { current } from "../lib/auth";
@@ -8,6 +9,11 @@ export default async function Home() {
     ? await scenes.findOne({ buyer: account._id }, { sort: { created: -1 } })
     : null;
   return (
-    <Workspace sample={await example()} account={account} latest={latest} />
+    <Workspace
+      ready={stripeReady}
+      sample={await example()}
+      account={account}
+      latest={latest}
+    />
   );
 }

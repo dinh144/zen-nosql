@@ -61,7 +61,7 @@ const schemas = {
     })),
   },
   inventory: object({ _id: str, available: count, held: count }),
-  carts: object({ _id: str, lines }),
+  carts: object({ _id: str, revision: str, lines }),
   orders: object({
     _id: str,
     buyer: str,

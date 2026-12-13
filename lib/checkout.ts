@@ -1,0 +1,115 @@
+import { client, products, carts, inventory, orders } from "./db.ts";
+import type { Variant, Line, Order } from "./model.ts";
+import { totalPrice } from "./match.ts";
+
+export async function addSet(buyer: string, items: Variant[]) {
+  if (!Array.isArray(items) || !items.length || items.length > 8) return null;
+  const lines: Line[] = [];
+  for (const v of items) {
+    if (
+      typeof v?.sku !== "string" ||
+      v.sku.length > 64 ||
+      !Number.isSafeInteger(v.price)
+    )
+      return null;
+    const p = await products.findOne(
+      { "variants.sku": v.sku },
+      { projection: { embedding: 0 } },
+    );
+    const offer = p?.variants.find((o) => o.sku === v.sku);
+    if (!p || !offer || offer.price !== v.price) return null;
+    const same = lines.find((l) => l.sku === v.sku);
+    if (same) same.qty++;
+    else
+      lines.push({
+        ...offer,
+        qty: 1,
+        name: p.name,
+        category: p.category,
+        image: p.images[0],
+        seller: p.seller,
+      });
+  }
+  for (const line of lines)
+    if (
+      !(await inventory.findOne({
+        _id: line.sku,
+        available: { $gte: line.qty },
+      }))
+    )
+      return null;
+  const cart = { _id: buyer, revision: crypto.randomUUID(), lines };
+  await carts.replaceOne({ _id: buyer }, cart, { upsert: true });
+  return cart;
+}
+
+export class Conflict extends Error {}
+export async function reserve(buyer: string, revision: string) {
+  return client.withSession((session) =>
+    session.withTransaction(async () => {
+      const prior = await orders.findOne({ _id: revision, buyer }, { session });
+      if (prior) return prior;
+      const cart = await carts.findOneAndDelete(
+        { _id: buyer, revision },
+        { session },
+      );
+      if (!cart) throw new Conflict();
+      for (const { sku, price, qty } of cart.lines) {
+        if (
+          !(await products.findOne(
+            { variants: { $elemMatch: { sku, price } } },
+            { session, projection: { _id: 1 } },
+          ))
+        )
+          throw new Conflict();
+        const r = await inventory.updateOne(
+          { _id: sku, available: { $gte: qty } },
+          { $inc: { available: -qty, held: qty } },
+          { session },
+        );
+        if (!r.matchedCount) throw new Conflict();
+      }
+      const order: Order = {
+        _id: revision,
+        buyer,
+        state: "held",
+        created: new Date(),
+        lines: cart.lines,
+        total: totalPrice(cart.lines),
+      };
+      await orders.insertOne(order, { session });
+      return order;
+    }),
+  );
+}
+
+export async function settle(
+  buyer: string,
+  id: string,
+  state: "paid" | "cancelled",
+) {
+  return client.withSession((session) =>
+    session.withTransaction(async () => {
+      const order = await orders.findOneAndUpdate(
+        { _id: id, buyer, state: "held" },
+        { $set: { state } },
+        { session, returnDocument: "after" },
+      );
+      if (!order) return orders.findOne({ _id: id, buyer }, { session });
+      for (const line of order.lines) {
+        const r = await inventory.updateOne(
+          { _id: line.sku, held: { $gte: line.qty } },
+          {
+            $inc: {
+              held: -line.qty,
+              available: state === "cancelled" ? line.qty : 0,
+            },
+          },
+          { session },
+        );
+        if (!r.matchedCount) throw new Conflict();
+      }
+      return order;
+    }),
+  );
+}

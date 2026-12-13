@@ -1747,3 +1747,34 @@ dialog .buy {
     min-height: 165px;
   }
 }
+.live dialog .line {
+  width: 100%;
+  text-align: left;
+}
+.live dialog .line small {
+  display: block;
+}
+.live dialog .buy {
+  margin-top: 14px;
+}
+.live .line b {
+  white-space: nowrap;
+}
+@media (max-width: 450px) {
+  .live .nav {
+    width: 96%;
+  }
+  .live .brand svg {
+    display: none;
+  }
+  .live .tools {
+    gap: 0;
+  }
+  .live .line {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .live dialog {
+    padding: 18px;
+  }
+}

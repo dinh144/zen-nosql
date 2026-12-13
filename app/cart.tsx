@@ -1,0 +1,192 @@
+"use client";
+import { useState, useTransition, useEffect } from "react";
+import { X } from "lucide-react";
+import { add, confirm, release, historyForBuyer } from "./actions";
+import { labels, type Cart, type Variant, type Order } from "../lib/model";
+import { totalPrice } from "../lib/match";
+const money = (n: number) => n.toLocaleString("vi-VN") + " ₫";
+export const stateNames = {
+  held: ["Đã giữ hàng", "Reserved"],
+  cancelled: ["Đã hủy", "Cancelled"],
+  paid: ["Đã thanh toán", "Paid"],
+  shipped: ["Đã giao", "Shipped"],
+};
+export default function Bag({
+  lang,
+  items,
+  ready,
+  close,
+}: {
+  lang: number;
+  items: Variant[] | null;
+  ready: boolean;
+  close: () => void;
+}) {
+  const t = (vi: string, en: string) => (lang ? en : vi);
+  const [data, setData] = useState<Cart | Order | null>(null);
+  const [history, setHistory] = useState<Order[]>([]);
+  const [pending, run] = useTransition();
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    run(async () => {
+      try {
+        if (items) {
+          const c = await add(items);
+          setData(c);
+          setError(!c);
+        } else {
+          const h = await historyForBuyer();
+          setData(h?.cart ?? null);
+          setHistory(h?.orders ?? []);
+          setError(!h);
+        }
+      } catch {
+        setError(true);
+      }
+    });
+  }, [items]);
+  function checkout(id: string) {
+    run(async () => {
+      try {
+        const result = await confirm(id);
+        if (result?.url) {
+          location.assign(result.url);
+          return;
+        }
+        setError(!result || (ready && result.order.state === "held"));
+        if (result) {
+          setData(result.order);
+          setHistory([]);
+        }
+      } catch {
+        setError(true);
+      }
+    });
+  }
+  return (
+    <dialog
+      aria-labelledby="bagTitle"
+      ref={(node) => {
+        if (node && !node.open) node.showModal();
+      }}
+      onClose={close}
+    >
+      <div className="split">
+        <h2 id="bagTitle">
+          {data && "state" in data
+            ? stateNames[data.state][lang]
+            : t("Giỏ hàng", "Cart")}
+        </h2>
+        <button
+          className="icon"
+          aria-label={t("Đóng", "Close")}
+          onClick={close}
+        >
+          <X />
+        </button>
+      </div>
+      {!ready && (
+        <p>{t("Thiếu khóa Stripe test", "Stripe test key missing")}</p>
+      )}
+      {data && (
+        <>
+          {"state" in data && (
+            <p>
+              {t("Mã đơn", "Order")} · {data._id.slice(0, 8)}
+            </p>
+          )}
+          {data.lines.map((l) => (
+            <div className="split line" key={l.sku}>
+              <img src={l.image} alt="" />
+              <span>
+                {labels[l.category][lang]} {l.name}
+                <small>
+                  {l.sku} × {l.qty}
+                </small>
+              </span>
+              <b>{money(l.price * l.qty)}</b>
+            </div>
+          ))}
+          <div className="split line">
+            <strong>{t("Tổng cộng", "Total")}</strong>
+            <strong>{money(totalPrice(data.lines))}</strong>
+          </div>
+          {"revision" in data ? (
+            <button
+              className="buy"
+              disabled={pending}
+              onClick={() => checkout(data.revision)}
+            >
+              {ready
+                ? t("Thanh toán thử", "Test checkout")
+                : t("Đặt giữ hàng", "Reserve set")}
+            </button>
+          ) : (
+            data.state === "held" &&
+            (ready ? (
+              <button
+                className="buy"
+                disabled={pending}
+                onClick={() => checkout(data._id)}
+              >
+                {t("Thanh toán thử", "Test checkout")}
+              </button>
+            ) : (
+              <>
+                <p>
+                  {t(
+                    "Chưa thu tiền. Hủy đơn để trả hàng về kho.",
+                    "No payment taken. Cancel to release stock.",
+                  )}
+                </p>
+                <button
+                  className="link"
+                  disabled={pending}
+                  onClick={() =>
+                    run(async () => {
+                      const order = await release(data._id);
+                      if (order) setData(order);
+                      else setError(true);
+                    })
+                  }
+                >
+                  {t("Hủy đơn", "Cancel order")}
+                </button>
+              </>
+            ))
+          )}
+        </>
+      )}
+      {pending && <p role="status">{t("Đang kiểm tra…", "Checking…")}</p>}
+      {error && (
+        <p role="alert">
+          {t(
+            "Không thể hoàn tất. Kiểm tra đơn và tải lại để cập nhật giá hoặc tồn kho.",
+            "Could not complete. Check orders and reload for current stock and prices.",
+          )}
+        </p>
+      )}
+      {!data && !pending && !error && (
+        <p>{t("Giỏ hàng trống", "Cart empty")}</p>
+      )}
+      {history.length > 0 && (
+        <>
+          <h3>{t("Đơn gần đây", "Recent orders")}</h3>
+          {history.map((o) => (
+            <button
+              key={o._id}
+              className="split line"
+              onClick={() => {
+                setData(o);
+                setHistory([]);
+              }}
+            >
+              {o._id.slice(0, 8)} · {stateNames[o.state][lang]}{" "}
+              <b>{money(o.total)}</b>
+            </button>
+          ))}
+        </>
+      )}
+    </dialog>
+  );
+}
