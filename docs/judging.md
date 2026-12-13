@@ -8,6 +8,9 @@ The owner set a target of 10/10 in design, usability, creativity and content, wi
 | 2 | 8.1 | 7.6 | 8.3 | 7.7 | `/tmp/zen-judge/round-2/` |
 | 3 | 7.5 | 7.0 | 7.5 | 6.5 | `/tmp/zen-judge/round-3/` |
 | 4 | 7.8 | 7.6 | 7.3 | 7.2 | `/tmp/zen-judge/round-4/` |
+| 5 | 7 | 7 | 6 | 7 | `/tmp/zen-judge/round-5/boards/`, `judge-attached.log` |
+| 6 | — | — | — | — | `/tmp/zen-judge/round-6/boards/`, `judge.log`, `judge-retry.log` |
+| 7 | — | — | — | — | `/tmp/zen-judge/round-7/` |
 
 The evidence covers Vietnamese home, scene review, matched scene, sign-in, cart, held order, seller, administrator, empty cart and sign-in error at 1440 px light, 1440 px dark and 390 px light. Each screening run also writes its axe results as `axe.json`.
 
@@ -29,3 +32,17 @@ The stock Lightbulb build captured 30 states with zero axe violations. The judge
 ## Round 4
 
 All 30 captures passed axe. The independent judge cited image framing, mascot placement, mobile marker association, small secondary type and a tall mobile review. The warm workspace image and clearly labelled 45-minute hold remained strengths.
+
+## Round 5
+
+All 30 captures passed axe. The judge flagged overlapping mascots, crowded markers, inconsistent photo framing, small secondary text, dense dashboards and generated names with numeric suffixes.
+
+## Round 6
+
+The independent judge returned HTTP 429 twice and provided no scores. The three contact sheets are available. The axe log reports zero violations, including repeated desktop-light audits from a partial rerun.
+
+## Round 7
+
+Dialogs place the mark in the heading or within the held-order banner. Uploaded photos retain their original proportions and align at the top of the workspace. Seller and admin headings use Studio typography and the terracotta accent. Seller rows are more compact.
+
+The capture audited 20 screens with zero axe violations. Upload and product matching timeouts prevented a complete capture. The opt-in Playwright live-photo case timed out waiting for review, and direct MongoDB text search returned code 50. The last complete independent scores are round 5's.

@@ -86,6 +86,9 @@ export default function Bag({
     >
       <div className="split">
         <h2 id="bagTitle">
+          {(!data || !("state" in data) || data.state !== "held") && (
+            <ZenMark state={data && "state" in data && data.state === "paid" ? "success" : "idle"} />
+          )}
           {data && "state" in data
             ? stateNames[data.state][lang]
             : t("Giỏ hàng", "Cart")}

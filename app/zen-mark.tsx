@@ -128,13 +128,10 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
     const narrow = matchMedia("(max-width: 900px)");
     const compact = () => dense || narrow.matches || !fine.matches;
     const size = () => compact() ? 30 : 50;
-    let dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
-    const corner = () => {
-      const box = dialog?.getBoundingClientRect();
-      return box
-        ? { x: box.right - size() - 9, y: box.bottom - size() - 6 }
-        : { x: innerWidth - size() - (compact() ? 4 : 12), y: innerHeight - size() - 10 };
-    };
+    const corner = () => ({
+      x: innerWidth - size() - (compact() ? 4 : 12),
+      y: innerHeight - size() - 10,
+    });
     let target = corner();
     let position = { ...target };
     let velocity = { x: 0, y: 0 };
@@ -159,7 +156,7 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
 
     function point(event: PointerEvent) {
       if (reduced.matches) return;
-      const stationary = compact() || !!dialog || event.pointerType !== "mouse";
+      const stationary = compact() || event.pointerType !== "mouse";
       if (event.type === "pointermove" && stationary) return;
       const at = corner();
       target = stationary ? at : {
@@ -177,14 +174,9 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
       requestFrame();
     }
 
-    function modalChanged() {
-      dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
-      const top = Boolean(dialog);
-      if (node.matches(":popover-open")) node.hidePopover();
-      if (top) node.showPopover();
-      node.dataset.modal = top ? "true" : "false";
-      if (top || compact()) position = corner();
-      target = corner();
+    function reposition() {
+      target = position = corner();
+      velocity = { x: 0, y: 0 };
       requestFrame();
     }
 
@@ -248,7 +240,7 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
         color: brandColor, eyeColor: "#111525", depth: 3, label: "",
         still: reduced.matches, reducedMotion: reduced.matches,
       });
-      modalChanged();
+      reposition();
       look = null;
       asleep = false;
       onIdle(false);
@@ -260,16 +252,10 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
     void updateMedia();
     window.addEventListener("pointermove", point, { passive: true });
     window.addEventListener("pointerdown", point, { passive: true });
-    const dialogs = new MutationObserver(() => {
-      if (dialog !== document.querySelector("dialog[open]")) modalChanged();
-    });
-    dialogs.observe(node.closest(".live") ?? document.body, {
-      subtree: true, childList: true, attributes: true, attributeFilter: ["open"],
-    });
     window.addEventListener("blur", park);
     window.addEventListener("keydown", park);
     narrow.addEventListener("change", updateMedia);
-    window.addEventListener("resize", modalChanged);
+    window.addEventListener("resize", reposition);
     document.documentElement.addEventListener("pointerleave", park);
     fine.addEventListener("change", updateMedia);
     reduced.addEventListener("change", updateMedia);
@@ -280,20 +266,19 @@ export function ZenCompanion({ state, onIdle, dense = false }: {
       cancelAnimationFrame(frame);
       morph?.destroy();
       avatar?.destroy();
-      dialogs.disconnect();
       window.removeEventListener("pointermove", point);
       window.removeEventListener("pointerdown", point);
       window.removeEventListener("blur", park);
       window.removeEventListener("keydown", park);
       narrow.removeEventListener("change", updateMedia);
-      window.removeEventListener("resize", modalChanged);
+      window.removeEventListener("resize", reposition);
       document.documentElement.removeEventListener("pointerleave", park);
       fine.removeEventListener("change", updateMedia);
       reduced.removeEventListener("change", updateMedia);
     };
   }, [dense, onIdle]);
   return (
-    <div ref={host} className="zen-companion" popover="manual" role="presentation"
+    <div ref={host} className="zen-companion" role="presentation"
       aria-hidden="true" data-pose={state} data-dense={dense}>
       <div ref={renderer} className="zen-renderer" />
       <svg ref={layer} className="zen-morph" viewBox="0 0 100 100" focusable="false">

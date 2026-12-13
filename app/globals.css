@@ -2124,11 +2124,8 @@ body:has(.live dialog[open]) {
 @media (max-width: 900px), (pointer: coarse) {
   .zen-companion { width: 30px; height: 30px; }
 }
-.zen-companion[popover]:not(:popover-open) {
-  display: block;
-}
-.live dialog[open] {
-  padding-bottom: 44px;
+.live:has(dialog[open]) .zen-companion {
+  visibility: hidden;
 }
 .live :is(.offer .name, .board .limit, .line) {
   font-size: 15px;
@@ -2248,12 +2245,15 @@ body:has(.live dialog[open]) {
   --muted: color-mix(in srgb, var(--ink) 82%, var(--bg));
 }
 .live .uploaded {
+  align-self: start;
+  min-height: 0;
   background: var(--bg);
   overflow: visible;
 }
 .live .studio:has(.source) {
+  align-items: start;
   height: auto;
-  min-height: calc(100svh - 70px);
+  min-height: 0;
 }
 .live .source,
 .live .source img {
@@ -2286,15 +2286,35 @@ body:has(.live dialog[open]) {
 .live .review-uncertain { grid-column: 1/-1; }
 .live fieldset label { margin-block: 0; }
 .live fieldset[hidden] { display: none; }
-.live .account-dialog h2 {
+.live dialog h2:has(.zen-mark) {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.live .account-dialog h2 .zen-mark { width: 33px; height: 33px; }
+.live dialog h2 .zen-mark { width: 33px; height: 33px; flex-shrink: 0; }
 .live dialog .icon { min-width: 44px; min-height: 44px; }
 .live .overview .rank { font-size: 15px; }
-.live .zen-companion[data-modal="true"] { width: 30px; height: 30px; }
+.live .reportHead {
+  align-items: baseline;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--zen-brand);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.live .reportHead h1 {
+  font-family: "Lora Variable", Georgia, serif;
+  letter-spacing: -0.035em;
+}
+.live .admin .orders {
+  background: linear-gradient(150deg, var(--tint), var(--paper) 66%);
+}
+.live .seller .rank {
+  min-height: 68px;
+  gap: 12px;
+}
+.live .seller .rank img { width: 48px; height: 48px; }
+.live .rank small { font-size: 13px; }
 @media (max-width: 540px) {
   .live .tools button,
   .live .photoTools .icon,
@@ -2314,5 +2334,7 @@ body:has(.live dialog[open]) {
   .live .source .tag:nth-of-type(4) { margin-left: 24px; }
   .live .intro p, .live .form-hint { font-size: 14px; }
   .live .overview .rank { font-size: 14px; }
+  .live .reportHead { padding: 16px; }
+  .live .seller .rank { min-height: 58px; }
   .live .uploaded { overflow: hidden; }
 }
