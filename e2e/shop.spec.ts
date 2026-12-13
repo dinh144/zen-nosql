@@ -63,7 +63,7 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   test.setTimeout(100000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.fill("[name=email]", crypto.randomUUID() + "@example.test");
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");

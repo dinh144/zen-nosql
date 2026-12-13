@@ -1,10 +1,11 @@
-import { categories, type Category, type Product } from "../model.ts";
+import { categories, features, labels, type Category, type Product } from "../model.ts";
 
 export const qaEnabled = () => process.env.ZEN_CATALOGUE_QA === "1";
 export const insufficient = "Không đủ thông tin để trả lời câu hỏi này.";
 
 export type Citation = Pick<Product, "_id" | "name" | "category" | "attributes"> & {
   seller: string;
+  image?: string;
   variants: { sku: string; price: number; available: number | null }[];
 };
 
@@ -18,7 +19,38 @@ export function parseQuestion(value: unknown) {
   return { question: question.trim(), category: category as Category };
 }
 
-export function groundedAnswer(raw: unknown, evidence: Citation[]) {
+const words = (text: string) => text.toLowerCase().normalize("NFD")
+  .replace(/\p{M}/gu, "").replace(/đ/g, "d").match(/[a-z0-9]+/g) ?? [];
+
+const queryWords = new Set(words(
+  "cho toi minh xem tim hay co nao cac mot san pham trong ket qua tim kiem danh muc cua ve " +
+  "la voi va duoc bao nhieu gia ma sku kich thuoc chieu rong sau be mat mau kieu " +
+  "which show me find list what is are the a an of for with and price cost stock available sku finish width depth",
+));
+
+function relevant(item: Citation, category: Category, question: string) {
+  if (item.category !== category) return false;
+  const query = words(question);
+  const topic = new Set(words(labels[category].join(" ")));
+  const asksStock = /\b(ton kho|con hang|in stock|available)\b/.test(query.join(" "));
+  const budget = /\b(duoi|under) (\d+) (dong|vnd)\b/.exec(query.join(" "));
+  const constraints = words(query.join(" ")
+    .replace(/\b(ton kho|con hang|in stock|available)\b/g, "")
+    .replace(/\b(duoi|under) \d+ (dong|vnd)\b/g, ""));
+  const qualifiers = constraints.filter((word) => !queryWords.has(word) && !topic.has(word));
+  const attributes = new Set(words(
+    [item.attributes.finish, item.attributes[features[category]]].filter(Boolean).join(" "),
+  ));
+  // All hard conditions must hold for one variant, including exact SKU when supplied.
+  return item.variants.some((variant) => {
+    const sku = variant.sku.toLowerCase();
+    return (!asksStock || (variant.available ?? 0) > 0) &&
+      (!budget || variant.price < Number(budget[2])) &&
+      qualifiers.every((word) => attributes.has(word) || sku === word);
+  });
+}
+
+export function groundedAnswer(raw: unknown, evidence: Citation[], category: Category, question: string) {
   const abstain = { answer: insufficient, citations: [] as Citation[] };
   if (!raw || typeof raw !== "object" || !("indices" in raw) ||
       Object.keys(raw).length !== 1 || !Array.isArray(raw.indices) ||
@@ -26,8 +58,10 @@ export function groundedAnswer(raw: unknown, evidence: Citation[]) {
       new Set(raw.indices).size !== raw.indices.length ||
       !raw.indices.every((index) => Number.isInteger(index) && index >= 0 && index < evidence.length))
     return abstain;
+  const citations: Citation[] = [...new Map<string, Citation>(raw.indices.map((index: number) => [evidence[index]._id, evidence[index]])).values()];
+  if (!citations.every((item) => relevant(item, category, question))) return abstain;
   return {
     answer: "Đây là thông tin có trong danh mục cho câu hỏi của bạn.",
-    citations: raw.indices.map((index: number) => evidence[index]),
+    citations,
   };
 }

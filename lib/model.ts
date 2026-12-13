@@ -65,6 +65,7 @@ export type Scene = {
 export const aiOperations = ["photo", "set-edit", "catalogue"] as const;
 export type AiOperation = (typeof aiOperations)[number];
 export type Usage = {
+  admissions?: { ticket: string; at: Date }[];
   operation?: AiOperation;
   _id: string;
   buyer: string;

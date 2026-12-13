@@ -14,7 +14,7 @@ test("buyer asks a catalogue question and follows a grounded citation", async ({
   test.setTimeout(60000);
   expect((await request.post("/api/assistant/qa", { data: {} })).status()).toBe(401);
   await page.goto("/");
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.fill("[name=email]", crypto.randomUUID() + "@example.test");
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");

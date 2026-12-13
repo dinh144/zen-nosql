@@ -97,7 +97,7 @@ const schemas = {
     output: count,
     costUSD: { bsonType: ["double", "int"], minimum: 0 },
     created: date,
-  }, { operation: { enum: aiOperations } }),
+  }, { operation: { enum: aiOperations }, admissions: list(object({ ticket: str, at: date }), 12, 0) }),
 };
 try {
   const existing = await db.listCollections().toArray();

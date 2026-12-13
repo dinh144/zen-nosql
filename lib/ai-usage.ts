@@ -7,15 +7,42 @@ const hourlyLimit: Record<AiOperation, number> = {
   catalogue: 12,
 };
 
+// Admission uses a rolling window in one document per buyer and operation.
 export async function aiUsageAllowed(buyer: string, operation: AiOperation) {
-  const count = await usage.countDocuments({
-    buyer,
-    created: { $gt: new Date(Date.now() - 3600000) },
-    ...(operation === "photo"
-      ? { $or: [{ operation }, { operation: { $exists: false } }] }
-      : { operation }),
-  }, { limit: hourlyLimit[operation] });
-  return count < hourlyLimit[operation];
+  const id = "quota:" + operation + ":" + buyer;
+  const now = new Date();
+  const ticket = crypto.randomUUID();
+  const update = [
+    { $set: {
+      buyer: { $literal: buyer },
+      operation,
+      // Keep admission records outside time-based usage reports.
+      created: new Date(0),
+      model: "quota",
+      input: 0,
+      output: 0,
+      costUSD: 0,
+      admissions: { $filter: {
+        input: { $ifNull: ["$admissions", []] },
+        cond: { $gt: ["$$this.at", new Date(now.getTime() - 3600000)] },
+      } },
+    } },
+    { $set: {
+      admissions: { $cond: [
+        { $lt: [{ $size: "$admissions" }, hourlyLimit[operation]] },
+        { $concatArrays: ["$admissions", [{ ticket, at: now }]] },
+        "$admissions",
+      ] },
+    } },
+  ];
+  const reserve = (upsert: boolean) => usage.findOneAndUpdate({ _id: id }, update, {
+    upsert, returnDocument: "after", projection: { admissions: 1 },
+  });
+  const result = await reserve(true).catch((error) => {
+    if (error?.code === 11000) return reserve(false);
+    throw error;
+  });
+  return result?.admissions?.some((entry) => entry.ticket === ticket) ?? false;
 }
 
 export async function recordAiUsage(buyer: string, operation: AiOperation, model: string, input: number, output: number) {

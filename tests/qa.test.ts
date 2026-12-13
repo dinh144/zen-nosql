@@ -7,10 +7,13 @@ const evidence: Citation[] = [{
   variants: [{ sku: "G42", price: 299000, available: 3 }],
 }];
 
+const answerFor = (selection: unknown, records = evidence) =>
+  groundedAnswer(selection, records, "lamp", "Cho tôi xem giá và mã SKU của đèn bàn.");
+
 afterEach(() => vi.unstubAllEnvs());
 
 test("only trusted records supply answer prices, SKUs, stock and sellers", () => {
-  const reply = groundedAnswer({ indices: [0] }, evidence);
+  const reply = answerFor({ indices: [0] });
   expect(reply.citations).toEqual(evidence);
   expect(JSON.stringify(reply)).toContain('"sku":"G42","price":299000');
   for (const forged of [
@@ -19,15 +22,15 @@ test("only trusted records supply answer prices, SKUs, stock and sellers", () =>
     { indices: [0], price: 990000, sku: "G999" },
     { indices: [0], answer: "SKU G999 giá 990000 đồng" },
   ]) {
-    const answer = groundedAnswer(forged, evidence);
+    const answer = answerFor(forged);
     expect(answer).toEqual({ answer: insufficient, citations: [] });
     expect(JSON.stringify(answer)).not.toMatch(/G999|990000/);
   }
 });
 
 test("abstains when evidence is missing or no records are selected", () => {
-  expect(groundedAnswer({ indices: [0] }, []).answer).toBe(insufficient);
-  expect(groundedAnswer({ indices: [] }, evidence).answer).toBe(insufficient);
+  expect(answerFor({ indices: [0] }, []).answer).toBe(insufficient);
+  expect(answerFor({ indices: [] }).answer).toBe(insufficient);
 });
 
 test("flag defaults off and the question contract rejects arbitrary tool fields", () => {
@@ -40,4 +43,13 @@ test("flag defaults off and the question contract rejects arbitrary tool fields"
   });
   expect(parseQuestion({ category: "lamp", question: "Điều này?", pipeline: [] })).toBeNull();
   expect(parseQuestion({ category: "orders", question: "Đơn hàng?" })).toBeNull();
+});
+
+test("rejects a selected record that cannot answer the question", () => {
+  const answer = (question: string) => groundedAnswer({ indices: [0] }, evidence, "lamp", question);
+  expect(answer("Đèn bàn màu cam dưới 300000 đồng còn hàng?").citations).toEqual(evidence);
+  expect(answer("Đèn bàn màu xanh?").answer).toBe(insufficient);
+  expect(answer("Đèn bàn chịu tải 300 kg không?").answer).toBe(insufficient);
+  expect(answer("Đèn bàn dưới 200000 đồng?").answer).toBe(insufficient);
+  expect(answerFor({ indices: [0] }, [{ ...evidence[0], category: "mat" }]).answer).toBe(insufficient);
 });

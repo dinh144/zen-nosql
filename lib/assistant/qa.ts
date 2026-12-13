@@ -17,7 +17,7 @@ export async function catalogueAnswer(buyer: string, category: Category, questio
   const search = (query?: number[]) => products.aggregate<Product>([
     ...ranking(slot, query),
     { $limit: 3 },
-    { $project: { name: 1, category: 1, attributes: 1, seller: 1, variants: 1 } },
+    { $project: { name: 1, category: 1, attributes: 1, seller: 1, variants: 1, images: 1 } },
   ], { maxTimeMS: 6000 }).toArray();
   let hybrid = Boolean(vector);
   const rows = vector ? await search(vector).catch(() => {
@@ -36,6 +36,7 @@ export async function catalogueAnswer(buyer: string, category: Category, questio
     _id: row._id,
     name: row.name,
     category: row.category,
+    image: row.images[0],
     attributes: {
       finish: row.attributes.finish,
       [features[row.category]]: row.attributes[features[row.category]],
@@ -44,7 +45,7 @@ export async function catalogueAnswer(buyer: string, category: Category, questio
     variants: row.variants.map((v) => ({ ...v, available: available.get(v.sku) ?? null })),
   }));
 
-  const result = (selection: unknown) => ({ ...groundedAnswer(selection, evidence), hybrid });
+  const result = (selection: unknown) => ({ ...groundedAnswer(selection, evidence, category, question), hybrid });
   if (!evidence.length) return result(null);
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -70,7 +71,7 @@ export async function catalogueAnswer(buyer: string, category: Category, questio
         required: ["indices"],
         properties: { indices: { type: "array", items: { type: "integer" } } },
       } } },
-      messages: [{ role: "user", content: JSON.stringify({ question, evidence }) }],
+      messages: [{ role: "user", content: JSON.stringify({ question, evidence: evidence.map(({ image, ...item }) => item) }) }],
     }),
   });
   if (!response.ok) throw Error("Catalogue HTTP " + response.status);
