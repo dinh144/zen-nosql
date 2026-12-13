@@ -10,7 +10,7 @@ if [[ $origin == https://localhost:8443 ]]; then
     docker cp zen-demo-caddy-1:/data/caddy/pki/authorities/local/root.crt "$ca"
     curl_args+=(--cacert "$ca")
 fi
-status=$(curl "${curl_args[@]}" -fsS --max-time 20 -o /dev/null -w '%{http_code}' "$origin/")
+status=$(curl "${curl_args[@]}" -fsS --retry 4 --retry-connrefused --max-time 20 -o /dev/null -w '%{http_code}' "$origin/")
 [[ $status == 200 ]]
 printf 'HTTPS %s %s\n' "$status" "$origin"
 if [[ $origin == https://localhost:8443 ]]; then
