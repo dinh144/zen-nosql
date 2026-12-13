@@ -2777,3 +2777,31 @@ body:has(.live dialog[open]) {
     justify-content: space-between;
   }
 }
+
+.live[data-studio-assistant="true"] {
+  --companion-rail: 0px;
+  padding-inline-end: 0;
+}
+
+.live[data-studio-assistant="true"] .zen-companion {
+  display: none;
+}
+
+@media (min-width: 901px) and (min-height: 680px) {
+  .live[data-studio-assistant="true"] .studio:has(.products):not(:has(.source)) {
+    height: calc(100svh - 70px);
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .live[data-studio-assistant="true"] .studio:has(.products):not(:has(.source)) .photo {
+    align-self: stretch;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+
+  .live[data-studio-assistant="true"] .studio:has(.products) .board {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}

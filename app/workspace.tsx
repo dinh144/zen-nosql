@@ -464,6 +464,7 @@ export default function Workspace({
     <MotionConfig reducedMotion="user">
       <div
         className={"app b live" + (dark ? " dark" : "")}
+        data-studio-assistant={!report && (inlineEdits || textEdits || catalogueQa)}
         lang={t("vi", "en")}
         onPointerOver={(e) => {
           if (e.pointerType !== "mouse") return;

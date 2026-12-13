@@ -59,9 +59,12 @@ The demo server uses `ZEN_INLINE_EDITS=1 ZEN_TEXT_EDITS=1 ZEN_CATALOGUE_QA=1`. C
 | 11 | 6 | 5 | 8 | 5 | `/tmp/zen-judge/round-11/`, `judge.log` |
 | 12 | 7 | 6 | 8 | 6 | `/tmp/zen-judge/round-12/`, `judge.log` |
 | 13 | 7 | 6 | 8 | 7 | `/tmp/zen-judge/round-13/`, `judge-retry.md` |
+| 14 | 7 | 7 | 8 | 6 | `/tmp/zen-judge/round-14/`, `judge-retry-2.md` |
 
 Astra flagged overlapping cards, a detached Angle Lamp, and indistinguishable evidence links. The next iteration separates card controls from offers, shows both versions of changed items and totals, and anchors the Angle Lamp to the recommendation. Catalogue citations include images, sellers, SKUs, price and stock. Round 10 hit HTTP 429. It does not count toward the stop rule of all four scores at least 9 or two consecutive scored rounds without improvement.
 
 Round 11 recorded zero axe violations across 15 captured states. Astra asked for a clear reference-photo label, accurate treatment of an unchanged total, and a tighter workspace with prices and product IDs prominent in catalogue evidence.
 
 Round 12 had zero axe violations. Astra asked for visible feedback when changing the budget yields the same set, an explanation of unchanged AI selections, a slimmer mobile purchase bar, larger product previews, and clearer recommendation and pin states.
+
+Rounds 13 and 14 each audited 15 states with zero axe violations. Round 14 gained a usability point. The follow-up removes the reserved desktop gutter and keeps the reference image visible while the product panel scrolls.
