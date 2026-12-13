@@ -25,7 +25,11 @@ const checkoutUrl = (data: StripeSession) =>
 async function stripe<T>(suffix: string, init?: RequestInit): Promise<T> {
   const res = await fetch(api + suffix, {
     ...init,
-    headers: { Authorization: "Bearer " + secret, ...init?.headers },
+    headers: {
+      Authorization: "Bearer " + secret,
+      "Stripe-Version": "2026-11-18.endive",
+      ...init?.headers,
+    },
     cache: "no-store",
     signal: AbortSignal.timeout(12000),
   });
