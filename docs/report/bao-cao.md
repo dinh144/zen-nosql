@@ -1,0 +1,179 @@
+---
+lang: vi-VN
+toc-title: MỤC LỤC
+---
+
+# LỜI MỞ ĐẦU {.unnumbered}
+
+Đề tài **Xây dựng cửa hàng bố trí góc làm việc zen với MongoDB và AI** giải quyết bài toán chọn một bộ phụ kiện theo ảnh, sở thích và ngân sách. Người mua tải ảnh bàn làm việc, kiểm tra nhãn gợi ý, ghim món muốn giữ, xem giá và đặt giữ hàng. Người bán xem danh mục và các dòng hàng của mình. Quản trị viên xem số đơn, doanh thu và chi phí AI.
+
+Báo cáo trình bày cách tổ chức dữ liệu theo document, kiểm tra tính đúng của dữ liệu, tìm kiếm lai và bảo vệ tồn kho khi nhiều người mua cùng lúc. Dữ liệu kiểm thử là dữ liệu tổng hợp. Luồng thanh toán sử dụng Stripe test mode.
+
+\newpage
+
+# MỤC LỤC {.unnumbered}
+
+```{=openxml}
+<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Cập nhật mục lục trong Word.</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>
+```
+
+# DANH MỤC BẢNG VÀ HÌNH {.unnumbered}
+
+- Bảng 2.1. Collections trong cơ sở dữ liệu `goc`
+- Bảng 2.2. Đối chiếu truy vấn SQL và MongoDB
+- Bảng 3.1. Kết quả so sánh bốn phương pháp tìm kiếm
+- Hình 3.1–3.3. Studio, giao diện điện thoại và đơn giữ hàng
+
+# Chương 1. Cơ sở lý thuyết
+
+## 1.1. NoSQL và mô hình document
+
+NoSQL gồm các nhóm như key-value, document, wide-column và graph. SQL mô hình hóa quan hệ bằng bảng, khóa ngoại và JOIN. MongoDB thuộc nhóm document, lưu BSON trong collection và hỗ trợ lựa chọn giữa nhúng và tham chiếu theo truy vấn. Với zen, một sản phẩm có thể chứa các biến thể và thuộc tính riêng theo danh mục. Người đọc trang sản phẩm lấy được dữ liệu liên quan trong một document. Các thực thể có vòng đời độc lập như người bán và tồn kho được tham chiếu bằng ID hoặc SKU.
+
+## 1.2. Replica set, transaction và chỉ mục
+
+Replica set cung cấp nền tảng cho multi-document transaction. zen cần transaction khi chuyển lượng hàng từ `available` sang `held` và ghi đơn. Đây là thao tác cần nhất quán giữa nhiều document. Chỉ mục multikey hỗ trợ truy vấn mảng. Partial index chỉ lập chỉ mục các đơn đang giữ hàng để giới hạn số document mà tiến trình hết hạn phải xét.
+
+MongoDB Search dùng chỉ mục văn bản cho từ khóa. Vector Search dùng embedding để tìm mô tả gần nhau về nghĩa. Reciprocal rank fusion kết hợp thứ hạng của hai nhánh. Score fusion chuẩn hóa điểm trước khi kết hợp. Chỉ mục tìm kiếm cập nhật bất đồng bộ, vì vậy giá và tồn kho được đối chiếu với dữ liệu nguồn.
+
+## 1.3. Công nghệ sử dụng
+
+Next.js 16.5.1 chạy trên Node.js 26.15.0, kết nối MongoDB qua Node.js Driver. Claude Haiku 5.5 phân tích ảnh và phục vụ trợ lý. Vertex AI `gemini-embedding-001` tạo vector 256 chiều. Sharp chuẩn hóa ảnh. Stripe Checkout xử lý thanh toán thẻ thử nghiệm.
+
+# Chương 2. Phân tích thiết kế hệ thống dùng NoSQL
+
+## 2.1. Yêu cầu và luồng xử lý
+
+Người mua tải ảnh, sửa nhãn, xem bộ đề xuất và chọn ngân sách. Ứng dụng tra danh mục, đọc tồn kho và tìm tổ hợp phù hợp với các món đã ghim. Người mua có thể xác nhận một đề xuất chỉnh bộ hoặc hoàn tác. Hệ thống kiểm tra lại giá và tồn kho khi tạo giỏ và khi giữ hàng. Máy chủ xác định vai trò theo phiên đăng nhập. Báo cáo người bán chỉ trả các dòng thuộc người bán đó.
+
+| Tác nhân | Use case chính |
+|---|---|
+| Khách vãng lai | Xem ảnh mẫu, thử ngân sách và xem bộ đề xuất. |
+| Người mua | Đăng nhập, tải ảnh, hỏi danh mục, đặt giữ và thanh toán thử. |
+| Người bán | Xem và phân trang danh mục, xem các dòng bán hàng của mình. |
+| Quản trị viên | Xem tổng hợp đơn, doanh thu và chi phí AI. |
+| Stripe | Gửi sự kiện hoàn thành hoặc hết hạn để hệ thống đối soát. |
+
+Yêu cầu phi chức năng gồm bảo mật ảnh và phiên đăng nhập, bảo toàn tồn kho khi có tranh chấp, và khả năng vận hành lại từ bản sao lưu. Chỉ mục hỗ trợ giới hạn thời gian phản hồi khi dữ liệu tăng.
+
+## 2.2. Thiết kế dữ liệu
+
+**Bảng 2.1. Collections trong cơ sở dữ liệu `goc`**
+
+| Collection | Nội dung và quyết định thiết kế |
+|---|---|
+| `users` | Tài khoản, vai trò, digest phiên và hạn dùng. |
+| `sellers` | Hồ sơ người bán, dùng chung ID với tài khoản. |
+| `products` | Nhúng ảnh, thuộc tính, biến thể SKU/giá và embedding; tham chiếu người bán. |
+| `inventory` | Một document cho mỗi SKU, chứa `available` và `held`. |
+| `carts` | Một giỏ hiện hành cho mỗi người mua và một revision cho báo giá. |
+| `orders` | Nhúng snapshot các dòng hàng, giá và số lượng để giữ lịch sử. |
+| `scenes` | Tham chiếu người mua và nhúng danh sách nhãn có tọa độ chuẩn hóa. Ảnh JPEG nằm trong thư mục riêng. |
+| `aiUsage` | Ghi số token và chi phí theo nghiệp vụ; quản lý lượt gọi theo người mua và nghiệp vụ. |
+
+Ví dụ rút gọn một document `products` minh họa cách kết hợp dữ liệu nhúng và tham chiếu. Các giá trị trong ví dụ dùng để minh họa lược đồ.
+
+```json
+{
+  "_id": "P-demo",
+  "seller": "U1",
+  "name": "Đèn bàn minh họa",
+  "description": "Đèn bàn màu cam, chụp dome",
+  "category": "lamp",
+  "attributes": { "finish": "Cam orange", "shade": "dome" },
+  "images": ["/item-0.webp"],
+  "variants": [{ "sku": "G-demo", "price": 299000 }]
+}
+```
+
+Biến thể nằm trong sản phẩm, còn số lượng của `G-demo` nằm ở `inventory`. Cùng SKU đó đi vào snapshot của đơn khi giữ hàng. Embedding có thể được bổ sung sau bằng tác vụ index.
+
+`$jsonSchema` ở mức strict quy định trường bắt buộc, kiểu BSON, số lượng phần tử và thuộc tính theo danh mục. `pnpm schema` dùng `collMod` cho collection hiện có. Trong rehearsal MongoDB 9.0.9, một document cũ không hợp lệ chặn chuyển sang constraint validation. Sau khi sửa document và thực hiện bước prepare, lần chuyển thành công. Thử ghi sai và thử bypass đều bị từ chối. Ứng dụng sử dụng strict validation.
+
+Chỉ mục unique trên email chuẩn hóa và digest phiên hỗ trợ xác thực. Chỉ mục unique multikey trên `variants.sku` tìm sản phẩm theo SKU. `seller + _id` hỗ trợ phân trang danh mục người bán; `category + variants.price` hỗ trợ phương án rẻ hơn. `lines.seller + created` phục vụ đơn gần đây. Chỉ mục theo người mua và ngày phục vụ lịch sử đơn và ảnh. `held_by_age` là partial index cho các đơn đang giữ. Hai chỉ mục tìm kiếm là `words` cho danh mục và mô tả, `visual` cho embedding và bộ lọc danh mục.
+
+## 2.3. Đối chiếu truy vấn
+
+**Bảng 2.2. Đối chiếu truy vấn SQL và MongoDB**
+
+| SQL tương đương | MongoDB trong zen |
+|---|---|
+| `SELECT ... WHERE email = ?` | `users.findOne({ email })` |
+| `JOIN product_variant ... WHERE sku = ?` | `products.findOne({ "variants.sku": sku })` |
+| `WHERE seller_id = ? ORDER BY id LIMIT 10` | `find({ seller }).sort({ _id: 1 }).limit(10)` |
+| `WHERE buyer_id = ? ORDER BY created DESC` | `find({ buyer }).sort({ created: -1 })` |
+| `GROUP BY` doanh thu và lượng bán | `$facet`, `$unwind`, `$group` trên các dòng snapshot |
+| `BEGIN`, cập nhật tồn rồi ghi đơn, `COMMIT` | `withTransaction`, `$inc` có điều kiện, `insertOne` |
+
+Các ví dụ SQL mô tả nghiệp vụ tương đương. Phần triển khai hiện tại dùng MongoDB.
+
+## 2.4. Giữ hàng và tính nhất quán
+
+Transaction tiêu thụ revision chính xác của giỏ, kiểm tra giá và giảm `available` nếu còn đủ hàng. Cùng transaction tăng `held` và ghi đơn. Lỗi ở SKU thứ hai rollback các cập nhật trước đó. Gửi lại cùng revision trả về đơn đã có. Khi thanh toán, hệ thống giảm `held`. Khi hủy hoặc hết hạn, lượng giữ quay lại `available`. Điều kiện trạng thái `held` ngăn xử lý hai lần.
+
+Thời hạn giữ là 45 phút. Tiến trình chạy lúc khởi động và mỗi phút, đối soát Stripe trước khi nhả hàng. zen dùng lịch quét và webhook, chưa sử dụng change streams. TTL tự xóa đơn sẽ làm mất lịch sử và không trả lượng giữ về tồn kho.
+
+# Chương 3. Ứng dụng trên MongoDB
+
+## 3.1. Triển khai và giao diện
+
+Khởi động replica set và mongot, cấu hình biến môi trường trên server, chạy `pnpm schema`, `pnpm seed`, `pnpm index`, chờ hai chỉ mục READY rồi chạy `pnpm build` và `pnpm start`. Phương án triển khai dùng máy Linux luôn chạy, HTTPS ở lớp ingress, MongoDB và mongot trong mạng riêng. Sao lưu database cùng thư mục ảnh. Phương án scale-to-zero cần dịch vụ lưu ảnh riêng và lịch gọi tác vụ hết hạn.
+
+<!-- screenshots -->
+
+## 3.2. Tìm kiếm, RAG và thanh toán
+
+Nhánh từ khóa dùng `$search`. Nhánh vector dùng `$vectorSearch` với 400 ứng viên để lấy tối đa 40 kết quả. `$rankFusion` ghép hai nhánh. Sau đó Studio đọc tồn kho và bổ sung phương án giá thấp. Với bộ ứng viên nhỏ, thuật toán duyệt tối đa 4.096 tổ hợp; bộ lớn dùng heuristic.
+
+RAG truy xuất tối đa ba sản phẩm trong danh mục được chọn và đối chiếu tồn kho. Haiku chọn chỉ số trích dẫn. Server kiểm tra liên quan và hiển thị giá, SKU, số lượng và người bán từ MongoDB. Khi thiếu bằng chứng như tải trọng, trợ lý trả “Không đủ thông tin”. Mỗi nghiệp vụ AI có giới hạn 12 lượt trong một giờ; cập nhật atomic giữ chỗ trước khi gọi dịch vụ. Các tính năng trợ lý có feature flag riêng.
+
+Stripe dùng API `2026-11-18.endive`. Webhook kiểm tra HMAC và timestamp, đọc Checkout Session trực tiếp từ Stripe, đối chiếu mã đơn, số tiền và loại tiền trước khi chuyển trạng thái. Lặp webhook không trừ kho thêm.
+
+## 3.3. Kết quả thực nghiệm
+
+Seed tạo 5.000 sản phẩm, 20 người bán, 20.000 tài khoản và 100.000 đơn lịch sử. Rehearsal trên MongoDB 9.0.9 và mongot 1.80.0 có 5.000 embedding và cả hai chỉ mục READY. Truy vấn người bán trả 20 đơn. Natural scan đọc 100.001 document, còn chỉ mục compound đọc 20 document và 20 khóa.
+
+**Bảng 3.1. Kết quả so sánh bốn phương pháp tìm kiếm**
+
+| Phương pháp | Trúng trong top 3 / 12 | MRR | Trung vị aggregation (ms) |
+|---|---:|---:|---:|
+| Lexical | 11 | 0,917 | 14 |
+| Vector | 11 | 0,917 | 13 |
+| `$rankFusion` | 11 | 0,917 | 28,5 |
+| `$scoreFusion` | 11 | 0,917 | 36 |
+
+Truy vấn “neon blue rubber” là trường hợp trượt của cả bốn. Lexical xếp thảm nỉ màu gỗ sồi đầu tiên, còn hai phương pháp fusion xếp hai mẫu thảm linen màu cam khác nhau. Các mẫu đo có nhiều tổ hợp thuộc tính lặp. Thời gian đo không gồm tạo embedding hoặc đọc tồn kho.
+
+Sau sửa review, Vitest đạt **19/19**. Mỗi lần chạy Playwright với cờ bật hoặc tắt đạt **10 pass, 1 skip theo cờ**. Các lượt chạy kiểm tra ảnh thật, vai trò người bán và quản trị, giữ hàng, Stripe chấp nhận và từ chối thẻ, và RAG khi bật. Test đồng thời gửi 24 lượt và xác nhận đúng 12 lượt được cấp cho một nghiệp vụ.
+
+# Kết luận và hướng phát triển
+
+zen minh họa ba vai trò của MongoDB trong cùng hệ thống: lưu catalog linh hoạt, truy xuất kết hợp từ khóa và vector, và giữ tồn kho bằng transaction. Snapshot bảo toàn lịch sử giá. Trợ lý dùng lại dữ liệu của cửa hàng và chỉ hiển thị nguồn kiểm chứng được.
+
+Dữ liệu tổng hợp giới hạn khả năng đánh giá chất lượng tìm kiếm. Một lần đo cục bộ và 12 truy vấn chưa đủ để chọn phương pháp fusion cho triển khai rộng. Hướng tiếp theo là tăng bộ truy vấn có đánh giá, thử phục hồi bản sao lưu và kiểm tra phần triển khai HTTPS trước khi công bố.
+
+# Tài liệu tham khảo {.unnumbered}
+
+1. MongoDB. [Manual](https://www.mongodb.com/docs/manual/), [Search và Vector Search self-managed](https://www.mongodb.com/docs/search/self-managed/).
+2. MongoDB. [Schema validation](https://www.mongodb.com/docs/manual/core/schema-validation/), [Transactions](https://www.mongodb.com/docs/manual/core/transactions/).
+3. Stripe. [Checkout](https://docs.stripe.com/payments/checkout), [Webhook signatures](https://docs.stripe.com/webhooks/signature).
+4. zen. Tài liệu dự án `docs/mongodb.md`, `docs/deploy.md`, `docs/chatbot-research.md` và `docs/review-2026-12-13.md`.
+
+\newpage
+
+# BẢNG CÔNG VIỆC {.unnumbered}
+
+**BÁO CÁO BÀI TẬP LỚN HỌC PHẦN NOSQL · NHÓM 14 · 126CPQH02**
+
+**BẢNG TỔNG HỢP CHỨC NĂNG ĐÃ THỰC HIỆN**
+
+| MSSV | Họ tên | Email và điện thoại | Số nhóm chức năng đã thực hiện |
+|---|---|---|---|
+| Chờ xác nhận | Nguyễn Hữu Định | Chờ xác nhận | 6 |
+
+1. Studio người mua: ảnh, nhãn, ghim, ngân sách và bộ đề xuất.
+2. Danh mục: Search, Vector Search và trợ lý dẫn nguồn.
+3. Giỏ và đơn: giữ hàng, hủy, hết hạn và thanh toán thử.
+4. Người bán: danh mục, tồn kho và dòng hàng của mình.
+5. Quản trị: tổng hợp đơn, doanh thu và chi phí AI.
+6. Hạ tầng và kiểm thử: validation, chỉ mục, replica set, build và kiểm thử tích hợp.
