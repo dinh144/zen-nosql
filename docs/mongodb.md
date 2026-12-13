@@ -62,3 +62,5 @@ The compound multikey index narrows the scan to the seller, supplies the sort an
 On the seeded database run `pnpm test`, `pnpm build` and `pnpm e2e`. Set LIVE_PHOTO=1 for the live Playwright case, which sends the original prototype photo to Claude and uses Vertex ADC for retrieval. It writes screenshots to test-results and cancels its hold. Browser tests use the missing-Stripe configuration and leave demo accounts and cancelled order history. Vitest removes its temporary race documents.
 
 [Live photo and matches](demo/core.png) · [Phone layout](demo/phone.png) · [Reserved order](demo/reserved.png)
+
+For a live local webhook check, start Stripe CLI forwarding both Checkout events to `http://127.0.0.1:4419/stripe/webhook`, set its signing secret in the ignored environment file, and run `STRIPE_FORWARD=1 pnpm e2e e2e/stripe.spec.ts`. The acceptance test holds the browser return until the forwarded event has already marked the order paid. The return then verifies the same order without deducting stock again. The ordinary test run uses signed fixture deliveries against real Stripe test sessions.

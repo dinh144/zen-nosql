@@ -1,5 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
+const forwarded = process.env.STRIPE_FORWARD === "1";
 const stripe = process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_");
 const local = "http://127.0.0.1:4417";
 const hosted = "http://127.0.0.1:4419";
@@ -19,7 +20,7 @@ export default defineConfig({
       url: hosted,
       env: {
         STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY!,
-        STRIPE_WEBHOOK_SECRET: "whsec_zen_playwright_local_fixture",
+        STRIPE_WEBHOOK_SECRET: forwarded ? (process.env.STRIPE_WEBHOOK_SECRET ?? "") : "whsec_zen_playwright_local_fixture",
         APP_URL: hosted,
       },
     }] : []),

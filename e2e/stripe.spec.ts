@@ -69,13 +69,27 @@ for (const [title, number] of [
     if (await postal.first().isVisible()) await postal.first().fill("10001");
     const optIn = form.locator("#payment-linkOptInInput");
     if (await optIn.isVisible() && await optIn.isChecked()) await optIn.uncheck();
+    const forwarded = process.env.STRIPE_FORWARD === "1";
+    if (forwarded && number.startsWith("4242")) {
+      await page.route("**/paid?**", async (route) => {
+        // Prove the forwarded event settles before the browser return can update the order.
+        try {
+          await expect.poll(async () => (await orders.findOne({ _id: order!._id }))?.state,
+            { timeout: 20_000 }).toBe("paid");
+        } catch {
+          await route.abort();
+          return;
+        }
+        await route.continue();
+      });
+    }
     await form.getByRole("button", { name: /^Pay(?:\s|$)/i }).last().click();
 
 
     if (number.startsWith("4242")) {
       await expect(page.getByRole("status").filter({ hasText: "Đã thanh toán đơn hàng" })).toBeVisible({ timeout: 35_000 });
       expect((await orders.findOne({ _id: order!._id }))?.state).toBe("paid");
-      await deliver(page.request, "checkout.session.completed", order!.stripeSession!);
+      if (!forwarded) await deliver(page.request, "checkout.session.completed", order!.stripeSession!);
     } else {
       await expect(form.getByText(/card was declined|card has been declined|thẻ.*từ chối/i).first()).toBeVisible({ timeout: 30_000 });
       expect((await orders.findOne({ _id: order!._id }))?.state).toBe("held");
@@ -84,7 +98,7 @@ for (const [title, number] of [
       expect((await orders.findOne({ _id: order!._id }))?.state).toBe("held");
       await expireHold(order!, new Date(due));
       expect((await orders.findOne({ _id: order!._id }))?.state).toBe("expired");
-      await deliver(page.request, "checkout.session.expired", order!.stripeSession!);
+      if (!forwarded) await deliver(page.request, "checkout.session.expired", order!.stripeSession!);
     }
     for (const line of order!.lines) {
       const previous = before.get(line.sku)!;
