@@ -31,7 +31,7 @@ export async function upload(data: FormData): Promise<Scene | null> {
       _id: crypto.randomUUID(),
       buyer,
       created: new Date(),
-      slots: await detect(photo, buyer),
+      slots: await detect(photo, buyer, data.get("language") === "en" ? "en" : "vi"),
     };
     await mkdir(".photos", { recursive: true, mode: 0o700 });
     const path = ".photos/" + scene._id;

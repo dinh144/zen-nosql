@@ -145,10 +145,14 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
         park();
         return;
       }
-      const side = event.clientX > innerWidth - 120 ? -1 : 1;
+      if (innerWidth <= 900) {
+        park();
+        return;
+      }
+      const side = -1;
       const above = event.clientY > innerHeight - 120;
       target = {
-        x: Math.max(4, Math.min(innerWidth - size - 4, event.clientX + (side > 0 ? 25 : -size - 25))),
+        x: innerWidth - size - 4 - Math.min(22, (innerWidth - event.clientX) * 0.014),
         y: Math.max(4, Math.min(innerHeight - size - 4, event.clientY + (above ? -size - 14 : 20))),
       };
       look = { x: -0.8 * side, y: above ? 0.55 : -0.6 };

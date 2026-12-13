@@ -49,8 +49,9 @@ export default function Editor({
       }}
     >
       <h2>{t("Kiểm tra nhận diện", "Review labels")}</h2>
+      <p className="form-hint">{t("Sửa danh mục và mô tả trước khi phối. Số thứ tự khớp với nhãn trên ảnh.", "Check each category and description. The numbers match the labels on your photo.")}</p>
       {scene.slots.map((slot, i) => (
-        <fieldset key={i}>
+        <fieldset key={i} className={slot.uncertain ? "uncertain" : undefined}>
           <legend>
             {i + 1} ·{" "}
             {slot.uncertain
@@ -58,6 +59,7 @@ export default function Editor({
               : labels[slot.category][lang]}
           </legend>
           <select
+            id={"review-" + i}
             name={"c" + i}
             aria-label={t("Danh mục ", "Category ") + (i + 1)}
             defaultValue={categories.indexOf(slot.category)}
@@ -68,7 +70,8 @@ export default function Editor({
               </option>
             ))}
           </select>
-          <input
+          <textarea
+            rows={2}
             name={"a" + i}
             aria-label={t("Đặc điểm ", "Attributes ") + (i + 1)}
             defaultValue={slot.attributes}

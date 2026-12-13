@@ -44,7 +44,8 @@ export async function addSet(buyer: string, items: Variant[]) {
 }
 
 export class Conflict extends Error {}
-export const holdDuration = 45 * 60 * 1000;
+import { holdDuration } from "./hold-duration.ts";
+export { holdDuration } from "./hold-duration.ts";
 export async function reserve(buyer: string, revision: string) {
   return client.withSession((session) =>
     session.withTransaction(async () => {

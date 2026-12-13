@@ -5,6 +5,7 @@ import { ZenMark, type ZenState } from "./zen-mark";
 import { add, confirm, release, historyForBuyer } from "./actions";
 import { labels, type Cart, type Variant, type Order } from "../lib/model";
 import { totalPrice } from "../lib/match";
+import { holdDuration } from "../lib/hold-duration";
 const money = (n: number) => n.toLocaleString("vi-VN") + " ₫";
 export const stateNames = {
   held: ["Đã giữ hàng", "Reserved"],
@@ -90,14 +91,16 @@ export default function Bag({
           <X />
         </button>
       </div>
-      {!ready && (
-        <p>{t("Thiếu khóa Stripe test", "Stripe test key missing")}</p>
+      {data && "revision" in data && !ready && (
+        <p>{t("Giữ nguyên giá và tồn kho trong 45 phút. Chưa thu tiền.", "Hold these items and prices for 45 minutes. No payment taken.")}</p>
       )}
       {data && (
         <>
           {"state" in data && (
             <p>
               {t("Mã đơn", "Order")} · {data._id.slice(0, 8)}
+              {data.state === "held" && (" · " + t("Giữ đến", "Held until") + " " +
+                new Date(new Date(data.created).getTime() + holdDuration).toLocaleTimeString(lang ? "en-GB" : "vi-VN", {hour:"2-digit", minute:"2-digit", timeZone:"Asia/Ho_Chi_Minh"}) + " ICT")}
             </p>
           )}
           {data.lines.map((l) => (
@@ -144,6 +147,7 @@ export default function Bag({
                     "No payment taken. Reservations expire after 45 minutes.",
                   )}
                 </p>
+                <button className="buy" onClick={close}>{t("Tiếp tục phối", "Continue building")}</button>
                 <button
                   className="link"
                   disabled={pending}
@@ -173,7 +177,10 @@ export default function Bag({
         </p>
       )}
       {!data && !pending && !error && (
-        <p className="zen-status"><ZenMark state="empty" />{t("Giỏ hàng trống", "Cart empty")}</p>
+        <div className="cart-empty">
+          <p className="zen-status"><ZenMark state="empty" />{t("Giỏ hàng trống", "Cart empty")}</p>
+          <button className="buy" onClick={close}>{t("Tiếp tục phối", "Continue building")}</button>
+        </div>
       )}
       {history.length > 0 && (
         <>

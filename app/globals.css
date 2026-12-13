@@ -2014,3 +2014,84 @@ dialog .buy {
 .live button {
   transition-property: transform;
 }
+@media (min-width: 901px) and (pointer: fine) {
+  .live {
+    padding-inline-end: 72px;
+  }
+}
+@media (max-width: 900px) {
+  .zen-companion {
+    display: none;
+  }
+}
+.live :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--zen-brand);
+}
+.live .form-error {
+  padding: 12px;
+  border-inline-start: 3px solid var(--zen-brand);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--zen-brand) 10%, var(--paper));
+}
+.live .form-hint {
+  color: var(--muted);
+}
+.live .uncertain {
+  border-color: var(--zen-brand);
+  background: color-mix(in srgb, var(--zen-brand) 9%, var(--paper));
+}
+.live fieldset {
+  grid-template-columns: minmax(112px, 2fr) minmax(0, 3fr);
+  align-items: start;
+}
+.live textarea {
+  min-width: 0;
+  width: 100%;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+  line-height: 1.35;
+}
+.live .match-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+}
+.live .cart-empty {
+  min-height: 120px;
+  display: grid;
+  align-content: center;
+  justify-items: stretch;
+}
+.live .cart-empty p {
+  justify-content: center;
+}
+@media (max-width: 540px) {
+  .live fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live dialog[open] {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    margin: 0;
+    border-radius: 20px 20px 0 0;
+    padding: 20px max(18px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  }
+}
+body:has(.live dialog[open]) {
+  overflow: hidden;
+}

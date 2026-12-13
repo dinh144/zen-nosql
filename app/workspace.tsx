@@ -150,7 +150,10 @@ export default function Workspace({
                 aria-label={
                   i + 1 + " · " + t("Sửa ", "Edit ") + names[category][lang]
                 }
-                onClick={() => setEditing(true)}
+                onClick={() => {
+                  if (editing) document.getElementById("review-" + i)?.focus();
+                  else document.getElementById("offer-" + i)?.focus();
+                }}
               >
                 {i + 1}
               </button>
@@ -234,7 +237,7 @@ export default function Workspace({
     </Slider.Root>
   );
   const products = items.map((item, i) => (
-    <div key={i} className={"product product" + i} data-pinned={!!pins[i]}>
+    <div key={i} className={"product product" + i} data-pinned={!!pins[i]} id={"offer-" + i} tabIndex={scene ? -1 : undefined}>
       <motion.div
         className="offer"
         key={item.sku}
@@ -244,6 +247,7 @@ export default function Workspace({
       >
         <img src={item.image} alt="" />
         <div className="name">
+          {scene && <span className="match-number">{i + 1}</span>}
           {names[slots[i].category][lang]} {item.name}
         </div>
         <b>{money(item.price)}</b>
@@ -277,7 +281,7 @@ export default function Workspace({
         ) : (
           <>
             <ShoppingBag size={19} />
-            {t("Mua cả bộ", "Buy the set")}
+            {ready ? t("Mua cả bộ", "Buy the set") : t("Giữ cả bộ", "Reserve the set")}
           </>
         )}
       </button>
@@ -340,6 +344,7 @@ export default function Workspace({
                     setFailed(false);
                     const form = new FormData();
                     form.set("file", file);
+                    form.set("language", t("vi", "en"));
                     try {
                       const result = await upload(form);
                       if (result) {
@@ -551,12 +556,14 @@ export default function Workspace({
                   type="email"
                   autoComplete="username"
                   name="email"
+                  aria-invalid={error || undefined}
+                  aria-describedby={error ? "signin-error" : undefined}
                   required
                   maxLength={254}
                 />
               </label>
               <label>
-                {t("Mật khẩu (10–128 ký tự)", "Password (10–128 characters)")}
+                {t("Mật khẩu", "Password")}
                 <input
                   type="password"
                   autoComplete="current-password"
@@ -564,13 +571,15 @@ export default function Workspace({
                   minLength={10}
                   maxLength={128}
                   name="password"
+                  aria-invalid={error || undefined}
+                  aria-describedby={error ? "signin-error" : undefined}
                 />
               </label>
               {error && (
-                <p role="alert">
+                <p id="signin-error" className="form-error" role="alert">
                   {t(
-                    "Kiểm tra email, mật khẩu hoặc thử đăng nhập.",
-                    "Check your email and password or try signing in.",
+                    "Không đăng nhập được. Kiểm tra email và mật khẩu. Mật khẩu mới cần 10–128 ký tự.",
+                    "Could not sign in. Check your email and password. Use 10–128 characters for a new password.",
                   )}
                 </p>
               )}

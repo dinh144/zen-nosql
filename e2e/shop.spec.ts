@@ -15,11 +15,11 @@ test("buy pinned set, reserve and release without Stripe", async ({ page }) => {
   await page.getByRole("slider").press("Home");
   await expect(page.locator(".checkout button")).toBeDisabled();
   await page.getByRole("slider").press("End");
-  await page.getByRole("button", { name: "Mua cả bộ" }).click();
+  await page.getByRole("button", { name: "Giữ cả bộ" }).click();
   await page.fill("[name=email]", crypto.randomUUID() + "@example.test");
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");
-  await expect(page.getByText("Thiếu khóa Stripe test")).toBeVisible();
+  await expect(page.getByText(/Giữ nguyên giá và tồn kho trong 45 phút/)).toBeVisible();
   await page.getByRole("button", { name: "Đặt giữ hàng" }).click();
   await expect(
     page.getByRole("heading", { name: "Đã giữ hàng" }),
@@ -73,7 +73,7 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   expect(
     (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
   ).toEqual([]);
-  await page.locator("fieldset input").first().fill("orange dome");
+  await page.locator("fieldset textarea").first().fill("orange dome");
   await page.click(".board .buy");
   await expect(page.getByText("Từ khóa + ngữ nghĩa")).toBeVisible({
     timeout: 30000,
@@ -91,7 +91,7 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   await page.mouse.move(0, 0);
   await page.waitForTimeout(350);
   await page.screenshot({ path: "test-results/core.png", fullPage: true });
-  await page.getByText("Mua cả bộ").click();
+  await page.getByText("Giữ cả bộ").click();
   await page.getByText("Đặt giữ hàng").click();
   await expect(page.getByText("Đã giữ hàng")).toBeVisible();
   await page.screenshot({ path: "test-results/reserved.png", fullPage: true });
