@@ -46,12 +46,16 @@ export async function correct(id: string, slots: Slot[]) {
   const user = await current("buyer");
   if (!user || typeof id !== "string") return null;
   try {
+    const parsed = parseSlots(slots);
+    const owner = { _id: id, buyer: user._id };
+    if (!(await scenes.findOne(owner, { projection: { _id: 1 } })) ||
+        !(await aiUsageAllowed(user._id, "correction"))) return null;
     const scene = await scenes.findOneAndUpdate(
-      { _id: id, buyer: user._id },
-      { $set: { slots: parseSlots(slots) } },
+      owner,
+      { $set: { slots: parsed } },
       { returnDocument: "after" },
     );
-    return scene ? { scene, ...(await retrieve(scene.slots)) } : null;
+    return scene ? { scene, ...(await retrieve(scene.slots, scene._id)) } : null;
   } catch {
     return null;
   }

@@ -14,6 +14,8 @@ A unique multikey variants.sku index resolves cart lines to one product. Seller 
 
 ## Photo privacy and costs
 
+Run `pnpm schema` before enabling the correction quota on an existing database. Each buyer gets 12 label saves per rolling hour independently of uploads. Each save can request up to eight embeddings. The server reuses up to 256 recent scene and description embeddings per process, including concurrent requests. Every save still checks current catalogue and stock data.
+
 Single-host development uses a private .photos directory. Sharp decodes JPEG, PNG and WebP under 5 MB and 30 megapixels, strips metadata and writes normalized JPEG with a random ID. This avoids chunking small files in GridFS. The route checks ownership against scenes on every read. Back up the directory together with goc. A multi-host deployment would require shared storage.
 
 Claude Haiku 5.5 sees the normalized image after explicit upload. The schema and server parser restrict output to categories, normalized rectangles, attributes and uncertainty. Corrections replace the embedded list atomically. aiUsage records token counts even if parsing fails. Estimated USD uses [standard pricing](https://platform.claude.com/docs/en/about-claude/pricing) on 13 December 2026 of $0.10 per million input tokens and $0.50 per million output tokens for short prompts. A buyer and time index supports the rolling usage check.

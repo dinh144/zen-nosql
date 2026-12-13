@@ -173,6 +173,7 @@ export default function Overview({
               <span>
                 {short(c._id.day)} · {{
                   photo: t("Đọc ảnh", "Photo reading"),
+                  correction: t("Sửa nhãn", "Label correction"),
                   "set-edit": t("Chỉnh bộ sản phẩm", "Set editing"),
                   catalogue: t("Hỏi về sản phẩm", "Catalogue questions"),
                 }[c._id.operation]}

@@ -103,18 +103,28 @@ export async function example() {
     ),
   );
 }
-export async function retrieve(slots: Slot[]) {
+// Cache only vectors for owned scenes. Prices and inventory are read on every save.
+const sceneVectors = new Map<string, Promise<number[]>>();
+
+export async function retrieve(slots: Slot[], sceneId?: string) {
   const token = await adc().catch(() => null);
   let hybrid = !!token;
   const groups = await Promise.all(
     slots.map(async (slot) => {
-      const vector = token
-        ? await embed(
-            slot.category + " " + slot.attributes,
-            token,
-            "RETRIEVAL_QUERY",
-          ).catch(() => null)
-        : null;
+      const query = slot.category + " " + slot.attributes;
+      const key = sceneId && JSON.stringify([sceneId, query]);
+      let pending = key ? sceneVectors.get(key) : undefined;
+      if (!pending && token) {
+        pending = embed(query, token, "RETRIEVAL_QUERY");
+        if (key) {
+          if (sceneVectors.size >= 256) sceneVectors.delete(sceneVectors.keys().next().value!);
+          sceneVectors.set(key, pending);
+        }
+      }
+      const vector = await pending?.catch(() => {
+        if (key && sceneVectors.get(key) === pending) sceneVectors.delete(key);
+        return null;
+      });
       const run = (pipeline: Document[]) =>
         products
           .aggregate<Product>([...pipeline, { $project: { embedding: 0 } }], {

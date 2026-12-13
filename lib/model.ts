@@ -62,7 +62,7 @@ export type Scene = {
   slots: Slot[];
   created: Date;
 };
-export const aiOperations = ["photo", "set-edit", "catalogue"] as const;
+export const aiOperations = ["photo", "correction", "set-edit", "catalogue"] as const;
 export type AiOperation = (typeof aiOperations)[number];
 export type Usage = {
   admissions?: { ticket: string; at: Date }[];

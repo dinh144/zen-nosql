@@ -3,6 +3,7 @@ import type { AiOperation } from "./model.ts";
 
 const hourlyLimit: Record<AiOperation, number> = {
   photo: 12,
+  correction: 12,
   "set-edit": 12,
   catalogue: 12,
 };
