@@ -2099,3 +2099,139 @@ dialog .buy {
 body:has(.live dialog[open]) {
   overflow: hidden;
 }
+
+.live {
+  --companion-rail: 37px;
+  padding-inline-end: var(--companion-rail);
+}
+@media (min-width: 901px) and (pointer: fine) {
+  .live:not(:has(.overview)) { --companion-rail: 72px; }
+}
+.zen-companion {
+  display: block;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+}
+.zen-companion[data-dense="true"] {
+  width: 30px;
+  height: 30px;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .zen-companion { width: 30px; height: 30px; }
+}
+.zen-companion[popover]:not(:popover-open) {
+  display: block;
+}
+.live dialog[open] {
+  padding-bottom: 44px;
+}
+.live :is(.offer .name, .board .limit, .line) {
+  font-size: 15px;
+}
+.live .offer .name small {
+  display: block;
+  margin-block-start: 2px;
+  font-size: 0.85em;
+}
+.live .uploaded {
+  padding: 0;
+  background: var(--ink);
+  color: #fff;
+}
+.live .uploaded .photoTools {
+  inset: 16px 16px auto;
+}
+.live .source {
+  width: 100%;
+}
+.live .source img {
+  width: 100%;
+  max-height: none;
+}
+.live .source .tag {
+  width: auto;
+  height: auto;
+  min-height: 36px;
+  padding: 3px 9px 3px 4px;
+  gap: 6px;
+  border-radius: 8px;
+  background: #fff;
+  color: #111525;
+}
+.live .tag-index {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  min-height: 25px;
+  padding-inline: 4px;
+  border-radius: 5px;
+  background: #143cff;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.live .tag-name { white-space: nowrap; }
+.live .order-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  margin-block: 6px;
+  border-radius: 12px;
+  background: var(--tint);
+}
+.live .order-banner .zen-mark,
+.live .cart-empty .zen-mark {
+  width: 43px;
+  height: 43px;
+}
+.live .order-banner p { margin: 1px 0 0; color: var(--muted); }
+.live .cart-empty { place-items: center; text-align: center; }
+.live .cart-empty p { margin: 4px 0; }
+.live .cart-empty .zen-status { font-size: 17px; font-weight: 800; }
+.live .cart-empty .buy { width: 100%; }
+.live .form-error {
+  border-inline-start-color: #b95847;
+  font-weight: 650;
+}
+.live .report-thumb {
+  object-fit: contain;
+  background: #f7f5f1;
+  padding: 4px;
+  border-radius: 8px;
+}
+.seller-jump {
+  display: none;
+}
+@media (max-width: 900px) {
+  .live .source .tag-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .live .source .tag { padding: 3px; }
+  .live .source .tag-index { width: 27px; }
+  .live :is(.offer .name, .line) { font-size: 13px; }
+  .live .pin { min-height: 32px; min-width: 32px; }
+  .live .nav { width: 96%; gap: 2px; }
+  .live .tools button { min-width: 31px; width: 31px; min-height: 35px; }
+  .live .tools { gap: 0; }
+  .live nav button { padding: 5px 7px; }
+  .live .seller-jump {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 16px;
+    padding: 0 0 5px;
+  }
+  .seller-jump a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    color: var(--accent);
+    font-weight: 750;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zen-mark image { transform: none !important; }
+}

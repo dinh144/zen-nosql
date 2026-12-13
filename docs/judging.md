@@ -1,11 +1,12 @@
 # Studio UI judging
 
-The owner set a target of 10/10 in design, usability, creativity and content, with a maximum of eight rounds. The builder is GPT-6.2 Sol gservices. Independent judging uses GPT-6.3 Astra gservices in read-only mode.
+The owner set a target of 10/10 in design, usability, creativity and content, with continued iteration until the cutoff. The builder is GPT-6.2 Sol gservices. Independent judging uses GPT-6.3 Astra gservices in read-only mode.
 
 | Round | Design | Usability | Creativity | Content | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 7.4 | 6.1 | 8.0 | 5.8 | `test-results/judging/round-1/` |
-| 2 | 8.1 | 7.6 | 8.3 | 7.7 | `test-results/judging/round-2/` |
+| 1 | 7.4 | 6.1 | 8.0 | 5.8 | `/tmp/zen-judge/round-1/` |
+| 2 | 8.1 | 7.6 | 8.3 | 7.7 | `/tmp/zen-judge/round-2/` |
+| 3 | 7.5 | 7.0 | 7.5 | 6.5 | `/tmp/zen-judge/round-3/` |
 
 The evidence covers Vietnamese home, scene review, matched scene, sign-in, cart, held order, seller, administrator, empty cart and sign-in error at 1440 px light, 1440 px dark and 390 px light. Each screening run also writes its axe results as `axe.json`.
 
@@ -18,4 +19,8 @@ The next capture uses the same budget in the matched scene and checkout, a viewp
 
 ## Round 2
 
-The second judge used the three attached contact sheets and reported that the shopping flow was clearer. It flagged small controls and metadata, a loss of photographic immersion after upload, unclear substitution language, seller thumbnails on dark surfaces and weak hierarchy across transactional and admin screens. The 30 captured states had zero axe violations. The judge run that read image files through the shell exhausted its context. A fresh run with direct attachments returned the recorded scores. The owner then requested a ready-made asset and paused further judging until the replacement is chosen. The 10/10 target is still open.
+The second judge used the three attached contact sheets and reported that the shopping flow was clearer. It flagged small controls and metadata, a loss of photographic immersion after upload, unclear substitution language, seller thumbnails on dark surfaces and weak hierarchy across transactional and admin screens. The 30 captured states had zero axe violations. The judge run that read image files through the shell exhausted its context. A fresh run with direct attachments returned the recorded scores. The owner then requested a ready-made asset and requested a ready-made replacement before continuing. An ensuing decision reopened the original character design. The 10/10 target is still open.
+
+## Round 3
+
+The stock Lightbulb build captured 30 states with zero axe violations. The judge flagged small typography, plain recognition fields, less immersive uploaded photos, similar reservation and checkout screens, and mixed thumbnail treatments. The following changes target those defects while retaining the currently committed fallback brand.

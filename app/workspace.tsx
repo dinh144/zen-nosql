@@ -180,15 +180,13 @@ export default function Workspace({
                     (box[1] + box[3]) * 50 +
                     "%,calc(100% - 20px))",
                 }}
-                aria-label={
-                  i + 1 + " · " + t("Sửa ", "Edit ") + names[category][lang]
-                }
                 onClick={() => {
                   if (editing) document.getElementById("review-" + i)?.focus();
                   else document.getElementById("offer-" + i)?.focus();
                 }}
               >
-                {i + 1}
+                <span className="tag-index">{i + 1}</span>{" "}
+                <span className="tag-name">{names[category][lang]}</span>
               </button>
             ))}
         </div>
@@ -282,6 +280,7 @@ export default function Workspace({
         <div className="name">
           {scene && <span className="match-number">{i + 1}</span>}
           {names[slots[i].category][lang]} {item.name}
+          {scene && <small>{t("Gợi ý thay thế", "Suggested replacement")}</small>}
         </div>
         <b>{money(item.price)}</b>
       </motion.div>
@@ -613,7 +612,7 @@ export default function Workspace({
             </form>
           )}
         </dialog>
-        <ZenCompanion state={pose} onIdle={setIdle} />
+        <ZenCompanion state={pose} onIdle={setIdle} dense={!!report} />
         {bag && (
           <Bag
             lang={lang}

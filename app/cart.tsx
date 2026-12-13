@@ -78,6 +78,7 @@ export default function Bag({
   return (
     <dialog
       aria-labelledby="bagTitle"
+      className={data && "state" in data ? "order-dialog" : "cart-dialog"}
       ref={(node) => {
         if (node && !node.open) node.showModal();
       }}
@@ -97,6 +98,15 @@ export default function Bag({
           <X />
         </button>
       </div>
+      {data && "state" in data && data.state === "held" && (
+        <div className="order-banner">
+          <ZenMark state="success" />
+          <div>
+            <strong>{t("Bộ sản phẩm đã sẵn sàng", "Your set is reserved")}</strong>
+            <p>{t("Chúng tôi giữ riêng các món đã chọn trong 45 phút.", "We hold your selected items for 45 minutes.")}</p>
+          </div>
+        </div>
+      )}
       {data && "revision" in data && !ready && (
         <p>{t("Giữ nguyên giá và tồn kho trong 45 phút. Chưa thu tiền.", "Hold these items and prices for 45 minutes. No payment taken.")}</p>
       )}
@@ -184,7 +194,9 @@ export default function Bag({
       )}
       {!data && !pending && !error && (
         <div className="cart-empty">
-          <p className="zen-status"><ZenMark state="empty" />{t("Giỏ hàng trống", "Cart empty")}</p>
+          <ZenMark state="empty" />
+          <p className="zen-status">{t("Giỏ hàng trống", "Cart empty")}</p>
+          <p>{t("Phối các món theo ngân sách rồi thêm cả bộ vào giỏ.", "Build a set within your budget, then add it here.")}</p>
           <button className="buy" onClick={close}>{t("Tiếp tục phối", "Continue building")}</button>
         </div>
       )}

@@ -48,7 +48,7 @@ export function ZenMark({ state = "idle" }: { state?: ZenState }) {
         initial={false}
         animate={reduced ? rest : loop ? { ...rest, ...loop.targets } : { scaleX, scaleY, skewX, y }}
         transition={
-          loop && !reduced
+          reduced ? { duration: 0 } : loop
             ? { duration: loop.duration, repeat: Infinity, ease: "easeInOut" }
             : { type: "spring", stiffness: 370, damping: 22, mass: 0.65 }
         }
@@ -100,7 +100,11 @@ const nativeStates: Partial<Record<ZenState, AvatarState>> = {
   success: "done",
 };
 
-export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle: boolean) => void }) {
+export function ZenCompanion({ state, onIdle, dense = false }: {
+  state: ZenState;
+  onIdle: (idle: boolean) => void;
+  dense?: boolean;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const liveState = useRef(state);
   const wake = useRef<(() => void) | undefined>(undefined);
@@ -113,8 +117,16 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
     const node = host.current!;
     const fine = matchMedia("(pointer: fine)");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const size = 50;
-    const corner = () => ({ x: innerWidth - size - 12, y: innerHeight - size - 18 });
+    const narrow = matchMedia("(max-width: 900px)");
+    const compact = () => dense || narrow.matches || !fine.matches;
+    const size = () => compact() ? 30 : 50;
+    let dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+    const corner = () => {
+      const box = dialog?.getBoundingClientRect();
+      return box
+        ? { x: box.right - size() - 9, y: box.bottom - size() - 6 }
+        : { x: innerWidth - size() - (compact() ? 4 : 12), y: innerHeight - size() - 10 };
+    };
     let target = corner();
     let position = { ...target };
     let velocity = { x: 0, y: 0 };
@@ -137,26 +149,33 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
     }
 
     function point(event: PointerEvent) {
-      if (!fine.matches || reduced.matches || event.pointerType !== "mouse") return;
-      if ((event.target as Element | null)?.closest("dialog")) {
-        park();
-        return;
-      }
-      if (innerWidth <= 900) {
-        park();
-        return;
-      }
-      const side = -1;
-      const above = event.clientY > innerHeight - 120;
-      target = {
-        x: innerWidth - size - 4 - Math.min(22, (innerWidth - event.clientX) * 0.014),
-        y: Math.max(4, Math.min(innerHeight - size - 4, event.clientY + (above ? -size - 14 : 20))),
+      if (reduced.matches) return;
+      const stationary = compact() || !!dialog || event.pointerType !== "mouse";
+      if (event.type === "pointermove" && stationary) return;
+      const at = corner();
+      target = stationary ? at : {
+        x: innerWidth - size() - 4 - Math.min(15, (innerWidth - event.clientX) * 0.011),
+        y: Math.max(4, Math.min(innerHeight - size() - 4, event.clientY + 12)),
       };
-      look = { x: -0.8 * side, y: above ? 0.55 : -0.6 };
+      look = {
+        x: Math.max(-1, Math.min(1, (event.clientX - target.x - size() / 2) / 160)),
+        y: Math.max(-1, Math.min(1, (event.clientY - target.y - size() / 2) / 160)),
+      };
       if (asleep) onIdle(false);
       asleep = false;
       clearTimeout(parkTimer);
       parkTimer = setTimeout(park, 12_000);
+      requestFrame();
+    }
+
+    function modalChanged() {
+      dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+      const top = Boolean(dialog);
+      if (node.matches(":popover-open")) node.hidePopover();
+      if (top) node.showPopover();
+      node.dataset.modal = top ? "true" : "false";
+      if (top || compact()) position = corner();
+      target = corner();
       requestFrame();
     }
 
@@ -190,12 +209,12 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
       const inMotion =
         Math.abs(position.x - target.x) + Math.abs(position.y - target.y) > 0.1 ||
         Math.abs(velocity.x) + Math.abs(velocity.y) > 0.1;
-      if (fine.matches && !resting && inMotion) requestFrame();
+      if (!resting && inMotion) requestFrame();
       else last = 0;
     }
 
     function requestFrame() {
-      if (!frame && fine.matches) frame = requestAnimationFrame(draw);
+      if (!frame) frame = requestAnimationFrame(draw);
     }
 
     async function updateMedia() {
@@ -204,9 +223,8 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
       cancelAnimationFrame(frame);
       frame = 0;
       last = 0;
-      if (!fine.matches || innerWidth <= 900) return;
       const { mountAvatar } = await import("open-bot-avatar/dom");
-      if (cancelled || !fine.matches || avatar) return;
+      if (cancelled || avatar) return;
       appliedState = undefined;
       velocity = { x: 0, y: 0 };
       position = corner();
@@ -215,7 +233,7 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
         color: brandColor, eyeColor: "#111525", depth: 3, label: "",
         still: reduced.matches, reducedMotion: reduced.matches,
       });
-      target = corner();
+      modalChanged();
       look = null;
       asleep = false;
       onIdle(false);
@@ -226,11 +244,15 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
     wake.current = requestFrame;
     void updateMedia();
     window.addEventListener("pointermove", point, { passive: true });
+    window.addEventListener("pointerdown", point, { passive: true });
+    const dialogs = new MutationObserver(modalChanged);
+    dialogs.observe(node.closest(".live") ?? document.body, {
+      subtree: true, attributes: true, attributeFilter: ["open"],
+    });
     window.addEventListener("blur", park);
     window.addEventListener("keydown", park);
-    const layout = matchMedia("(min-width: 901px)");
-    layout.addEventListener("change", updateMedia);
-    window.addEventListener("resize", park);
+    narrow.addEventListener("change", updateMedia);
+    window.addEventListener("resize", modalChanged);
     document.documentElement.addEventListener("pointerleave", park);
     fine.addEventListener("change", updateMedia);
     reduced.addEventListener("change", updateMedia);
@@ -240,15 +262,18 @@ export function ZenCompanion({ state, onIdle }: { state: ZenState; onIdle: (idle
       clearTimeout(parkTimer);
       cancelAnimationFrame(frame);
       avatar?.destroy();
+      dialogs.disconnect();
       window.removeEventListener("pointermove", point);
+      window.removeEventListener("pointerdown", point);
       window.removeEventListener("blur", park);
       window.removeEventListener("keydown", park);
-      layout.removeEventListener("change", updateMedia);
-      window.removeEventListener("resize", park);
+      narrow.removeEventListener("change", updateMedia);
+      window.removeEventListener("resize", modalChanged);
       document.documentElement.removeEventListener("pointerleave", park);
       fine.removeEventListener("change", updateMedia);
       reduced.removeEventListener("change", updateMedia);
     };
-  }, [onIdle]);
-  return <div ref={host} className="zen-companion" aria-hidden="true" data-pose={state} />;
+  }, [dense, onIdle]);
+  return <div ref={host} className="zen-companion" popover="manual" role="presentation"
+    aria-hidden="true" data-pose={state} data-dense={dense} />;
 }

@@ -85,7 +85,7 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   await slider.press("PageUp");
   await expect(slider).toHaveAttribute("aria-valuenow", "1500000");
   for (let i = 0; i < 5; i++) await slider.press("PageUp");
-  await expect(page.locator(".offer .name").first()).toHaveText(name);
+  await expect(page.locator(".offer .name").first()).toHaveText(name, { useInnerText: true });
   if (await page.locator(".checkout .buy").isDisabled())
     await slider.press("End");
   await page.mouse.move(0, 0);

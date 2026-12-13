@@ -39,7 +39,11 @@ export default function Overview({
             {data.count} {t("sản phẩm", "products")}
           </span>
         </div>
-        <section>
+        <nav className="seller-jump" aria-label={t("Mục bán hàng", "Seller sections")}>
+          <a href="#seller-catalog">{t("Danh mục", "Catalog")}</a>
+          <a href="#seller-orders">{t("Đơn gần đây", "Recent orders")}</a>
+        </nav>
+        <section id="seller-catalog">
           <div className="split">
             <h2>{t("Danh mục", "Catalog")}</h2>
             <div className="split">
@@ -66,7 +70,7 @@ export default function Overview({
           </div>
           {data.rows.map((p) => (
             <div key={p._id} className="rank">
-              <img src={p.images[0]} alt="" />
+              <img src={p.images[0]} alt="" className="report-thumb" />
               <div>
                 {labels[p.category][lang]} {p.name}
                 <small>{p.variants.map((v) => v.sku).join(" · ")}</small>
@@ -80,7 +84,7 @@ export default function Overview({
             </div>
           ))}
         </section>
-        <section>
+        <section id="seller-orders">
           <h2>{t("Đơn gần đây", "Recent orders")}</h2>
           {data.sales.map((o) => (
             <div className="rank" key={o._id}>
@@ -141,7 +145,7 @@ export default function Overview({
         {data.top.map((p, i) => (
           <div key={p._id} className="rank">
             <span>0{i + 1}</span>
-            <img src={p.image} alt="" />
+            <img src={p.image} alt="" className="report-thumb" />
             <div>
               {labels[p.category][lang]} {p.name}
               <small>{p._id}</small>
@@ -160,17 +164,17 @@ export default function Overview({
             {t("Chi phí AI", "AI spend")}
           </h2>
           <div className="metric">
-            ${data.costs.reduce((n, d) => n + d.cost, 0).toFixed(5)}
+            ${data.costs.reduce((n, d) => n + d.cost, 0).toFixed(3)}
           </div>
         </div>
         <div>
           {data.costs.map((c) => (
             <div key={c._id.day + c._id.model} className="line">
               <span>
-                {short(c._id.day)} · {c._id.model}
+                {short(c._id.day)} · {t("Đọc ảnh", "Photo reading")}
               </span>
               <small>× {c.count}</small>
-              <b>${c.cost.toFixed(5)}</b>
+              <b>${c.cost.toFixed(4)}</b>
             </div>
           ))}
         </div>
