@@ -4,13 +4,15 @@ import secrets
 import sys
 from pathlib import Path
 
-NAMES = ("ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "SEED_PASSWORD")
+NAMES = ("ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET")
+PASSWORDS = ("SEED_BUYER_PASSWORD", "SEED_SELLER_PASSWORD", "SEED_ADMIN_PASSWORD")
 
 
 def read_config(dotenv, adc):
     pairs = dict(line.split("=", 1) for line in Path(dotenv).read_text().splitlines()
                  if line.split("=", 1)[0] in NAMES and "=" in line)
     config = {key: pairs.get(key, "") for key in NAMES}
+    config.update({key: secrets.token_urlsafe(24) for key in PASSWORDS})
     config["adc"] = json.loads(Path(adc).read_text())
     return config
 
@@ -23,8 +25,9 @@ def validate(config):
         raise ValueError("STRIPE_SECRET_KEY must be a Stripe test key")
     if not config["STRIPE_WEBHOOK_SECRET"].startswith("whsec_"):
         raise ValueError("STRIPE_WEBHOOK_SECRET must be a Stripe signing secret")
-    if not 10 <= len(config["SEED_PASSWORD"]) <= 128:
-        raise ValueError("SEED_PASSWORD must be 10–128 characters")
+    passwords = [config.get(key) for key in PASSWORDS]
+    if not all(isinstance(p, str) and 10 <= len(p) <= 128 for p in passwords) or len(set(passwords)) != 3:
+        raise ValueError("Expected three distinct demo passwords of 10–128 characters")
     if config.get("adc", {}).get("type") not in ("authorized_user", "service_account"):
         raise ValueError("Expected standalone Google ADC JSON")
 
@@ -39,6 +42,7 @@ def prepare(state, config):
     app = {key: config[key] for key in NAMES}
     app["MONGODB_URI"] = uri
     (state / "app/app.json").write_text(json.dumps(app))
+    (state / "seed.json").write_text(json.dumps({key: config[key] for key in PASSWORDS}))
     (state / "app/adc.json").write_text(json.dumps(config["adc"]))
 
 

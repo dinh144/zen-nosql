@@ -27,16 +27,16 @@ test("buy pinned set, reserve and release without Stripe", async ({ page }) => {
   await page.getByRole("button", { name: "Hủy đơn" }).click();
   await expect(page.getByRole("heading", { name: "Đã hủy" })).toBeVisible();
 });
-for (const [user, selector] of [
-  ["u1", ".seller"],
-  ["u0", ".admin"],
-]) {
+for (const [user, selector, password] of [
+  ["u1", ".seller", process.env.SEED_SELLER_PASSWORD],
+  ["u0", ".admin", process.env.SEED_ADMIN_PASSWORD],
+] as const) {
   test(user + " sees the right report in both languages", async ({ page }) => {
-    test.skip(!process.env.SEED_PASSWORD, "Demo accounts disabled");
+    test.skip(!password, "Demo account disabled");
     await page.goto("/");
     await page.click(".tools .icon:nth-child(2)");
     await page.fill("[name=email]", user + "@zen.example");
-    await page.fill("[name=password]", process.env.SEED_PASSWORD!);
+    await page.fill("[name=password]", password!);
     await page.click("[value=login]");
     await expect(page.locator(selector)).toBeVisible();
     await expect(page.locator(".checkout")).toHaveCount(0);

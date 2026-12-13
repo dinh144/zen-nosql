@@ -22,7 +22,7 @@ else
     python3 runtime-config.py prepare "$ZEN_STATE"
 fi
 if [[ $(id -u) != 1000 ]]; then
-    chown -R 1000:1000 "$ZEN_STATE/mongo" "$ZEN_STATE/app"
+    chown -R 1000:1000 "$ZEN_STATE/mongo" "$ZEN_STATE/app" "$ZEN_STATE/seed.json"
 fi
 
 compose() { docker compose --project-name zen-demo "$@"; }
@@ -44,7 +44,7 @@ for ((attempt=1; attempt<=60; attempt++)); do
 done
 compose exec -T mongo curl -fsS http://localhost:8080/health >/dev/null
 compose run --rm --no-deps app schema
-compose run --rm --no-deps app seed
+compose run --rm --no-deps -v "$ZEN_STATE/seed.json:/run/seed.json:ro" app seed
 compose run --rm --no-deps app index
 for ((attempt=1; attempt<=30; attempt++)); do
     if compose run --rm --no-deps app search >/dev/null 2>&1; then

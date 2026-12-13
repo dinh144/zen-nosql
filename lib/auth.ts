@@ -53,7 +53,9 @@ export async function authenticate(data: FormData) {
     user?.hash &&
     timingSafeEqual(Buffer.from(hash), Buffer.from(user.hash))
   ) {
-    await users.updateOne({ _id: user._id }, { $set: session });
+    // A password rotation during verification must also invalidate this login.
+    const result = await users.updateOne({ _id: user._id, hash: user.hash }, { $set: session });
+    if (!result.matchedCount) return null;
   } else return null;
   const secure = (await headers()).get("x-forwarded-proto") === "https";
   (await cookies()).set("zen", token, {

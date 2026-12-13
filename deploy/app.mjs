@@ -8,6 +8,9 @@ const commands = {
   search: './check-search.mjs',
 };
 const mode = process.argv[2];
+if (mode === 'seed') {
+  Object.assign(process.env, JSON.parse(readFileSync('/run/seed.json', 'utf8')));
+}
 if (mode === 'start' || !mode) {
   process.argv = [process.execPath, 'next', 'start', '--hostname', '0.0.0.0'];
   await import('../node_modules/next/dist/bin/next');

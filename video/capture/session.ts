@@ -22,7 +22,8 @@ export async function take(id: string, role: Role, shoot: (page: Page, click: (e
   let cookies: Awaited<ReturnType<import("@playwright/test").BrowserContext["cookies"]>> = [];
   try {
     if (role !== "guest") {
-      if (!process.env.SEED_PASSWORD) throw Error("Seed password is required");
+      const password = process.env[`SEED_${role.toUpperCase()}_PASSWORD`];
+      if (!password) throw Error(`Seed password for ${role} is required`);
       const login = await browser.newContext({ ...options, baseURL: localOrigin(process.env.VIDEO_APP_URL ?? "http://127.0.0.1:4428") });
       const page = await login.newPage();
       page.setDefaultTimeout(12000);
@@ -36,7 +37,7 @@ export async function take(id: string, role: Role, shoot: (page: Page, click: (e
         await expect(dialog).toHaveCount(1, { timeout: 750 });
       }).toPass({ timeout: 10000 });
       await page.locator("[name=email]").fill(account[role] + "@zen.example");
-      await page.locator("[name=password]").fill(process.env.SEED_PASSWORD);
+      await page.locator("[name=password]").fill(password);
       await page.locator("[value=login]").click();
       await expect(page.locator("dialog[open]")).toHaveCount(0);
       cookies = await login.cookies();

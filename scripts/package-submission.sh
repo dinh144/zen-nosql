@@ -95,7 +95,7 @@ port=${SUBMISSION_MONGO_PORT:-47217}
 "$mongod_bin" --bind_ip 127.0.0.1 --port "$port" --dbpath "$db_dir/data" \
   --pidfilepath "$db_dir/mongod.pid" --logpath "$db_dir/mongod.log" --fork
 export MONGODB_URI="mongodb://127.0.0.1:$port/?directConnection=true"
-export SEED_PASSWORD=
+unset SEED_PASSWORD SEED_BUYER_PASSWORD SEED_SELLER_PASSWORD SEED_ADMIN_PASSWORD
 node lib/schema.ts
 node lib/seed.ts
 node --input-type=module <<'JS'

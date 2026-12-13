@@ -8,7 +8,7 @@ import {
   features,
   labels,
 } from "./model.ts";
-import { passwordHash } from "./password.ts";
+import { seedPasswords } from "./password.ts";
 import type { Collection } from "mongodb";
 
 let seed = 144;
@@ -121,7 +121,7 @@ async function insert<T extends { _id: string }>(
   collection: Collection<T>,
   rows: T[],
 ) {
-  // Only fill gaps. Never reset live stock, hashes or orders on a second run.
+  // Only fill gaps. Never reset live stock or orders on a second run.
   const known = new Set<string>(
     (
       await collection
@@ -141,18 +141,19 @@ async function insert<T extends { _id: string }>(
     );
 }
 try {
-  const password = process.env.SEED_PASSWORD;
-  if (password && (password.length < 10 || password.length > 128))
-    throw Error("Invalid seed password length");
+  if (process.env.SEED_PASSWORD)
+    throw Error("Replace SEED_PASSWORD with separate buyer, seller and admin passwords");
   const accounts: User[] = Array.from({ length: 20000 }, (_, i) => ({
     _id: "U" + i,
     email: "u" + i + "@zen.example",
     role: i === 0 ? "admin" : i <= 20 ? "seller" : "buyer",
   }));
-  if (password)
-    for (const user of accounts.slice(0, 22))
-      user.hash = await passwordHash(password);
   await insert(users, accounts);
+  await seedPasswords(users, accounts.slice(0, 22), {
+    buyer: process.env.SEED_BUYER_PASSWORD,
+    seller: process.env.SEED_SELLER_PASSWORD,
+    admin: process.env.SEED_ADMIN_PASSWORD,
+  });
   await insert(
     sellers,
     shops.map((name, i) => ({ _id: "U" + (i + 1), name })),

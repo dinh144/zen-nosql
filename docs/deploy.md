@@ -29,7 +29,7 @@ Times are relative to the presentation in ICT (UTC+7).
    export ZEN_SSH_CIDR=YOUR_PUBLIC_IPV4/32
    export ZEN_ENV="$HOME/.config/zen-demo.env"
    export ZEN_ADC="$HOME/.config/gcloud/application_default_credentials.json"
-   ~/work/bin/set-env "$ZEN_ENV" ANTHROPIC_API_KEY STRIPE_SECRET_KEY SEED_PASSWORD
+   ~/work/bin/set-env "$ZEN_ENV" ANTHROPIC_API_KEY STRIPE_SECRET_KEY
    ~~~
 
 2. **T−75 min** — Run `deploy/deploy.sh --infra-only` once to reserve the static address for Stripe and Android. Record the printed origin. Subsequent deployments on the same stack reuse it.
@@ -44,6 +44,8 @@ Times are relative to the presentation in ICT (UTC+7).
    ~~~
 
 ## Rollback and teardown
+
+Each full deployment generates distinct buyer, seller and admin passwords in the existing `/zen-demo/config` SSM SecureString. Retrieve only the required role's password in a private session. Give seller and admin access to the teacher privately. Keep the parameter contents out of logs, screenshots and hand-in files. The seed container alone mounts the role passwords. Reseeding replaces changed hashes and revokes those sessions. A full redeploy, including a rollback, generates new credentials, so distribute them after the final deployment.
 
 Inspect `sudo cloud-init status --long` and `sudo docker ps -a` if bootstrap fails. Check DNS and `sudo docker logs zen-demo-caddy-1` for HTTPS failures. For a bad application release run `ZEN_REF=<previous-good-deploy-commit> deploy/deploy.sh`, then repeat smoke. Named Docker volumes preserve the database, indexes, photos and certificates. Use a commit with a compatible schema. Rebuild the APK if the origin changes.
 
