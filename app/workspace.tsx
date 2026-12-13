@@ -160,6 +160,7 @@ export default function Workspace({
   const [editRequest, setEditRequest] = useState("");
   const [editBusy, setEditBusy] = useState(false);
   const [editStatus, setEditStatus] = useState("");
+  const [budgetStatus, setBudgetStatus] = useState<"same" | "updated" | null>(null);
   const editVersion = useRef(0);
   const items = edited?.slots === slots && edited.pins === pins && edited.budget === budget
     ? edited.items : solve(slots, pins, budget);
@@ -307,8 +308,8 @@ export default function Workspace({
         <span>
           <ScanLine size={16} />
           {scene
-            ? scene.slots.length + t(" món", " items")
-            : t("Ảnh mẫu · 4 món", "Example · 4 items")}
+            ? t("Ảnh tham chiếu · ", "Reference photo · ") + scene.slots.length + t(" món", " items")
+            : t("Ảnh tham chiếu · 4 món", "Reference photo · 4 items")}
         </span>
         <button
           className="icon"
@@ -348,10 +349,17 @@ export default function Workspace({
       value={budget}
       onValueChange={(value) => {
         invalidatePreview();
+        if (inlineEdits || textEdits) {
+          const recomposed = solve(slots, pins, value);
+          setBudgetStatus(recomposed.length === items.length && recomposed.every((offer, i) => offer.sku === items[i].sku)
+            ? "same" : "updated");
+        }
         setBudget(value);
         react("drag", 220);
       }}
-      onValueCommitted={() => setDragging(false)}
+      onValueCommitted={() => {
+        setDragging(false);
+      }}
       locale="vi-VN"
     >
       <div className="split">
@@ -368,6 +376,14 @@ export default function Workspace({
         <span>{money(1000000)}</span>
         <span>{money(scene ? 12000000 : 5000000)}</span>
       </div>
+      {(inlineEdits || textEdits) && items.length > 0 && total <= budget && (
+        <p className="studio-budget-feedback">
+          <strong>{t("Còn ", "Remaining ")}{money(budget - total)}</strong>
+          {budgetStatus && <span>{budgetStatus === "same"
+            ? t(" · Bộ phù hợp giữ nguyên", " · Best available set unchanged")
+            : t(" · Đã phối lại bộ", " · Set recomposed")}</span>}
+        </p>
+      )}
     </Slider.Root>
   );
   const products = items.map((item, i) => (
@@ -392,7 +408,7 @@ export default function Workspace({
           <button className="link" disabled={editBusy} onClick={() => requestSwap(i, "cheaper")}>
             {t("Tìm món rẻ hơn", "Find a cheaper item")}
           </button>
-          <button className="link" disabled={editBusy} onClick={() => requestSwap(i, "replace")}>
+          <button className="link" disabled={editBusy} onClick={() => requestSwap(i, "replace")} data-secondary>
             {t("Đổi món này", "Replace this item")}
           </button>
         </div>
@@ -641,7 +657,7 @@ export default function Workspace({
                           if (!editBusy && editRequest.trim() && items.length) void requestTextEdit();
                         }}>
                           <label htmlFor="set-edit-text">{t("Nhờ Zen chỉnh bộ sản phẩm", "Ask Zen to edit the set")}</label>
-                          <input id="set-edit-text" maxLength={300} value={editRequest}
+                          <textarea rows={2} id="set-edit-text" maxLength={300} value={editRequest}
                             placeholder={t("Ví dụ: thêm cây, dưới 3 triệu", "Example: add a plant, under 3 million")}
                             onChange={(event) => {
                               invalidatePreview();
@@ -661,6 +677,10 @@ export default function Workspace({
                       </p>
                       {preview && (
                         <motion.div className="set-edit-preview" initial={{ x: -5, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.16 }}>
+                          {preview.next.some((item, i) => item.sku !== preview.previous[i]?.sku) && (
+                            <p className="set-edit-legend"><span>{t("Món đề xuất", "Proposed item")}</span>
+                              <span><Pin size={12} />{t("Đã ghim", "Pinned")}</span></p>
+                          )}
                           <ul className="set-edit-changes">
                             {preview.next.map((item, i) => item.sku !== preview.previous[i]?.sku && (
                               <li key={i}>
@@ -672,9 +692,19 @@ export default function Workspace({
                           {preview.budget !== undefined && preview.budget !== budget && (
                             <p>{t("Ngân sách mới", "New budget")} {money(preview.budget)}</p>
                           )}
+                          {preview.next.length === preview.previous.length &&
+                            preview.next.every((item, i) => item.sku === preview.previous[i].sku) && (
+                            <p>{t("Bộ hiện tại vẫn phù hợp với ngân sách mới.", "Your current selection still fits the new budget.")}</p>
+                          )}
                           <div className="set-edit-ledger">
                             <span>{t("Tổng mới", "New total")}</span>
-                            <strong><del>{money(totalPrice(preview.previous))}</del> → {money(totalPrice(preview.next))}</strong>
+                            <strong>
+                              {totalPrice(preview.previous) !== totalPrice(preview.next) && <><del>{money(totalPrice(preview.previous))}</del> → </>}
+                              {money(totalPrice(preview.next))}
+                            </strong>
+                            {preview.budget !== undefined && preview.budget >= totalPrice(preview.next) && (
+                              <small>{t("Còn ", "Remaining ")}{money(preview.budget - totalPrice(preview.next))}</small>
+                            )}
                             <small><Pin size={12} />{t("Giữ nguyên món đã ghim", "Pins stay unchanged")}</small>
                           </div>
                           <div className="set-edit-controls">
@@ -697,8 +727,7 @@ export default function Workspace({
                       )}
                     </div>
                   )}
-                  {slider}
-                  {checkout}
+                  <div className="studio-purchase" data-assistant={inlineEdits || textEdits || catalogueQa}>{slider}{checkout}</div>
                 </>
               )}
             </section>

@@ -72,18 +72,20 @@ export default function CatalogueQuestion() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: reduced ? 0 : 0.18, delay: reduced ? 0 : index * 0.05 }}>
               <h2><span>{index + 1}</span>{item.name}<ArrowUpRight aria-hidden="true" /></h2>
-              {item.image && <img className="catalogue-thumbnail" src={item.image} alt="" />}
-              <dl>
-                <dt>Người bán</dt><dd>{item.seller}</dd>
-                {Object.entries(item.attributes).map(([key, value]) => (
-                  <div key={key}><dt>{attributeLabels[key]}</dt><dd>{value}</dd></div>
-                ))}
-              </dl>
+              <p className="catalogue-seller">Người bán · <strong>{item.seller}</strong></p>
               <ul>{item.variants.map((v) => (
-                <li key={v.sku}>SKU {v.sku} · {vnd.format(v.price)} · {
-                  v.available === null ? "Chưa rõ tồn kho" : "Còn " + v.available
-                }</li>
+                <li key={v.sku} className="catalogue-variant">
+                  <span>SKU {v.sku}</span><strong>{vnd.format(v.price)}</strong>
+                  <small>{v.available === null ? "Chưa rõ tồn kho" : "Còn " + v.available}</small>
+                </li>
               ))}</ul>
+              {item.image && <img className="catalogue-thumbnail" src={item.image} alt="" />}
+              <details>
+                <summary>Thông số</summary>
+                <dl>{Object.entries(item.attributes).map(([key, value]) => (
+                  <div key={key}><dt>{attributeLabels[key]}</dt><dd>{value}</dd></div>
+                ))}</dl>
+              </details>
             </motion.article>
           ))}
           </div>
