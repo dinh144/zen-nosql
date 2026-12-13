@@ -106,4 +106,10 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   expect(
     (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
   ).toEqual([]);
+  await slider.press("End");
+  await expect(slider).toHaveAttribute("aria-valuenow", "12000000");
+  await page.getByRole("button", { name: "Xem ảnh mẫu" }).click();
+  await expect(slider).toHaveAttribute("aria-valuenow", "5000000");
+  await expect(page.locator(".budget strong").first()).toHaveText("5.000.000 ₫");
+  await expect(page.locator(".studio-budget-feedback span")).toHaveCount(0);
 });

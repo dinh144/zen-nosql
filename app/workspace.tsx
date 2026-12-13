@@ -109,6 +109,7 @@ export default function Workspace({
         setScene(result);
         invalidatePreview();
         setEdited(null);
+        setBudgetStatus(null);
         setEditing(true);
         setActiveSlot(0);
         setLabels(true);
@@ -601,6 +602,8 @@ export default function Workspace({
                   onClick={() => {
                     invalidatePreview();
                     setEdited(null);
+                    setBudget((value) => Math.min(value, 5000000));
+                    setBudgetStatus(null);
                     setScene(null);
                     setSlots(sample);
                     setPins(sample.map(() => null));
