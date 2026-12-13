@@ -1,4 +1,4 @@
-import { client, db, users, products, orders, scenes } from "./db.ts";
+import { client, db, users, products, orders, scenes, usage } from "./db.ts";
 import { categories, features } from "./model.ts";
 const str = { bsonType: "string", minLength: 1 };
 const count = { bsonType: "int", minimum: 0 };
@@ -112,6 +112,7 @@ try {
   await orders.createIndex({ "lines.seller": 1, created: -1 });
   await orders.createIndex({ buyer: 1, created: -1 });
   await scenes.createIndex({ buyer: 1, created: -1 });
+  await usage.createIndex({ buyer: 1, created: -1 });
   console.log("Validated", Object.keys(schemas).length, "collections");
 } finally {
   await client.close();

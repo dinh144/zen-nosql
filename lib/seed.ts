@@ -133,7 +133,7 @@ try {
     throw Error("Invalid seed password length");
   const accounts: User[] = Array.from({ length: 20000 }, (_, i) => ({
     _id: "U" + i,
-    email: "u" + i + "@goc.example",
+    email: "u" + i + "@zen.example",
     role: i === 0 ? "admin" : i <= 20 ? "seller" : "buyer",
   }));
   if (password)

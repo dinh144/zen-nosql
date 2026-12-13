@@ -17,7 +17,9 @@ import {
 } from "lucide-react";
 import { slots } from "./proto/fixture.json";
 import { UserRound } from "lucide-react";
-import { signIn, signOut } from "./actions";
+import Editor from "./editor";
+import { labels as names, type Scene } from "../lib/model";
+import { upload, signIn, signOut } from "./actions";
 import type { Account } from "../lib/model";
 
 type Offer = (typeof slots)[number]["offers"][number];
@@ -43,7 +45,19 @@ function match(budget: number, pins: (Offer | null)[]) {
   return items;
 }
 
-export default function Workspace({ account }: { account: Account | null }) {
+export default function Workspace({
+  account,
+  latest,
+}: {
+  account: Account | null;
+  latest: Scene | null;
+}) {
+  const [scene, setScene] = useState(latest);
+  const [editing, setEditing] = useState(!!latest);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
   const [user, setUser] = useState(account);
   const login = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState(false);
@@ -76,19 +90,47 @@ export default function Workspace({ account }: { account: Account | null }) {
     "Pin your favorites, then adjust the budget to swap the rest.",
   );
   const photo = (
-    <div className="photo">
-      <img
-        className="desk"
-        src="/desk.webp"
-        alt={t(
-          "Bàn gỗ bên cửa sổ với đèn cam, kệ, tai nghe và bàn phím.",
-          "Oak desk by a window with an orange lamp, riser, headphones and keyboard.",
-        )}
-      />
+    <div className={"photo" + (scene ? " uploaded" : "")}>
+      {scene ? (
+        <div className="source">
+          <img
+            src={"/photos/" + scene._id}
+            alt={t("Ảnh bàn làm việc", "Desk photo")}
+          />
+          {labels &&
+            scene.slots.map(({ category, box }, i) => (
+              <button
+                className="tag"
+                key={i}
+                style={{
+                  left:
+                    "clamp(20px," + (box[0] + box[2]) * 50 + "%,100% - 20px)",
+                  top:
+                    "clamp(20px," + (box[1] + box[3]) * 50 + "%,100% - 20px)",
+                }}
+                aria-label={t("Sửa ", "Edit ") + names[category][lang]}
+                onClick={() => setEditing(true)}
+              >
+                {i + 1}
+              </button>
+            ))}
+        </div>
+      ) : (
+        <img
+          className="desk"
+          src="/desk.webp"
+          alt={t(
+            "Bàn gỗ bên cửa sổ với đèn cam, kệ, tai nghe và bàn phím.",
+            "Oak desk by a window with an orange lamp, riser, headphones and keyboard.",
+          )}
+        />
+      )}
       <div className="photoTools">
         <span>
           <ScanLine size={16} />
-          {t("Ảnh mẫu · 4 món", "Example · 4 items")}
+          {scene
+            ? scene.slots.length + t(" món", " items")
+            : t("Ảnh mẫu · 4 món", "Example · 4 items")}
         </span>
         <button
           className="icon"
@@ -100,7 +142,8 @@ export default function Workspace({ account }: { account: Account | null }) {
           {labels ? <Eye size={18} /> : <EyeOff size={18} />}
         </button>
       </div>
-      {labels &&
+      {!scene &&
+        labels &&
         slots.map((slot, i) => (
           <button
             key={i}
@@ -200,12 +243,49 @@ export default function Workspace({ account }: { account: Account | null }) {
           <div className="nav">
             <div className="brand">
               <Layers strokeWidth={1.8} />
-              Góc
+              zen
             </div>
             <nav>
-              <button aria-pressed="true">
+              <input
+                ref={picker}
+                hidden
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-label={t("Ảnh bàn", "Desk photo")}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  if (file.size > 5000000) {
+                    setFailed(true);
+                    return;
+                  }
+                  setBusy(true);
+                  setFailed(false);
+                  const form = new FormData();
+                  form.set("file", file);
+                  try {
+                    const result = await upload(form);
+                    if (result) {
+                      setScene(result);
+                      setEditing(true);
+                      setLabels(true);
+                    } else setFailed(true);
+                  } catch {
+                    setFailed(true);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              />
+              <button
+                disabled={busy}
+                onClick={() =>
+                  user ? picker.current?.click() : login.current?.showModal()
+                }
+              >
                 <ScanLine />
-                {t("Góc của tôi", "My desk")}
+                {busy ? t("Đang đọc…", "Reading…") : t("Tải ảnh", "Upload")}
               </button>
             </nav>
             <div className="tools">
@@ -236,20 +316,61 @@ export default function Workspace({ account }: { account: Account | null }) {
         <main className="studio">
           <div className="intro">
             <h1>{heading}</h1>
-            <p>{hint}</p>
+            <p aria-live="polite">
+              {failed
+                ? t(
+                    "Không đọc được ảnh. Thử ảnh bàn JPG, PNG hoặc WebP dưới 5 MB.",
+                    "Could not read photo. Try a desk JPG, PNG or WebP under 5 MB.",
+                  )
+                : scene
+                  ? t(
+                      "Kiểm tra nhãn trước khi phối.",
+                      "Review the labels before matching.",
+                    )
+                  : hint}
+            </p>
+            {scene && (
+              <button
+                className="link"
+                onClick={() => {
+                  setScene(null);
+                  setEditing(false);
+                }}
+              >
+                {t("Xem ảnh mẫu", "Use example")}
+              </button>
+            )}
           </div>
           {photo}
           <section className="board">
-            <div className="boardTitle">
-              <h2>{t("Bộ sản phẩm", "Your set")}</h2>
-              <span>
-                <Pin size={14} />
-                {pins.filter(Boolean).length} {t("đã ghim", "pinned")}
-              </span>
-            </div>
-            <div className="products">{products}</div>
-            {slider}
-            {checkout}
+            {scene && editing ? (
+              <Editor
+                key={scene._id}
+                scene={scene}
+                lang={lang}
+                onSave={(s) => {
+                  setScene(s);
+                  setEditing(false);
+                }}
+              />
+            ) : scene ? (
+              <button className="buy" onClick={() => setEditing(true)}>
+                {t("Đã lưu · Sửa nhãn", "Saved · Edit labels")}
+              </button>
+            ) : (
+              <>
+                <div className="boardTitle">
+                  <h2>{t("Bộ sản phẩm", "Your set")}</h2>
+                  <span>
+                    <Pin size={14} />
+                    {pins.filter(Boolean).length} {t("đã ghim", "pinned")}
+                  </span>
+                </div>
+                <div className="products">{products}</div>
+                {slider}
+                {checkout}
+              </>
+            )}
           </section>
         </main>
         <dialog ref={login} aria-labelledby="account">

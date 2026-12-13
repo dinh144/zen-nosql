@@ -7,7 +7,7 @@ import { passwordHash } from "./password.ts";
 const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 export async function current(role?: Role): Promise<Account | null> {
-  const token = (await cookies()).get("goc")?.value;
+  const token = (await cookies()).get("zen")?.value;
   if (!token) return null;
   const user = await users.findOne({
     session: digest(token),
@@ -56,7 +56,7 @@ export async function authenticate(data: FormData) {
     await users.updateOne({ _id: user._id }, { $set: session });
   } else return null;
   const secure = (await headers()).get("x-forwarded-proto") === "https";
-  (await cookies()).set("goc", token, {
+  (await cookies()).set("zen", token, {
     httpOnly: true,
     sameSite: "lax",
     secure,
@@ -67,11 +67,11 @@ export async function authenticate(data: FormData) {
 }
 export async function logout() {
   const jar = await cookies(),
-    token = jar.get("goc")?.value;
+    token = jar.get("zen")?.value;
   if (token)
     await users.updateOne(
       { session: digest(token) },
       { $unset: { session: "", expires: "" } },
     );
-  jar.delete("goc");
+  jar.delete("zen");
 }

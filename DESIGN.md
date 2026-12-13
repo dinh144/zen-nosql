@@ -1,4 +1,4 @@
-# Góc · Studio
+# zen · Studio
 
 The owner chose [Studio](docs/proto/b-hero-1440x900-light.png). Follow the split work surface of /proto/b. The photograph and its pinned cobalt labels stay beside the moving set. On phones the photo leads into the same two-column board. Keep the Linear-style compact view switch, Stripe-like aligned figures and Dupe-inspired source image from the [comparison](docs/proto/README.md).
 

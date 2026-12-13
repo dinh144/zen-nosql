@@ -1,4 +1,4 @@
-# Góc · Three ways to shop a desk
+# zen · Three ways to shop a desk
 
 Run `pnpm dev` and open a route below. Select **Quản lý** for the seller view, **EN** for English or the moon for dark mode. The prototypes open on the same example after photo recognition. The image, four labels, twelve offers and seller figures are fixtures. **Mua cả bộ** opens a review of the current set. Uploads, live AI, inventory, accounts, checkout and payment are outside this comparison.
 

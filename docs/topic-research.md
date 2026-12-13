@@ -65,7 +65,7 @@ A wins by one point. Dupe's 2025 launch and current whole-category matching make
 
 ## A · Rebuild a photographed desk within a budget
 
-**Registration** — Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, React, Node.js)
+**Registration** — Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)
 
 **Pitch** — Show the app a desk you love, pin the pieces you refuse to change and buy the closest complete setup you can afford.
 

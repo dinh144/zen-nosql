@@ -4,7 +4,7 @@ import "@fontsource-variable/nunito";
 import "./globals.css";
 
 export const metadata = {
-  title: "Góc — Desk studio",
+  title: "zen — Desk studio",
   description:
     "Match a photographed desk to a budget and pin your favorite pieces.",
 };

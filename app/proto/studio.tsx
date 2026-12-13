@@ -77,14 +77,14 @@ export default function Studio({ direction: d }: { direction: Direction }) {
     " " +
     slots[i].label[lang];
   const Brand = d === "a" ? Flower : d === "b" ? Layers : Asterisk;
-  const studio = t("Góc của tôi", "My desk");
+  const studio = t("Bàn của tôi", "My desk");
   const shop = t("Quản lý", "Overview");
   const heading =
     d === "a"
       ? t("Góc làm việc của bạn", "Your workspace")
       : d === "b"
         ? t("Phối góc làm việc", "Desk builder")
-        : t("Góc xinh của mình", "My happy desk");
+        : t("Bàn xinh của mình", "My happy desk");
   const hint = t(
     "Ghim món bạn thích, kéo ngân sách để đổi các món còn lại.",
     "Pin your favorites, then adjust the budget to swap the rest.",
@@ -215,7 +215,7 @@ export default function Studio({ direction: d }: { direction: Direction }) {
           <div className="nav">
             <div className="brand">
               <Brand strokeWidth={d === "c" ? 3 : 1.8} />
-              Góc
+              zen
             </div>
             <nav>
               {[studio, shop].map((label, i) => (
