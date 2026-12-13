@@ -100,7 +100,7 @@ function product(i: number): Product {
         "điểm nhấn tối giản",
       ][tier % 4],
     attributes: { finish, [features[category]]: feature },
-    images: [c < 4 ? "/item-" + image + ".webp" : "/desk.webp"],
+    images: [c < 4 ? "/item-" + image + ".webp" : "/category-" + category + ".webp"],
     variants,
   };
 }
@@ -146,6 +146,13 @@ try {
   );
   const catalog = Array.from({ length: 5000 }, (_, i) => product(i));
   await insert(products, catalog);
+  for (const category of categories.slice(4)) {
+    const ids = catalog.filter((p) => p.category === category).map((p) => p._id);
+    await products.updateMany(
+      { _id: { $in: ids }, category, images: ["/desk.webp"] },
+      { $set: { images: ["/category-" + category + ".webp"] } },
+    );
+  }
   await insert(
     inventory,
     catalog.flatMap((p, i) =>

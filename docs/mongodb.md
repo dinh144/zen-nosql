@@ -6,7 +6,7 @@ Strict $jsonSchema validators protect direct writes as well as application write
 
 ## Reproducible catalog
 
-Run `pnpm seed` after schema setup. A fixed linear congruential sequence generates 5,000 products, 20 sellers, 20,000 accounts and 100,000 historical orders. Powers of uniform draws concentrate purchases on a few products, shops, customers and recent dates. Batches skip existing IDs to protect live writes. Initial inventory is the balance after historical sales. Four categories reuse Studio cutouts and the other six use the scene as a context image. Each category requires its own feature and finish. Numeric prices are whole VND.
+Run `pnpm seed` after schema setup. A fixed linear congruential sequence generates 5,000 products, 20 sellers, 20,000 accounts and 100,000 historical orders. Powers of uniform draws concentrate purchases on a few products, shops, customers and recent dates. Batches skip existing IDs to protect live writes. Initial inventory is the balance after historical sales. Four categories use the original Studio cutouts. Mouse, chair, desk, shelf, plant and mat use their own category images. Reseeding updates only seeded products that still have the original scene placeholder, preserving other image edits and historical order snapshots. Each category requires its own feature and finish. Numeric prices are whole VND.
 
 For local demos only, supply a private SEED_PASSWORD (10–128 characters) before first seed. This enables u0@zen.example for administration, u1 through u20 for sellers and u21 for buying. Other seed accounts have no login. Password salts are deliberately random.
 
