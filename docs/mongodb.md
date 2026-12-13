@@ -61,6 +61,10 @@ The compound multikey index narrows the scan to the seller, supplies the sort an
 
 The MongoDB 9.0.9 rehearsal restored the seeded catalog to the `zenRehearsal` replica set on loopback port 27117. Its primary reported 5,000 products with 5,000 stored embeddings. The nine Vitest checks passed against the restored database, including two-buyer last-unit contention, full rollback, repeat checkout and idempotent release on expiry. The 9.0.4 binary and original data directory remain available for rollback.
 
+### Search service rehearsal
+
+mongot 1.80.0 ran on loopback port 27128 with the existing dedicated SCRAM service user and a separate index data directory. Both `words` and `visual` reported `READY` and queryable. Live application retrieval for “graphite claw grip” reported hybrid ranking and returned eight offers. The production-start Playwright photo case parsed the desk photo, displayed the hybrid result and reserved and released a set. The original mongot package remains beside 1.80.0 in the local toolchain.
+
 ## Reproduce the checks
 
 On the seeded database run `pnpm test`, `pnpm build` and `pnpm e2e`. Set LIVE_PHOTO=1 for the live Playwright case, which sends the original prototype photo to Claude and uses Vertex ADC for retrieval. It writes screenshots to test-results and cancels its hold. Browser tests use the missing-Stripe configuration and leave demo accounts and cancelled order history. Vitest removes its temporary race documents.
