@@ -2363,3 +2363,19 @@ body:has(.live dialog[open]) {
   border-inline-start: 3px solid var(--zen-brand);
   padding-inline-start: 10px;
 }
+
+.live .set-edit-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.live .set-edit-request label {
+  flex-basis: 100%;
+}
+
+.live .set-edit-request input {
+  flex: 1 1 12rem;
+  min-height: 44px;
+}

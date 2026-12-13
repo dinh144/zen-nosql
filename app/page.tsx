@@ -27,6 +27,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       sample={report ? [] : await example()}
       account={account}
       inlineEdits={process.env.ZEN_INLINE_EDITS === "1"}
+      textEdits={process.env.ZEN_TEXT_EDITS === "1"}
       latest={latest}
       payment={paid ? "paid" : payment === "unverified" ? "unverified" : null}
     />

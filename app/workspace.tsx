@@ -21,7 +21,7 @@ import Editor from "./editor";
 import { labels as names, type Scene } from "../lib/model";
 import { upload, signIn, signOut } from "./actions";
 import Bag from "./cart";
-import { editSetInline } from "./set-actions";
+import { editSetInline, editSetText } from "./set-actions";
 import { ZenMark, ZenCompanion, type ZenState } from "./zen-mark";
 import type { Account, Variant } from "../lib/model";
 
@@ -35,6 +35,7 @@ export default function Workspace({
   sample,
   payment,
   inlineEdits,
+  textEdits,
 }: {
   account: Account | null;
   report: Report | null;
@@ -42,6 +43,7 @@ export default function Workspace({
   latest: Scene | null;
   sample: SetSlot[];
   inlineEdits: boolean;
+  textEdits: boolean;
   payment: "paid" | "unverified" | null;
 }) {
   const [slots, setSlots] = useState(sample);
@@ -149,8 +151,10 @@ export default function Workspace({
     });
   }
   const t = (vi: string, en: string) => (lang ? en : vi);
-  const [edited, setEdited] = useState<{ slots: SetSlot[]; pins: typeof pins; budget: number; items: Offer[]; undo: Offer[] | null } | null>(null);
-  const [preview, setPreview] = useState<{ previous: Offer[]; next: Offer[]; slot: number; version: number } | null>(null);
+  type EditState = { slots: SetSlot[]; pins: typeof pins; budget: number; items: Offer[] };
+  const [edited, setEdited] = useState<(EditState & { undo: EditState | null }) | null>(null);
+  const [preview, setPreview] = useState<{ previous: Offer[]; next: Offer[]; groups?: SetSlot[]; budget?: number; version: number } | null>(null);
+  const [editRequest, setEditRequest] = useState("");
   const [editBusy, setEditBusy] = useState(false);
   const [editStatus, setEditStatus] = useState("");
   const editVersion = useRef(0);
@@ -178,7 +182,7 @@ export default function Workspace({
       });
       if (version !== editVersion.current) return;
       if (result) {
-        setPreview({ ...result, slot, version });
+        setPreview({ ...result, version });
         setEditStatus(t("Zen tìm được một món thay thế.", "Zen found a replacement."));
         react("hop");
       } else {
@@ -191,11 +195,54 @@ export default function Workspace({
       setEditBusy(false);
     }
   }
+  async function requestTextEdit() {
+    invalidatePreview();
+    const version = editVersion.current;
+    setEditBusy(true);
+    try {
+      const result = await editSetText({
+        request: editRequest,
+        sceneId: scene?._id ?? null,
+        selected: items.map(({ sku }) => sku),
+        pinned: items.map((_, i) => Boolean(pins[i])),
+        candidates: slots.map(({ offers }) => offers.map(({ sku }) => sku)),
+        budget,
+      });
+      if (version !== editVersion.current) return;
+      if (result) {
+        setPreview({ ...result, version });
+        setEditStatus(t("Zen có một đề xuất cho bộ sản phẩm.", "Zen has a proposal for this set."));
+        react("hop");
+      } else {
+        setEditStatus(t("Chưa tìm được thay đổi phù hợp. Hãy nêu rõ món cần đổi hoặc ngân sách.", "No suitable change found. Specify the item or budget."));
+      }
+    } catch {
+      if (version === editVersion.current)
+        setEditStatus(t("Zen chưa xử lý được yêu cầu. Hãy thử lại.", "Zen could not process the request. Try again."));
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
+  function applyEdit() {
+    if (!preview || preview.version !== editVersion.current) return;
+    const nextSlots = preview.groups ?? slots;
+    const nextBudget = preview.budget ?? budget;
+    const nextPins = preview.groups ? nextSlots.map((_, i) => pins[i] ? preview.next[i] : null) : pins;
+    const undo = { slots, pins, budget, items: preview.previous };
+    setSlots(nextSlots);
+    setPins(nextPins);
+    setBudget(nextBudget);
+    setEdited({ slots: nextSlots, pins: nextPins, budget: nextBudget, items: preview.next, undo });
+    setPreview(null);
+    setEditStatus(t("Đã đổi bộ sản phẩm. Tổng mới ", "Set updated. New total ") + money(totalPrice(preview.next)) + ".");
+  }
+
   const total = totalPrice(items);
   const toggle = (index: number) => {
     invalidatePreview();
     setPins(
-      pins.map((pin, i) => (index === i ? (pin ? null : items[i]) : pin)),
+      slots.map((_, i) => (index === i ? (pins[i] ? null : items[i]) : pins[i] ?? null)),
     );
   };
   const pinText = (i: number) =>
@@ -579,21 +626,44 @@ export default function Workspace({
                         : t("Gợi ý dựa trên mô tả", "Matched by description")}
                     </small>
                   )}
-                  {inlineEdits && (
+                  {(inlineEdits || textEdits) && (
                     <div className="set-edit-status">
+                      {textEdits && (user ? (
+                        <form className="set-edit-request" onSubmit={(event) => {
+                          event.preventDefault();
+                          if (!editBusy && editRequest.trim() && items.length) void requestTextEdit();
+                        }}>
+                          <label htmlFor="set-edit-text">{t("Nhờ Zen chỉnh bộ sản phẩm", "Ask Zen to edit the set")}</label>
+                          <input id="set-edit-text" maxLength={300} value={editRequest}
+                            placeholder={t("Ví dụ: thêm cây, dưới 3 triệu", "Example: add a plant, under 3 million")}
+                            onChange={(event) => {
+                              invalidatePreview();
+                              setEditRequest(event.target.value);
+                            }} />
+                          <button className="link" disabled={editBusy || !editRequest.trim() || !items.length}>
+                            {editBusy ? t("Đang tìm…", "Looking…") : t("Xem đề xuất", "Preview edit")}
+                          </button>
+                        </form>
+                      ) : (
+                        <button className="link" onClick={() => login.current?.showModal()}>
+                          {t("Đăng nhập để nhờ Zen chỉnh bộ", "Sign in to ask Zen to edit")}
+                        </button>
+                      ))}
                       <p className="zen-status" role="status">
                         {editStatus && <><ZenMark state="idle" />{editStatus}</>}
                       </p>
                       {preview && (
                         <div className="set-edit-preview">
-                          <p>{preview.previous[preview.slot].name} → {preview.next[preview.slot].name}</p>
+                          <ul>
+                            {preview.next.map((item, i) => item.sku !== preview.previous[i]?.sku && (
+                              <li key={i}>{preview.previous[i] ? preview.previous[i].name + " → " : ""}{item.name} · {money(item.price)}</li>
+                            ))}
+                          </ul>
+                          {preview.budget !== undefined && preview.budget !== budget && (
+                            <p>{t("Ngân sách mới", "New budget")} {money(preview.budget)}</p>
+                          )}
                           <p>{t("Tổng mới", "New total")} {money(totalPrice(preview.next))} · {t("Giữ nguyên món đã ghim", "Pins stay unchanged")}</p>
-                          <button className="link" onClick={() => {
-                            if (preview.version !== editVersion.current) return;
-                            setEdited({ slots, pins, budget, items: preview.next, undo: preview.previous });
-                            setPreview(null);
-                            setEditStatus(t("Đã đổi món. Tổng mới ", "Item replaced. New total ") + money(totalPrice(preview.next)) + ".");
-                          }}>{t("Áp dụng thay đổi", "Apply change")}</button>
+                          <button className="link" onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
                           <button className="link" onClick={invalidatePreview}>{t("Bỏ đề xuất", "Dismiss proposal")}</button>
                         </div>
                       )}
@@ -601,7 +671,10 @@ export default function Workspace({
                         <button className="link" onClick={() => {
                           const previous = edited.undo;
                           if (!previous) return;
-                          setEdited({ ...edited, items: previous, undo: null });
+                          setSlots(previous.slots);
+                          setPins(previous.pins);
+                          setBudget(previous.budget);
+                          setEdited({ ...previous, undo: null });
                           invalidatePreview();
                           setEditStatus(t("Đã hoàn tác.", "Change undone."));
                         }}>{t("Hoàn tác", "Undo")}</button>
