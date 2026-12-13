@@ -24,6 +24,25 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
   await expect(page.getByRole("button", { name: "Hoàn tác" })).toHaveCount(0);
 });
 
+test("a round trip on the slider cannot restore a superseded swap", async ({ page }) => {
+  test.skip(process.env.ZEN_INLINE_EDITS !== "1", "Inline edits disabled");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const slider = page.getByRole("slider");
+  const total = page.locator(".checkout .total strong");
+  await slider.press("End");
+  const original = await total.innerText();
+  await page.getByRole("button", { name: "Tìm món rẻ hơn" }).first().click();
+  await page.getByRole("button", { name: "Áp dụng thay đổi" }).click();
+  await expect(total).not.toHaveText(original);
+  await slider.press("ArrowLeft");
+  await expect(total).toHaveText(original);
+  await slider.press("ArrowRight");
+  await expect(total).toHaveText(original);
+  await expect(page.getByRole("button", { name: "Hoàn tác" })).toHaveCount(0);
+  await expect(page.locator(".studio-budget-feedback")).toContainText("Bộ phù hợp giữ nguyên");
+});
+
 test("text edits obey the flag and apply a proposed budget with undo", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");

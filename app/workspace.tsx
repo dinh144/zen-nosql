@@ -360,6 +360,7 @@ export default function Workspace({
       value={budget}
       onValueChange={(value) => {
         invalidatePreview();
+        setEdited(null);
         if (inlineEdits || textEdits) {
           const recomposed = solve(slots, pins, value);
           setBudgetStatus(recomposed.length === items.length && recomposed.every((offer, i) => offer.sku === items[i].sku)
