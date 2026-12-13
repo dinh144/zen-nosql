@@ -4,7 +4,7 @@
 
 pandoc renders the Markdown with the template as its reference doc (styles, page size, margins);
 the template's cover paragraphs, its frame image and its footer are then spliced in front.
-Screenshots in docs/demo/ (see SHOTS) replace the <!-- screenshots --> marker when present.
+Figures are referenced directly by the Markdown.
 """
 
 import re
@@ -24,12 +24,6 @@ COVER_TEXT = {
     "XÂY DỰNG ỨNG DỤNG GHI NHỚ TRỰC QUAN ZEN VỚI MONGODB (VECTOR SEARCH, NEXT.JS)": TOPIC,
     "Đà Nẵng, tháng 11 năm 2026": "Đà Nẵng, tháng 12 năm 2026",
 }
-
-SHOTS = [
-    ("core.png", "Studio: ảnh bàn làm việc và đề xuất theo ngân sách"),
-    ("phone.png", "Giao diện Studio trên điện thoại"),
-    ("reserved.png", "Đơn giữ hàng và trạng thái tồn kho"),
-]
 
 FONT = "Times New Roman"
 
@@ -97,13 +91,6 @@ def reference_doc(tmp: Path) -> Path:
 
 def markdown(tmp: Path) -> Path:
     md = (HERE / "bao-cao.md").read_text(encoding="utf-8")
-    figures = []
-    n = 0
-    for name, caption in SHOTS:
-        if (HERE.parent / "demo" / name).exists():
-            n += 1
-            figures.append(f"![Hình 3.{n}. {caption}](../demo/{name}){{width=15cm}}\n")
-    md = md.replace("<!-- screenshots -->", "\n".join(figures))
     out = tmp / "bao-cao.md"
     out.write_text(md, encoding="utf-8")
     return out

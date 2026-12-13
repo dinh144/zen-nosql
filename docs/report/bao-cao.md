@@ -22,7 +22,9 @@ Báo cáo trình bày cách tổ chức dữ liệu theo document, kiểm tra t�
 - Bảng 2.1. Collections trong cơ sở dữ liệu `goc`
 - Bảng 2.2. Đối chiếu truy vấn SQL và MongoDB
 - Bảng 3.1. Kết quả so sánh bốn phương pháp tìm kiếm
-- Hình 3.1–3.3. Studio, giao diện điện thoại và đơn giữ hàng
+- Hình 2.1–2.4. Use case theo tác nhân
+- Hình 2.5–2.7. Activity diagram các luồng chính
+- Hình 3.1–3.10. Giao diện theo tác nhân
 
 # Chương 1. Cơ sở lý thuyết
 
@@ -40,21 +42,34 @@ MongoDB Search dùng chỉ mục văn bản cho từ khóa. Vector Search dùng 
 
 Next.js 16.5.1 chạy trên Node.js 26.15.0, kết nối MongoDB qua Node.js Driver. Claude Haiku 5.5 phân tích ảnh và phục vụ trợ lý. Vertex AI `gemini-embedding-001` tạo vector 256 chiều. Sharp chuẩn hóa ảnh. Stripe Checkout xử lý thanh toán thẻ thử nghiệm.
 
-# Chương 2. Phân tích thiết kế hệ thống dùng NoSQL
+# Chương 2. Phân tích thiết kế hệ thống (dùng NoSQL)
 
 ## 2.1. Yêu cầu và luồng xử lý
 
 Người mua tải ảnh, sửa nhãn, xem bộ đề xuất và chọn ngân sách. Ứng dụng tra danh mục, đọc tồn kho và tìm tổ hợp phù hợp với các món đã ghim. Người mua có thể xác nhận một đề xuất chỉnh bộ hoặc hoàn tác. Hệ thống kiểm tra lại giá và tồn kho khi tạo giỏ và khi giữ hàng. Máy chủ xác định vai trò theo phiên đăng nhập. Báo cáo người bán chỉ trả các dòng thuộc người bán đó.
 
-| Tác nhân | Use case chính |
-|---|---|
-| Khách vãng lai | Xem ảnh mẫu, thử ngân sách và xem bộ đề xuất. |
-| Người mua | Đăng nhập, tải ảnh, hỏi danh mục, đặt giữ và thanh toán thử. |
-| Người bán | Xem và phân trang danh mục, xem các dòng bán hàng của mình. |
-| Quản trị viên | Xem tổng hợp đơn, doanh thu và chi phí AI. |
-| Stripe | Gửi sự kiện hoàn thành hoặc hết hạn để hệ thống đối soát. |
+| Tác nhân | Yêu cầu chức năng | Yêu cầu phi chức năng |
+|---|---|---|
+| Khách vãng lai | Xem bộ mẫu, thử ngân sách, đăng ký hoặc đăng nhập. | Điều khiển được bằng bàn phím; không bắt buộc đăng nhập để thử bộ mẫu. |
+| Khách hàng | Tải và sửa nhãn ảnh, phối bộ, hỏi danh mục, giữ hàng và thanh toán. | Ảnh riêng tư; tồn kho nhất quán; câu trả lời có nguồn và giới hạn lượt AI. |
+| Người bán | Xem, phân trang danh mục, tồn kho và dòng bán thuộc cửa hàng. | Lọc theo người bán trên server; tránh truy vấn toàn danh mục. |
+| Admin | Theo dõi đơn, doanh thu, sản phẩm bán chạy và chi phí AI. | Phân quyền theo phiên; tổng hợp theo múi giờ Việt Nam và không nhân đôi số liệu. |
 
-Yêu cầu phi chức năng gồm bảo mật ảnh và phiên đăng nhập, bảo toàn tồn kho khi có tranh chấp, và khả năng vận hành lại từ bản sao lưu. Chỉ mục hỗ trợ giới hạn thời gian phản hồi khi dữ liệu tăng.
+![Hình 2.1. Use case khách vãng lai](img/use-guest.png){width=15cm}
+
+![Hình 2.2. Use case khách hàng](img/use-buyer.png){width=15cm}
+
+![Hình 2.3. Use case người bán](img/use-seller.png){width=15cm}
+
+![Hình 2.4. Use case admin](img/use-admin.png){width=15cm}
+
+![Hình 2.5. Activity diagram ảnh, phối bộ và checkout](img/activity-photo.png){width=15cm}
+
+![Hình 2.6. Activity diagram xem danh mục người bán](img/activity-seller.png){width=15cm}
+
+![Hình 2.7. Activity diagram giám sát của admin](img/activity-admin.png){width=15cm}
+
+Admin hiện có báo cáo để giám sát. Duyệt sản phẩm, khóa tài khoản và chỉnh sửa đơn từ màn hình admin chưa được triển khai.
 
 ## 2.2. Thiết kế dữ liệu
 
@@ -71,22 +86,29 @@ Yêu cầu phi chức năng gồm bảo mật ảnh và phiên đăng nhập, b�
 | `scenes` | Tham chiếu người mua và nhúng danh sách nhãn có tọa độ chuẩn hóa. Ảnh JPEG nằm trong thư mục riêng. |
 | `aiUsage` | Ghi số token và chi phí theo nghiệp vụ; quản lý lượt gọi theo người mua và nghiệp vụ. |
 
-Ví dụ rút gọn một document `products` minh họa cách kết hợp dữ liệu nhúng và tham chiếu. Các giá trị trong ví dụ dùng để minh họa lược đồ.
+Các document bên dưới lấy từ dữ liệu demo hoặc bản chiếu demo. Ví dụ `carts` được tạo qua chính hàm tạo giỏ trên database cô lập. Các trường xác thực và embedding đầy đủ được lược bỏ.
+
+| Collection | Trường chính và trường tùy chọn |
+|---|---|
+| `users` | `_id`, `email`, `role`; tùy chọn `hash`, `session`, `expires`. |
+| `sellers` | `_id`, `name`. |
+| `products` | `_id`, `seller`, `name`, `description`, `category`, `attributes`, `images`, `variants`; tùy chọn `embedding`. |
+| `inventory` | `_id` (SKU), `available`, `held`. |
+| `carts` | `_id` (buyer), `revision`, `lines`. |
+| `orders` | `_id`, `buyer`, `created`, `state`, `lines`, `total`; metadata Stripe tùy chọn. |
+| `scenes` | `_id`, `buyer`, `created`, `slots` với `category`, `box`, `attributes`, `uncertain`. |
+| `aiUsage` | `_id`, `buyer`, `model`, `input`, `output`, `costUSD`, `created`; tùy chọn `operation`, `admissions`. |
 
 ```json
-{
-  "_id": "P-demo",
-  "seller": "U1",
-  "name": "Đèn bàn minh họa",
-  "description": "Đèn bàn màu cam, chụp dome",
-  "category": "lamp",
-  "attributes": { "finish": "Cam orange", "shade": "dome" },
-  "images": ["/item-0.webp"],
-  "variants": [{ "sku": "G-demo", "price": 299000 }]
-}
+{"_id":"U21","email":"u21@zen.example","role":"buyer"}
+{"_id":"U1","name":"Mơ"}
+{"_id":"P0","seller":"U2","name":"Nấm","description":"Đèn bàn Lamp Nấm · Cam đất Tangerine · dome · dành cho góc nhỏ","category":"lamp","attributes":{"finish":"Cam đất Tangerine","shade":"dome"},"images":["/item-0.webp"],"variants":[{"sku":"G0","price":790000}]}
+{"_id":"G0","available":83,"held":0}
+{"_id":"U21","revision":"6b54d565-31ee-459d-9e83-d1c163240dec","lines":[{"sku":"G0","price":790000,"qty":1,"name":"Nấm","category":"lamp","image":"/item-0.webp","seller":"U2"}]}
+{"_id":"O0","buyer":"U16374","state":"shipped","created":"2026-07-07T02:50:28.008Z","lines":[{"sku":"G3764","price":1090000,"qty":1,"name":"Gỗ 3764","seller":"U10","category":"mouse","image":"/desk.webp"}],"total":1090000}
+{"_id":"17c344de-0f87-43bc-8baf-3562b849980d","buyer":"U21","created":"2026-12-13T12:10:01.986Z","slots":[{"category":"lamp","box":[0.057,0.359,0.239,0.713],"attributes":"orange dome","uncertain":false}]}
+{"_id":"1445cf88-9c3a-4056-9761-2571b6e612f8","buyer":"U21","model":"claude-haiku-5-5","input":2287,"output":825,"costUSD":0.0006412,"created":"2026-12-13T12:08:20.668Z"}
 ```
-
-Biến thể nằm trong sản phẩm, còn số lượng của `G-demo` nằm ở `inventory`. Cùng SKU đó đi vào snapshot của đơn khi giữ hàng. Embedding có thể được bổ sung sau bằng tác vụ index.
 
 `$jsonSchema` ở mức strict quy định trường bắt buộc, kiểu BSON, số lượng phần tử và thuộc tính theo danh mục. `pnpm schema` dùng `collMod` cho collection hiện có. Trong rehearsal MongoDB 9.0.9, một document cũ không hợp lệ chặn chuyển sang constraint validation. Sau khi sửa document và thực hiện bước prepare, lần chuyển thành công. Thử ghi sai và thử bypass đều bị từ chối. Ứng dụng sử dụng strict validation.
 
@@ -113,13 +135,31 @@ Transaction tiêu thụ revision chính xác của giỏ, kiểm tra giá và gi
 
 Thời hạn giữ là 45 phút. Tiến trình chạy lúc khởi động và mỗi phút, đối soát Stripe trước khi nhả hàng. zen dùng lịch quét và webhook, chưa sử dụng change streams. TTL tự xóa đơn sẽ làm mất lịch sử và không trả lượng giữ về tồn kho.
 
-# Chương 3. Ứng dụng trên MongoDB
+# Chương 3. Ứng dụng NoSQL trong zen
 
 ## 3.1. Triển khai và giao diện
 
 Khởi động replica set và mongot, cấu hình biến môi trường trên server, chạy `pnpm schema`, `pnpm seed`, `pnpm index`, chờ hai chỉ mục READY rồi chạy `pnpm build` và `pnpm start`. Phương án triển khai dùng máy Linux luôn chạy, HTTPS ở lớp ingress, MongoDB và mongot trong mạng riêng. Sao lưu database cùng thư mục ảnh. Phương án scale-to-zero cần dịch vụ lưu ảnh riêng và lịch gọi tác vụ hết hạn.
 
-<!-- screenshots -->
+![Hình 3.1. Khách vãng lai thử bộ mẫu và ngân sách](img/guest-studio.jpg){width=15cm}
+
+![Hình 3.2. Đăng nhập hoặc tạo tài khoản](img/guest-sign-in.jpg){width=15cm}
+
+![Hình 3.3. Khách hàng tải ảnh và sửa nhãn](img/buyer-photo.jpg){width=15cm}
+
+![Hình 3.4. Kết quả phối bộ, ghim sản phẩm và chọn ngân sách](img/buyer-set.jpg){width=15cm}
+
+![Hình 3.5. Xem trước đề xuất chỉnh bộ](img/buyer-preview.jpg){width=15cm}
+
+![Hình 3.6. Hỏi danh mục với nguồn và giá](img/buyer-catalogue.jpg){width=15cm}
+
+![Hình 3.7. Xác nhận giỏ và giữ hàng](img/buyer-checkout.jpg){width=15cm}
+
+![Hình 3.8. Xem đơn và trạng thái giữ hàng](img/buyer-orders.jpg){width=15cm}
+
+![Hình 3.9. Danh mục, tồn kho và đơn gần đây của người bán](img/seller-report.jpg){width=15cm}
+
+![Hình 3.10. Thống kê đơn, doanh thu và chi phí AI của admin](img/admin-report.jpg){width=15cm}
 
 ## 3.2. Tìm kiếm, RAG và thanh toán
 
