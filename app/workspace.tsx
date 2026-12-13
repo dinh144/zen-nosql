@@ -178,6 +178,7 @@ export default function Workspace({
     setEditBusy(true);
     try {
       const result = await editSetInline({
+        sceneId: scene?._id ?? null,
         selected: items.map(({ sku }) => sku),
         pinned: items.map((_, i) => Boolean(pins[i])),
         candidates: slots[slot].offers.map(({ sku }) => sku),

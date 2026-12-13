@@ -6,7 +6,7 @@ import { swapOffer } from "../lib/set-edits";
 import { current } from "../lib/auth";
 import { aiUsageAllowed } from "../lib/ai-usage";
 import { planSetEdit } from "../lib/set-intent-provider";
-import { retrieve } from "../lib/search";
+import { example, retrieve } from "../lib/search";
 import { labels } from "../lib/model";
 
 type SetInput = {
@@ -16,6 +16,7 @@ type SetInput = {
 };
 
 type EditInput = SetInput & {
+  sceneId: string | null;
   candidates: string[];
   slot: number;
   mode: "cheaper" | "replace";
@@ -59,10 +60,23 @@ function validSet(input: SetInput, maxBudget: number) {
 }
 
 export async function editSetInline(input: EditInput) {
-  if (process.env.ZEN_INLINE_EDITS !== "1" || !validSet(input, 12000000) ||
+  if (process.env.ZEN_INLINE_EDITS !== "1" || !validSet(input, input?.sceneId ? 12000000 : 5000000) ||
       !skus(input.candidates, 8) || !Number.isInteger(input.slot) || input.slot < 0 ||
       input.slot >= input.selected.length || input.pinned[input.slot] ||
       (input.mode !== "cheaper" && input.mode !== "replace")) return null;
+
+  if (input.sceneId === null) {
+    const sample = await example();
+    if (input.selected.length !== sample.length ||
+        !input.selected.every((sku, i) => sample[i].offers.some((item) => item.sku === sku)) ||
+        !input.candidates.every((sku) => sample[input.slot].offers.some((item) => item.sku === sku)))
+      return null;
+  } else {
+    if (typeof input.sceneId !== "string" || !/^[a-f0-9-]{36}$/.test(input.sceneId)) return null;
+    const buyer = await current("buyer");
+    if (!buyer || !(await scenes.findOne({ _id: input.sceneId, buyer: buyer._id }, { projection: { _id: 1 } })))
+      return null;
+  }
 
   const evidence = await catalogueOffers([...input.selected, ...input.candidates]);
   const items = input.selected.map((sku) => evidence.get(sku));
