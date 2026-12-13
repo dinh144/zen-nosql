@@ -1,0 +1,5 @@
+# Góc on MongoDB
+
+Use Node 26, pnpm and a replica set with mongot. Provide MONGODB_URI in the ignored local environment file with readWrite and dbAdmin limited to goc. Run `pnpm schema` before starting the app. The driver always selects goc. The schema command creates missing collections and uses collMod to update validators without deleting data.
+
+Strict $jsonSchema validators protect direct writes as well as application writes. Users have a unique normalized email for login and a sparse unique digest for one revocable, expiring session per account. Registration always creates buyers. Seller profiles share their user's ID. Catalog products embed bounded variants, category-specific attributes and image paths. Inventory uses the SKU as its primary key so competing reservations contend only on the stock they need. Carts use the buyer ID for a single active set. Orders freeze priced lines to preserve history when a product changes. Scenes keep editable labels together for a single read. Separate aiUsage records preserve billing history independently of edits.

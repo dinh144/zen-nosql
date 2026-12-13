@@ -1639,3 +1639,43 @@ dialog .buy {
     transform: none;
   }
 }
+.live {
+  font-variant-numeric: tabular-nums;
+}
+.live.dark {
+  color-scheme: dark;
+}
+.live dialog {
+  overflow-wrap: anywhere;
+}
+.live form,
+.live label {
+  display: grid;
+  gap: 12px;
+  margin-block: 12px;
+}
+.live :is(input:not([type="range"]), select) {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+.live button {
+  min-height: 32px;
+}
+.live .buy {
+  min-height: 48px;
+}
+.live :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.live :is(.photo, .buy) button:focus-visible {
+  outline-color: white;
+  box-shadow: 0 0 0 6px #111525;
+}

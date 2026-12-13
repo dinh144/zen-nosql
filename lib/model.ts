@@ -1,0 +1,70 @@
+export const labels = {
+  lamp: ["Đèn bàn", "Lamp"],
+  stand: ["Kệ màn hình", "Monitor shelf"],
+  headphones: ["Tai nghe", "Headphones"],
+  keyboard: ["Bàn phím", "Keyboard"],
+  mouse: ["Chuột", "Mouse"],
+  chair: ["Ghế", "Chair"],
+  desk: ["Bàn", "Desk"],
+  shelf: ["Kệ", "Shelf"],
+  plant: ["Cây", "Plant"],
+  mat: ["Thảm", "Mat"],
+};
+export type Category = keyof typeof labels;
+export const categories = Object.keys(labels) as Category[];
+export type Role = "buyer" | "seller" | "admin";
+export type Account = { _id: string; email: string; role: Role };
+export type User = Account & {
+  hash?: string;
+  session?: string;
+  expires?: Date;
+};
+export type Variant = { sku: string; price: number };
+export type Product = {
+  _id: string;
+  seller: string;
+  name: string;
+  description: string;
+  category: Category;
+  attributes: Record<string, string>;
+  images: string[];
+  variants: Variant[];
+};
+export type Stock = { _id: string; available: number; held: number };
+export type Line = Variant & {
+  qty: number;
+  name: string;
+  category: Category;
+  seller: string;
+  image: string;
+};
+export type Cart = { _id: string; lines: Line[] };
+export type Order = {
+  _id: string;
+  buyer: string;
+  state: "held" | "paid" | "cancelled" | "shipped";
+  created: Date;
+  lines: Line[];
+  total: number;
+};
+export type Slot = {
+  category: Category;
+  box: number[];
+  attributes: string;
+  uncertain: boolean;
+};
+export type Scene = {
+  _id: string;
+  buyer: string;
+  slots: Slot[];
+  created: Date;
+};
+export type Usage = {
+  _id: string;
+  buyer: string;
+  model: string;
+  input: number;
+  output: number;
+  costUSD: number;
+  created: Date;
+};

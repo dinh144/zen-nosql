@@ -1,27 +1,35 @@
 {
+  "type": "module",
   "name": "zen-nosql",
   "private": true,
   "packageManager": "pnpm@12.26.0",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --env-file=.env node_modules/vitest/vitest.mjs run tests/",
+    "e2e": "playwright test",
+    "schema": "node --env-file=.env lib/schema.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
-    "@fontsource-variable/nunito": "5.3.1",
     "@fontsource-variable/lora": "5.3.1",
+    "@fontsource-variable/nunito": "5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "5.3.1",
     "lucide-react": "1.91.0",
+    "mongodb": "^7.10.0",
     "motion": "15.0.2",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "^5.1.2"
   }
 }
