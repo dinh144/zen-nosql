@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "pnpm@12.26.0",
   "scripts": {
+    "seed": "node --env-file=.env lib/seed.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

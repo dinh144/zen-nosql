@@ -1,5 +1,5 @@
-import { client, db, users } from "./db.ts";
-import { categories } from "./model.ts";
+import { client, db, users, products, orders, scenes } from "./db.ts";
+import { categories, features } from "./model.ts";
 const str = { bsonType: "string", minLength: 1 };
 const count = { bsonType: "int", minimum: 0 };
 const positive = { ...count, minimum: 1 };
@@ -35,20 +35,28 @@ const schemas = {
     { hash: str, session: str, expires: date },
   ),
   sellers: object({ _id: str, name: str }),
-  products: object({
-    _id: str,
-    seller: str,
-    name: str,
-    description: str,
-    category,
-    attributes: {
-      bsonType: "object",
-      minProperties: 1,
-      additionalProperties: str,
-    },
-    images: list(str, 8),
-    variants: list(object(variant), 10),
-  }),
+  products: {
+    ...object({
+      _id: str,
+      seller: str,
+      name: str,
+      description: str,
+      category,
+      attributes: {
+        bsonType: "object",
+        minProperties: 1,
+        additionalProperties: str,
+      },
+      images: list(str, 8),
+      variants: list(object(variant), 10),
+    }),
+    oneOf: categories.map((key) => ({
+      properties: {
+        category: { enum: [key] },
+        attributes: { required: ["finish", features[key]] },
+      },
+    })),
+  },
   inventory: object({ _id: str, available: count, held: count }),
   carts: object({ _id: str, lines }),
   orders: object({
@@ -98,6 +106,12 @@ try {
   }
   await users.createIndex({ email: 1 }, { unique: true });
   await users.createIndex({ session: 1 }, { unique: true, sparse: true });
+  await products.createIndex({ "variants.sku": 1 }, { unique: true });
+  await products.createIndex({ seller: 1, _id: 1 });
+  await products.createIndex({ category: 1, "variants.price": 1 });
+  await orders.createIndex({ "lines.seller": 1, created: -1 });
+  await orders.createIndex({ buyer: 1, created: -1 });
+  await scenes.createIndex({ buyer: 1, created: -1 });
   console.log("Validated", Object.keys(schemas).length, "collections");
 } finally {
   await client.close();

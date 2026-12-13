@@ -68,3 +68,15 @@ export type Usage = {
   costUSD: number;
   created: Date;
 };
+export const features: Record<Category, string> = {
+  lamp: "shade",
+  stand: "width",
+  headphones: "fit",
+  keyboard: "layout",
+  mouse: "grip",
+  chair: "back",
+  desk: "depth",
+  shelf: "tiers",
+  plant: "species",
+  mat: "surface",
+};

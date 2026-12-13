@@ -1,28 +1,9 @@
-import { argon2, randomBytes, createHash, timingSafeEqual } from "node:crypto";
+import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { users } from "./db.ts";
 import type { Role, Account } from "./model.ts";
 
-export function passwordHash(
-  password: string,
-  salt = randomBytes(16).toString("hex"),
-) {
-  return new Promise<string>((resolve, reject) =>
-    argon2(
-      "argon2id",
-      {
-        message: password,
-        nonce: Buffer.from(salt, "hex"),
-        parallelism: 1,
-        tagLength: 32,
-        memory: 19456,
-        passes: 2,
-      },
-      (err, key) =>
-        err ? reject(err) : resolve(salt + "." + key.toString("hex")),
-    ),
-  );
-}
+import { passwordHash } from "./password.ts";
 const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 export async function current(role?: Role): Promise<Account | null> {
