@@ -5,3 +5,5 @@ The desk scene in `public/desk.webp` and the twelve isolated product views in `p
 The app serves [Lora](https://github.com/cyrealtype/Lora-Cyrillic), [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) and [Nunito](https://github.com/googlefonts/nunito) locally via Fontsource. Each package includes its copyright notice and [SIL Open Font License 1.1](https://openfontlicense.org/). Icons are from [Lucide](https://lucide.dev/license).
 
 The [comparison](proto/README.md) identifies the visual references. The screenshots and animations show the local app.
+
+Studio's Fold companion uses the MIT-licensed [Open Bot Avatar](https://github.com/DominikScholz/open-bot-avatar) renderer with zen's original silhouette and custom pose definitions. [Bloub](https://github.com/jeremy-prt/bloub) informed the motion vocabulary. See the [reference comparison](bot-research.md).

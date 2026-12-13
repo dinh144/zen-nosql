@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Slider } from "@base-ui/react/slider";
 import { motion, MotionConfig } from "motion/react";
 import {
@@ -10,7 +10,6 @@ import {
   ShoppingBag,
   X,
   ScanLine,
-  Layers,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -22,6 +21,7 @@ import Editor from "./editor";
 import { labels as names, type Scene } from "../lib/model";
 import { upload, signIn, signOut } from "./actions";
 import Bag from "./cart";
+import { ZenMark, ZenCompanion, type ZenState } from "./zen-mark";
 import type { Account, Variant } from "../lib/model";
 
 const money = (value: number) =>
@@ -32,18 +32,50 @@ export default function Workspace({
   ready,
   latest,
   sample,
+  payment,
 }: {
   account: Account | null;
   report: Report | null;
   ready: boolean;
   latest: Scene | null;
   sample: SetSlot[];
+  payment: "paid" | "unverified" | null;
 }) {
   const [slots, setSlots] = useState(sample);
   const [hybrid, setHybrid] = useState(false);
   const [scene, setScene] = useState(latest);
   const [editing, setEditing] = useState(!!latest);
   const [busy, setBusy] = useState(false);
+  const [matching, setMatching] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [idle, setIdle] = useState(false);
+  const [hover, setHover] = useState<ZenState>("idle");
+  const [pulse, setPulse] = useState<ZenState>(
+    payment === "paid" ? "success" : payment === "unverified" ? "error" : "hop",
+  );
+  const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function react(state: ZenState, duration = 650) {
+    if (pulseTimer.current) clearTimeout(pulseTimer.current);
+    setPulse(state);
+    pulseTimer.current = setTimeout(() => setPulse("idle"), duration);
+  }
+  useEffect(() => {
+    pulseTimer.current = setTimeout(() => setPulse("idle"), 800);
+    return () => {
+      if (pulseTimer.current) clearTimeout(pulseTimer.current);
+    };
+  }, []);
+  useEffect(() => {
+    const releaseDrag = () => setDragging(false);
+    window.addEventListener("pointerup", releaseDrag);
+    window.addEventListener("pointercancel", releaseDrag);
+    return () => {
+      window.removeEventListener("pointerup", releaseDrag);
+      window.removeEventListener("pointercancel", releaseDrag);
+    };
+  }, []);
+  const pose = busy ? "reading" : matching ? "loading" : dragging ? "drag" : pulse !== "idle" ? pulse : idle ? "sleepy" : hover;
+
   const [failed, setFailed] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -66,6 +98,7 @@ export default function Workspace({
     null,
   );
   function openBag(buy: boolean) {
+    react("hop");
     if (!user) {
       setAfterLogin(buy ? "buy" : "cart");
       login.current?.showModal();
@@ -177,14 +210,18 @@ export default function Workspace({
       step={50000}
       largeStep={500000}
       value={budget}
-      onValueChange={setBudget}
+      onValueChange={(value) => {
+        setBudget(value);
+        react("drag", 220);
+      }}
+      onValueCommitted={() => setDragging(false)}
       locale="vi-VN"
     >
       <div className="split">
         <Slider.Label>{t("Ngân sách", "Budget")}</Slider.Label>
         <strong>{money(budget)}</strong>
       </div>
-      <Slider.Control className="control">
+      <Slider.Control className="control" onPointerDown={() => setDragging(true)} onPointerCancel={() => setDragging(false)}>
         <Slider.Track className="track">
           <Slider.Indicator className="fill" />
           <Slider.Thumb className="thumb" aria-valuetext={money(budget)} />
@@ -251,6 +288,21 @@ export default function Workspace({
       <div
         className={"app b live" + (dark ? " dark" : "")}
         lang={t("vi", "en")}
+        onPointerOver={(e) => {
+          if (e.pointerType !== "mouse") return;
+          const target = e.target as Element;
+          setHover(
+            target.closest(".tag") ? "label" :
+            target.closest(".pin") ? "pin" :
+            target.closest(".product") ? "product" :
+            target.closest("a, .link") ? "link" :
+            target.closest("button, .brand") ? "button" : "idle",
+          );
+        }}
+        onPointerLeave={() => setHover("idle")}
+        onPointerDown={(e) => {
+          if ((e.target as Element).closest("button, .brand")) react("press", 180);
+        }}
       >
         <a className="skip" href="#main">
           {t("Đến nội dung", "Skip to content")}
@@ -258,7 +310,7 @@ export default function Workspace({
         <header>
           <div className="nav">
             <div className="brand">
-              <Layers strokeWidth={1.8} />
+              <ZenMark state={pose} />
               zen
             </div>
             {report ? (
@@ -281,6 +333,7 @@ export default function Workspace({
                     if (!file) return;
                     if (file.size > 5000000) {
                       setFailed(true);
+                      react("error");
                       return;
                     }
                     setBusy(true);
@@ -293,9 +346,13 @@ export default function Workspace({
                         setScene(result);
                         setEditing(true);
                         setLabels(true);
-                      } else setFailed(true);
+                      } else {
+                        setFailed(true);
+                        react("error");
+                      }
                     } catch {
                       setFailed(true);
+                      react("error");
                     } finally {
                       setBusy(false);
                     }
@@ -309,7 +366,7 @@ export default function Workspace({
                       : (setAfterLogin("photo"), login.current?.showModal())
                   }
                 >
-                  <ScanLine />
+                  {busy ? <ZenMark state="reading" /> : <ScanLine />}
                   {busy ? t("Đang đọc…", "Reading…") : t("Tải ảnh", "Upload")}
                 </button>
               </nav>
@@ -336,7 +393,7 @@ export default function Workspace({
               >
                 <UserRound />
               </button>
-              <button onClick={() => setLang(1 - lang)}>{t("EN", "VI")}</button>
+              <button onClick={() => { setLang(1 - lang); react("language"); }}>{t("EN", "VI")}</button>
               <button
                 className="icon theme"
                 aria-label={
@@ -344,13 +401,20 @@ export default function Workspace({
                     ? t("Chế độ sáng", "Light theme")
                     : t("Chế độ tối", "Dark theme")
                 }
-                onClick={() => setDark(!dark)}
+                onClick={() => { setDark(!dark); react("theme"); }}
               >
                 {dark ? <Sun /> : <Moon />}
               </button>
             </div>
           </div>
         </header>
+        {payment && (
+          <div className="payment-note" role="status">
+            <ZenMark state={payment === "paid" ? "success" : "error"} />
+            {payment === "paid" ? t("Đã thanh toán đơn hàng", "Order paid") :
+              t("Chưa xác minh được thanh toán", "Payment could not be verified")}
+          </div>
+        )}
         {report ? (
           <Overview report={report} lang={lang} />
         ) : (
@@ -391,6 +455,8 @@ export default function Workspace({
                   key={scene._id}
                   scene={scene}
                   lang={lang}
+                  onLoading={setMatching}
+                  onError={() => react("error")}
                   onSave={(s, groups, fused) => {
                     setSlots(groups);
                     setPins(groups.map(() => null));
@@ -414,6 +480,11 @@ export default function Workspace({
                     </span>
                   </div>
                   <div className="products">{products}</div>
+                  {!items.length && (
+                    <p className="zen-status"><ZenMark state="empty" />
+                      {t("Chưa tìm được bộ phù hợp.", "No matching set yet.")}
+                    </p>
+                  )}
                   {scene && (
                     <small>
                       {hybrid
@@ -512,12 +583,14 @@ export default function Workspace({
             </form>
           )}
         </dialog>
+        <ZenCompanion state={pose} onIdle={setIdle} />
         {bag && (
           <Bag
             lang={lang}
             ready={ready}
             items={bag.items}
-            close={() => setBag(null)}
+            close={() => { setBag(null); react("hop"); }}
+            onPose={react}
           />
         )}
       </div>

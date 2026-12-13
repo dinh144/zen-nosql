@@ -3,13 +3,18 @@ import { useState } from "react";
 import { categories, labels, type Scene } from "../lib/model";
 import type { SetSlot } from "../lib/match";
 import { correct } from "./actions";
+import { ZenMark } from "./zen-mark";
 export default function Editor({
   scene,
   lang,
   onSave,
+  onLoading,
+  onError,
 }: {
   scene: Scene;
   lang: number;
+  onLoading: (loading: boolean) => void;
+  onError: () => void;
   onSave: (scene: Scene, groups: SetSlot[], hybrid: boolean) => void;
 }) {
   const t = (vi: string, en: string) => (lang ? en : vi);
@@ -25,10 +30,22 @@ export default function Editor({
           uncertain: false,
         }));
         setLoading(true);
-        const updated = await correct(scene._id, slots);
-        setLoading(false);
-        if (updated) onSave(updated.scene, updated.groups, updated.hybrid);
-        else setError(true);
+        setError(false);
+        onLoading(true);
+        try {
+          const updated = await correct(scene._id, slots);
+          if (updated) onSave(updated.scene, updated.groups, updated.hybrid);
+          else {
+            setError(true);
+            onError();
+          }
+        } catch {
+          setError(true);
+          onError();
+        } finally {
+          onLoading(false);
+          setLoading(false);
+        }
       }}
     >
       <h2>{t("Kiểm tra nhận diện", "Review labels")}</h2>
@@ -66,6 +83,7 @@ export default function Editor({
         </p>
       )}
       <button disabled={loading} className="buy">
+        {loading && <ZenMark state="loading" />}
         {loading
           ? t("Đang tìm…", "Searching…")
           : t("Lưu và phối", "Save and match")}

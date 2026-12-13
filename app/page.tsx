@@ -1,11 +1,15 @@
 import { adminReport, sellerReport } from "../lib/reports";
 import { stripeReady } from "../lib/stripe";
 import { example } from "../lib/search";
-import { scenes } from "../lib/db";
+import { orders, scenes } from "../lib/db";
 import { current } from "../lib/auth";
 import Workspace from "./workspace";
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ payment?: string | string[] }> }) {
   const account = await current();
+  const { payment } = await searchParams;
+  const paid = account?.role === "buyer" && typeof payment === "string" &&
+    /^[a-f0-9-]{36}$/.test(payment) &&
+    await orders.findOne({ _id: payment, buyer: account._id, state: "paid" }, { projection: { _id: 1 } });
   const report =
     account?.role === "admin"
       ? await adminReport()
@@ -23,6 +27,7 @@ export default async function Home() {
       sample={report ? [] : await example()}
       account={account}
       latest={latest}
+      payment={paid ? "paid" : payment === "unverified" ? "unverified" : null}
     />
   );
 }

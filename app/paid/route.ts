@@ -9,5 +9,5 @@ export async function GET(req: Request) {
       user._id,
       new URL(req.url).searchParams.get("id") ?? "",
     ).catch(() => null));
-  redirect(order?.state === "paid" ? "/?payment=paid" : "/?payment=unverified");
+  redirect(order?.state === "paid" ? "/?payment=" + encodeURIComponent(order._id) : "/?payment=unverified");
 }

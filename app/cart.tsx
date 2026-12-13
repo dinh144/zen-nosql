@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition, useEffect } from "react";
 import { X } from "lucide-react";
+import { ZenMark, type ZenState } from "./zen-mark";
 import { add, confirm, release, historyForBuyer } from "./actions";
 import { labels, type Cart, type Variant, type Order } from "../lib/model";
 import { totalPrice } from "../lib/match";
@@ -17,11 +18,13 @@ export default function Bag({
   items,
   ready,
   close,
+  onPose,
 }: {
   lang: number;
   items: Variant[] | null;
   ready: boolean;
   close: () => void;
+  onPose: (state: ZenState, duration?: number) => void;
 }) {
   const t = (vi: string, en: string) => (lang ? en : vi);
   const [data, setData] = useState<Cart | Order | null>(null);
@@ -57,6 +60,7 @@ export default function Bag({
         setError(!result || (ready && result.order.state === "held"));
         if (result) {
           setData(result.order);
+          if (result.order.state === "paid") onPose("success", 900);
           setHistory([]);
         }
       } catch {
@@ -158,9 +162,10 @@ export default function Bag({
           )}
         </>
       )}
-      {pending && <p role="status">{t("Đang kiểm tra…", "Checking…")}</p>}
+      {pending && <p className="zen-status" role="status"><ZenMark state="loading" />{t("Đang kiểm tra…", "Checking…")}</p>}
       {error && (
-        <p role="alert">
+        <p className="zen-status" role="alert">
+          <ZenMark state="error" />
           {t(
             "Không thể hoàn tất. Kiểm tra đơn và tải lại để cập nhật giá hoặc tồn kho.",
             "Could not complete. Check orders and reload for current stock and prices.",
@@ -168,7 +173,7 @@ export default function Bag({
         </p>
       )}
       {!data && !pending && !error && (
-        <p>{t("Giỏ hàng trống", "Cart empty")}</p>
+        <p className="zen-status"><ZenMark state="empty" />{t("Giỏ hàng trống", "Cart empty")}</p>
       )}
       {history.length > 0 && (
         <>
