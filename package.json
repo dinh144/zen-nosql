@@ -3,6 +3,7 @@
   "name": "zen-nosql",
   "private": true,
   "packageManager": "pnpm@12.26.0",
+  "engines": { "node": "26.15.0" },
   "scripts": {
     "index": "node --env-file=.env lib/index-catalog.ts",
     "seed": "node --env-file=.env lib/seed.ts",
