@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { createHash } from "node:crypto";
-import { client, inventory, products, sellers, users } from "../lib/db.ts";
+import { client, inventory, orders, products, sellers, users } from "../lib/db.ts";
 
 const id = crypto.randomUUID();
 const token = crypto.randomUUID();
@@ -45,7 +45,8 @@ async function checkViews(page: Page, screen: string) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     for (const theme of ["light", "dark"]) {
       await page.goto("/seller/" + screen + "?theme=" + theme);
-      await expect(page.locator("main")).toHaveAttribute("data-theme", theme);
+      await expect(page.locator("main.shop")).toBeVisible();
+      await expect(page.locator("main.shop")).toHaveAttribute("data-theme", theme);
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       const violations = (await new AxeBuilder({ page }).analyze()).violations;
@@ -72,4 +73,35 @@ test("shop owner can find a SKU and change only its available count", async ({ p
   await page.getByRole("link", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
   await checkViews(page, "inventory");
+});
+
+test("orders show this shop’s subtotal and omit private fields even in the response", async ({ page }) => {
+  const line = {
+    seller: id, sku, name: "Cam", category: "lamp" as const, qty: 2, price: 260000, image: "/item-0.webp",
+  };
+  const foreign = crypto.randomUUID();
+  const buyer = crypto.randomUUID();
+  const provider = crypto.randomUUID();
+  const orderIds = Array.from({ length: 4 }, () => crypto.randomUUID());
+  try {
+    await orders.insertMany(orderIds.map((_id, i) => ({
+      _id, created: new Date(Date.now() - i * 3600000), buyer,
+      state: i % 2 ? "expired" : "cancelled", stripeSession: provider,
+      lines: [{ ...line, qty: i + 2 }, { ...line, seller: foreign, sku: foreign }],
+      total: (i + 4) * line.price,
+    })));
+    await visit(page, "/seller/inventory?theme=light");
+    await page.getByRole("link", { name: "Đơn hàng" }).click();
+    await expect(page.getByRole("heading", { name: "Đơn hàng" })).toBeVisible();
+    await expect(page.locator("summary").first()).toContainText("520.000");
+    await page.locator("summary").nth(1).press("Enter");
+    await expect(page.locator("details").nth(1).locator(".shop-row")).toContainText(sku);
+    const html = await (await page.reload())!.text();
+    for (const secret of [foreign, buyer, provider]) expect(html).not.toContain(secret);
+    await page.getByRole("link", { name: "EN", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
+    await checkViews(page, "orders");
+  } finally {
+    await orders.deleteMany({ _id: { $in: orderIds } });
+  }
 });

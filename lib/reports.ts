@@ -1,5 +1,5 @@
 import { orders, usage, products, sellers, inventory } from "./db.ts";
-import type { AiOperation, Category } from "./model.ts";
+import type { AiOperation, Category, Order } from "./model.ts";
 const day = {
   $dateToString: {
     format: "%Y-%m-%d",
@@ -127,19 +127,25 @@ export async function sellerInventory(id: string, page = 0, sku?: string) {
   return { name: seller?.name, page, count, rows };
 }
 
+export function sellerOrders(id: string) {
+  return orders.find<Pick<Order, "_id" | "created" | "state" | "lines">>(
+    { "lines.seller": id },
+    { projection: {
+      _id: 1, created: 1, state: 1,
+      lines: { $filter: {
+        input: "$lines", as: "line",
+        cond: { $eq: ["$$line.seller", { $literal: id }] },
+      } },
+    } },
+  ).sort({ created: -1 }).limit(10);
+}
+
 export async function sellerReport(id: string, page = 0) {
   const [catalogue, sales] = await Promise.all([
     sellerInventory(id, page),
-    orders.find({ "lines.seller": id }).sort({ created: -1 }).limit(10).toArray(),
+    sellerOrders(id).toArray(),
   ]);
-  return {
-    kind: "seller" as const,
-    ...catalogue,
-    sales: sales.map((o) => ({
-      _id: o._id, created: o.created, state: o.state,
-      lines: o.lines.filter((l) => l.seller === id),
-    })),
-  };
+  return { kind: "seller" as const, ...catalogue, sales };
 }
 export type Report = Awaited<
   ReturnType<typeof adminReport | typeof sellerReport>
