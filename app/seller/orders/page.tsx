@@ -1,9 +1,16 @@
+import { ValidatedForm } from "../validated-form";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import { sellerReceiptInput } from "../../../lib/forms/queries";
 import { pageTitle } from "../../page-title";
 import { stateNames } from "../../order-states";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronDown, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { sellers } from "../../../lib/db";
 import { totalPrice } from "../../../lib/match";
 import { labels } from "../../../lib/model";
@@ -37,49 +44,62 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
         "Status applies to the whole order. Subtotals include only your shop’s items.",
       )}</p>
       <div className="shop-bar">
-        <form className="shop-search" role="search" action={pathname}>
+        <ValidatedForm kind="receipt" lang={lang} className="shop-search" role="search" action={pathname}>
           <input name="lang" type="hidden" value={lang} />
           <input name="theme" type="hidden" value={query.theme} />
-          <input name="receipt" maxLength={128} defaultValue={receipt}
+          <Input name="receipt" maxLength={128} defaultValue={receipt}
             aria-describedby="seller-receipt-note" aria-label={t("Mã đơn đầy đủ", "Full receipt ID")} placeholder={t("Nhập mã đơn đầy đủ", "Enter full receipt ID")} />
-          <button className="shop-action"><Search />{t("Tìm đơn", "Find order")}</button>
-        </form>
+          <Button type="submit" className="shop-action"><Search />{t("Tìm đơn", "Find order")}</Button>
+        </ValidatedForm>
       </div>
       <p className="shop-note" id="seller-receipt-note">{t(
         "Nhờ người mua chọn Sao chép mã đơn trên trang đơn hàng để gửi mã đầy đủ.",
         "Ask the buyer to choose Copy receipt ID on their order page to share the full ID.",
       )}</p>
-      <div className="shop-list">
+      <h2 className="sr-only">{t("Danh sách đơn", "Order list")}</h2>
+      <Accordion className="shop-list" multiple defaultValue={result.rows[0] ? [result.rows[0]._id] : []}>
         {!result.rows.length && <p className="shop-row">{receipt
           ? t("Không tìm thấy đơn của cửa hàng.", "No matching order for your shop.")
           : t("Không còn đơn hàng.", "No more orders.")}</p>}
-        {result.rows.map((sale, i) => (
-          <details key={sale._id} open={i === 0}>
-            <summary>
+        {result.rows.map(sale => (
+          <AccordionItem value={sale._id} key={sale._id}>
+            <AccordionTrigger className="shop-trigger">
               <img src={sale.lines[0].image} alt="" />
-              <span><strong>#{sale._id.slice(0, 8)}</strong><small>{date.format(sale.created)} (UTC+7)</small>{sale.stripeTest && <small>{t("Stripe thử nghiệm", "Stripe test")}</small>}</span>
-              <span className="zen-order-status" data-state={sale.state}>{stateNames[sale.state][lang === "en" ? 1 : 0]}</span>
+              <span><strong>#{sale._id.slice(0, 8)}</strong><small>{date.format(sale.created)} (UTC+7)</small>{sale.stripeTest && <Badge variant="outline">{t("Stripe thử nghiệm", "Stripe test")}</Badge>}</span>
+              <Badge variant="outline" className="zen-order-status" data-state={sale.state}>{stateNames[sale.state][lang === "en" ? 1 : 0]}</Badge>
               <strong><small>{t("Tạm tính", "Shop subtotal")}</small>{money(totalPrice(sale.lines))}</strong>
-              <ChevronDown />
-            </summary>
-            {sale.lines.map((line, index) => (
-              <div className="shop-row" key={index}>
-                <span><strong>{line.name}</strong><small>{labels[line.category][lang === "vi" ? 0 : 1]} · {line.sku}</small></span>
-                <span>{line.qty} × {money(line.price)}</span>
-                <strong>{money(line.qty * line.price)}</strong>
-              </div>
-            ))}
-          </details>
+            </AccordionTrigger>
+            <AccordionContent>
+              <Table className="shop-order-lines" aria-label={t("Món trong đơn", "Order items")}>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("Món", "Item")}</TableHead>
+                    <TableHead>{t("Số lượng × Giá", "Quantity × Price")}</TableHead>
+                    <TableHead>{t("Tạm tính", "Subtotal")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sale.lines.map((line, index) => (
+                    <TableRow key={index}>
+                      <TableCell><strong>{line.name}</strong><small>{labels[line.category][lang === "vi" ? 0 : 1]} · {line.sku}</small></TableCell>
+                      <TableCell>{line.qty} × {money(line.price)}</TableCell>
+                      <TableCell><strong>{money(line.qty * line.price)}</strong></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </AccordionContent>
+          </AccordionItem>
         ))}
-      </div>
-      {(receipt || params.after || result.next) && <nav className="shop-pages" aria-label={t("Trang đơn hàng", "Order pages")}>
+      </Accordion>
+      {(receipt || params.after || result.next) && <Pagination className="shop-pages" aria-label={t("Trang đơn hàng", "Order pages")}>
         {(receipt || params.after) && <Link className="shop-link" href={{ pathname, query }}>
           {t("Đơn mới nhất", "Latest orders")}
         </Link>}
         {result.next && <Link className="shop-link" href={{ pathname, query: { ...query, after: result.next } }}>
           {t("Đơn cũ hơn", "Older orders")}
         </Link>}
-      </nav>}
+      </Pagination>}
       <p className="shop-note">{t(
         "MongoDB · Chỉ mục đa khóa theo cửa hàng và ngày đặt. Chỉ các món của cửa hàng bạn được trả về.",
         "MongoDB · Multikey index on seller and order date. Only items from your shop are shown.",

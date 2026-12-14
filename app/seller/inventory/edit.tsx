@@ -1,5 +1,8 @@
 "use client";
 
+import { ValidatedForm } from "../validated-form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useActionState } from "react";
 import type { Stock } from "../../../lib/model";
 import { saveStock } from "./actions";
@@ -9,22 +12,22 @@ export function Edit({ stock, english }: { stock: Stock; english: boolean }) {
   const t = (vi: string, en: string) => english ? en : vi;
   const input = "stock-" + stock._id;
   return (
-    <form className="shop-edit" action={submit}>
+    <ValidatedForm kind="stock" lang={english ? "en" : "vi"} className="shop-edit" action={submit} pending={pending}>
       <input type="hidden" name="sku" value={stock._id} />
       <input type="hidden" name="available" value={stock.available} />
       <input type="hidden" name="held" value={stock.held} />
       <label htmlFor={input}>{t("Có thể bán", "Available")}</label>
-      <input key={stock.available} id={input} name="next" type="number" inputMode="numeric"
+      <Input key={stock.available} id={input} name="next" type="number" inputMode="numeric"
         required min={0} max={2147483647 - stock.held} defaultValue={stock.available}
         aria-label={t("Có thể bán", "Available") + " · " + stock._id} />
-      <button className="shop-action" disabled={pending}>
+      <Button type="submit" className="shop-action" disabled={pending}>
         {pending ? t("Đang lưu…", "Saving…") : t("Lưu số lượng", "Save stock")}
-      </button>
+      </Button>
       {status && <p className="shop-feedback" role="status">
         {status === "saved" ? t("Đã lưu số lượng có thể bán.", "Available stock updated.")
           : status === "invalid" ? t("Nhập số nguyên mới từ 0 trở lên.", "Enter a different whole number of zero or more.")
           : t("Chưa thể lưu. Kiểm tra lại số lượng trước khi thử lại.", "Couldn’t save. Check the latest quantities and try again.")}
       </p>}
-    </form>
+    </ValidatedForm>
   );
 }

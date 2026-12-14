@@ -56,7 +56,7 @@ export async function compareSearch(admin: string, attributes = "graphite claw g
   const query = slot.attributes + " " + labels[slot.category][1];
   const run = async (vector?: number[]) => {
     const rows = await products.aggregate<Hit & { name: string }>([
-      ...ranking(slot, vector, !!vector),
+      ...ranking(slot, vector, !!vector, true),
       { $limit: 3 },
       { $project: { _id: 0, name: 1, sku: { $first: "$variants.sku" },
         ...(vector && { details: { $meta: "scoreDetails" } }) } },
@@ -85,14 +85,14 @@ async function retrieveEvidence() {
   const project = { _id: 0, sku: { $first: "$variants.sku" }, seller: 1 };
   if (sample.embedding) {
     const hit = await products.aggregate<Hit & { seller: string }>([
-      ...ranking(slot, sample.embedding, true),
+      ...ranking(slot, sample.embedding, true, true),
       { $limit: 1 },
       { $project: { ...project, details: { $meta: "scoreDetails" } } },
     ], { maxTimeMS: 4000 }).next().catch(() => null);
     if (hit) return { sku: hit.sku, seller: hit.seller, hybrid: true, words: rank(hit, "words"), visual: rank(hit, "visual") };
   }
   const hit = await products.aggregate<Hit & { seller: string }>([
-    ...ranking(slot), { $limit: 1 }, { $project: project },
+    ...ranking(slot, undefined, false, true), { $limit: 1 }, { $project: project },
   ], { maxTimeMS: 4000 }).next().catch(() => null);
   return hit && { sku: hit.sku, seller: hit.seller, hybrid: false, words: 1, visual: null };
 }
