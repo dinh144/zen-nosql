@@ -18,6 +18,7 @@ for (const lang of ["vi", "en"] as const) {
     await page.locator("[value=register]").click();
     await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
     const buyer = (await users.findOne({ email }))!._id;
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://127.0.0.1:4419" });
     for (const [width, theme] of [[390, "light"], [390, "dark"], [1440, "light"], [1440, "dark"]] as const) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       const query = "?lang=" + lang + "&theme=" + theme;
@@ -44,6 +45,12 @@ for (const lang of ["vi", "en"] as const) {
         rows: new Set(Array.from(nav.children, item => item.getBoundingClientRect().top)).size,
         scrolls: nav.scrollWidth > nav.clientWidth,
       }))).toEqual({ rows: 1, scrolls: true });
+      const activeTabVisible = () => categories.evaluate(nav => {
+        const chip = nav.querySelector("[aria-current=page]")!.getBoundingClientRect();
+        const bounds = nav.getBoundingClientRect();
+        return chip.left >= bounds.left && chip.right <= bounds.right;
+      });
+      await expect.poll(activeTabVisible).toBe(true);
       const current = page.locator(".catalogue-question-category");
       await expect(current).toContainText(lang === "en" ? "Mouse" : "Chuột");
       await current.getByRole("link").click();
@@ -53,6 +60,7 @@ for (const lang of ["vi", "en"] as const) {
       await expect(current).toContainText(lang === "en" ? "Lamp" : "Đèn bàn");
       await page.goBack();
       await expect(page).toHaveURL(/category=mouse/);
+      await expect.poll(activeTabVisible).toBe(true);
       await expect(current).toContainText(lang === "en" ? "Mouse" : "Chuột");
       await check("catalogue");
       await page.goto("/" + query);
@@ -102,6 +110,12 @@ for (const lang of ["vi", "en"] as const) {
         await orders.insertOne({ _id: id, buyer, created: new Date(), state: "held", lines: [line], total: line.price * line.qty });
         await page.goto("http://127.0.0.1:4419/orders/" + id + query);
         await expect(page.locator(".purchase-total")).toContainText("UTC+7");
+        const copy = page.getByRole("button", { name: lang === "en" ? "Copy receipt ID" : "Sao chép mã đơn" });
+        await copy.focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("status").filter({ hasText: lang === "en" ? "Receipt ID copied." : "Đã sao chép mã đơn." })).toBeVisible();
+        await expect(copy).toBeFocused();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(id);
         await check("held");
         await orders.updateOne({ _id: id, buyer }, { $set: { created: new Date(Date.now() - 16 * 60000), stripeStarted: true } });
         await page.reload();

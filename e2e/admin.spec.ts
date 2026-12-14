@@ -64,6 +64,11 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.getByRole("button", { name: "Run check" }).click();
     await expect(page.locator(".market-readout")).toContainText("Source SKU · G4");
     await expect(page.locator(".market-readout")).toContainText("Winning SKU");
+    await expect(page.getByRole("heading", { name: "Recent shop orders · explain" })).toBeVisible();
+    const cursor = page.locator(".market-cursor-plan");
+    await expect(cursor).toContainText("lines.seller_1_created_-1__id_-1");
+    await expect(cursor).toContainText(/11 results · \d+ index keys examined · \d+ documents examined/);
+    await expect(cursor).toContainText("Blocking sort · No");
     await page.getByLabel("Example", { exact: true }).selectOption("lamp");
     await expect(page.getByLabel("Search label")).toHaveValue("orange dome");
     await page.getByLabel("Search label").fill("white dome");
@@ -99,6 +104,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await expect(evidence).toContainText("lines.seller_1_created_-1", { timeout: 15000 });
       await expect(evidence).toContainText("Mã nguồn · G4");
       await expect(evidence).toContainText("Mã đứng đầu");
+      await expect(page.locator(".market-cursor-plan")).toContainText("Bước sắp xếp riêng · Không");
       await expect(evidence).toContainText("Đã hoàn tác");
       await expect(page.getByRole("button", { name: "Chạy lại" })).toBeFocused();
       await expect(evidence).toContainText("Trước → trong giao dịch → sau hoàn tác");

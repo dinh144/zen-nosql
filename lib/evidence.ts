@@ -1,6 +1,6 @@
 import { client, inventory, products } from "./db.ts";
 import { Conflict, holdUnits } from "./checkout.ts";
-import { sellerOrders } from "./seller-orders.ts";
+import { sellerOrderCursor, sellerOrderPage, sellerOrders } from "./seller-orders.ts";
 import { ranking } from "./search.ts";
 import { adc, embed } from "./embed.ts";
 import { features, labels, type Category, type Slot } from "./model.ts";
@@ -97,29 +97,51 @@ async function retrieveEvidence() {
   return hit && { sku: hit.sku, seller: hit.seller, hybrid: false, words: 1, visual: null };
 }
 
+function planDetails(explain: Awaited<ReturnType<ReturnType<typeof sellerOrders>["explain"]>> | null) {
+  const stats = explain?.executionStats;
+  if (!stats) return null;
+  const indexes = new Set<string>();
+  let blockingSort = false;
+  function walk(node: unknown) {
+    if (!node || typeof node !== "object") return;
+    const stage = node as Record<string, unknown>;
+    if (typeof stage.indexName === "string") indexes.add(stage.indexName);
+    if (stage.stage === "SORT") blockingSort = true;
+    for (const value of Object.values(stage)) walk(value);
+  }
+  const winningPlan = explain?.queryPlanner?.winningPlan;
+  walk(winningPlan?.queryPlan ?? winningPlan);
+  return {
+    index: [...indexes].join(", ") || null,
+    examined: stats.totalDocsExamined as number,
+    keys: stats.totalKeysExamined as number,
+    returned: stats.nReturned as number,
+    blockingSort,
+  };
+}
+
+async function cursorEvidence(seller: string) {
+  const { next } = await sellerOrderPage(seller);
+  return next ? sellerOrderCursor(seller, next).maxTimeMS(3000).explain("executionStats") : null;
+}
+
 export async function mongoEvidence() {
   const hit = await retrieveEvidence();
   const sku = hit?.sku ?? sourceSku;
   const seller = hit?.seller ?? (await products.findOne(
     { "variants.sku": sku }, { projection: { seller: 1 } },
   ))?.seller;
-  const [plan, stock] = await Promise.all([
+  const [plan, cursorPlan, stock] = await Promise.all([
     seller ? sellerOrders(seller).maxTimeMS(3000).explain("executionStats").catch(() => null) : null,
+    seller ? cursorEvidence(seller).catch(() => null) : null,
     previewHold(sku).catch(() => null),
   ]);
   const afterRollback = stock ? await inventory.findOne({ _id: sku }, { projection: { available: 1, held: 1 } }).catch(() => null) : null;
-  const stats = plan?.executionStats;
-  // Only expose the actual winning index and counters, never the query or its identifiers.
-  let stage = plan?.queryPlanner?.winningPlan;
-  stage = stage?.queryPlan ?? stage;
-  while (stage?.inputStage && !stage.indexName) stage = stage.inputStage;
   return {
     sourceSku, sku, stock, observedAt: new Date(),
     afterRollback: afterRollback ? { available: afterRollback.available, held: afterRollback.held } : null,
     retrieval: hit ? { winningSku: hit.sku, hybrid: hit.hybrid, words: hit.words, visual: hit.visual } : null,
-    plan: stats ? {
-      examined: stats.totalDocsExamined as number, returned: stats.nReturned as number,
-      index: typeof stage?.indexName === "string" ? stage.indexName as string : null,
-    } : null,
+    plan: planDetails(plan),
+    cursorPlan: planDetails(cursorPlan),
   };
 }

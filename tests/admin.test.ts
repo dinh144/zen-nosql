@@ -90,6 +90,11 @@ test("admin evidence exposes only counters and ranks from the live query", async
   expect(result.sourceSku).toBe("G4");
   expect(result.plan?.index).toBe("lines.seller_1_created_-1");
   expect(result.plan?.returned).toBe(10);
+  expect(result.cursorPlan).toMatchObject({
+    index: "lines.seller_1_created_-1__id_-1", returned: 11, blockingSort: false,
+  });
+  expect(result.cursorPlan!.keys).toBeGreaterThanOrEqual(11);
+  expect(result.cursorPlan!.examined).toBeGreaterThanOrEqual(11);
   expect(result).not.toHaveProperty("seller");
   if (result.retrieval) {
     expect(result.retrieval.winningSku).toBe(result.sku);
