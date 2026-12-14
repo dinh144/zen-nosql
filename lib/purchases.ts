@@ -1,4 +1,4 @@
-import { carts, orders, sellers } from "./db.ts";
+import { carts, orders, sellers, inventory, products } from "./db.ts";
 import type { Line } from "./model.ts";
 
 export async function cartFor(buyer: string) {
@@ -18,4 +18,41 @@ export async function linesByShop(lines: Line[]) {
   return [...groups].map(([id, items]) => ({
     name: shops.find((shop) => shop._id === id)?.name, items,
   }));
+}
+
+export async function availability(lines: Line[]) {
+  const rows = await inventory.find(
+    { _id: { $in: lines.map((line) => line.sku) } },
+    { projection: { available: 1 } },
+  ).toArray();
+  return new Map(rows.map(({ _id, available }) => [_id, available]));
+}
+
+// A Studio replacement or checkout invalidates every outstanding line edit.
+export async function requote(buyer: string, revision: string, sku: string, quantity: string) {
+  if (typeof revision !== "string" || typeof sku !== "string" || typeof quantity !== "string" ||
+      !/^(0|[1-9]\d{0,9})$/.test(quantity) || Number(quantity) > 2147483647) return false;
+  const filter = { _id: buyer, revision };
+  const cart = await carts.findOne(filter);
+  if (!cart?.lines.some((line) => line.sku === sku)) return false;
+  const lines = cart.lines.filter((line) => line.sku !== sku || quantity !== "0");
+  if (!lines.length) return (await carts.deleteOne(filter)).deletedCount === 1;
+  const [stock, catalogue] = await Promise.all([
+    availability(lines),
+    products.find({ "variants.sku": { $in: lines.map((line) => line.sku) } },
+      { projection: { embedding: 0 } }).toArray(),
+  ]);
+  let total = 0;
+  for (const line of lines) {
+    const product = catalogue.find((p) => p.variants.some((v) => v.sku === line.sku));
+    const offer = product?.variants.find((v) => v.sku === line.sku);
+    if (!product || !offer) return false;
+    const qty = line.sku === sku ? Number(quantity) : line.qty;
+    total += qty * offer.price;
+    if (!Number.isSafeInteger(total) || qty > (stock.get(line.sku) ?? 0)) return false;
+    Object.assign(line, { qty, price: offer.price, seller: product.seller,
+      name: product.name, category: product.category, image: product.images[0] });
+  }
+  const result = await carts.updateOne(filter, { $set: { revision: crypto.randomUUID(), lines } });
+  return result.modifiedCount === 1;
 }

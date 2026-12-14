@@ -22,7 +22,10 @@ export function BuyerPage({ params, path, title, children }: {
   );
 }
 
-export async function PurchaseLines({ lines, en }: { lines: Line[]; en: boolean }) {
+export async function PurchaseLines({ lines, en, stock, edit }: {
+  lines: Line[]; en: boolean; stock?: Map<string, number>;
+  edit?: (sku: string, form: FormData) => Promise<void>;
+}) {
   const groups = await linesByShop(lines);
   return <div className="purchase-groups">
     {groups.map(({ name, items }) => (
@@ -32,11 +35,24 @@ export async function PurchaseLines({ lines, en }: { lines: Line[]; en: boolean 
           <strong>{money(totalPrice(items))}</strong>
         </div>
         {items.map((line, index) => (
-          <div className="purchase-line" key={index}>
+          <div className="purchase-item" key={index}>
+          <div className="purchase-line">
             <img src={line.image} alt="" />
             <div><b>{line.name}</b><small>{labels[line.category][en ? 1 : 0]} · {line.sku}</small>
               <small>{line.qty} × {money(line.price)}</small></div>
             <b>{money(line.price * line.qty)}</b>
+          </div>
+          {stock && <div className="purchase-stock">
+            <small>{stock.has(line.sku)
+              ? (en ? "Now available" : "Hiện còn") + " · " + stock.get(line.sku)!.toLocaleString("vi-VN")
+              : (en ? "Stock unknown" : "Chưa rõ số lượng")}</small>
+            {edit && <form action={edit.bind(null, line.sku)}>
+              <input type="number" inputMode="numeric" name="qty" min={1} max={stock.get(line.sku) ?? 0}
+                key={line.qty} required defaultValue={line.qty} aria-label={(en ? "Quantity" : "Số lượng") + " · " + line.sku} />
+              <button className="purchase-edit" name="action" value="update">{en ? "Update" : "Cập nhật"}</button>
+              <button className="purchase-edit" name="action" value="remove" formNoValidate>{en ? "Remove" : "Bỏ món"}</button>
+            </form>}
+          </div>}
           </div>
         ))}
       </section>

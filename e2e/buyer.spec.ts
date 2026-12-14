@@ -59,6 +59,12 @@ test("buyer cart is private, priced by shop and stable on refresh", async ({ pag
   await capture(page, "/cart", "cart");
   expect((await carts.findOne({ _id: buyer }))?.revision).toBe(revision);
   await expect(page.locator(".purchase-line")).toHaveCount(4);
+  const first = page.locator(".purchase-item").first();
+  await first.getByRole("spinbutton").fill("2");
+  await first.getByRole("button", { name: "Cập nhật" }).click();
+  await expect.poll(async () => (await carts.findOne({ _id: buyer }))?.lines[0].qty).toBe(2);
+  await first.getByRole("button", { name: "Bỏ món" }).click();
+  await expect(page.locator(".purchase-item")).toHaveCount(3);
   await page.getByRole("link", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Cart", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "VI", exact: true })).toBeFocused();
