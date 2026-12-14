@@ -3,41 +3,20 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MoreHorizontal } from "lucide-react";
-import { cn } from "@/lib/utils";
 
-const orderData = {
-	orderNumber: "CP099-AB",
-	status: "Delivered",
-	orderDate: "Thu, 12 Jan 2025",
-	estimatedDelivery: "Mon, 16 Jan 2024",
-	items: [
-		{
-			id: 1,
-			name: "CD Product #1",
-			description: "200 GB game CD",
-			price: 306,
-			quantity: 1,
-			image:
-				"https://images.unsplash.com/photo-1493711662062-fa541adb3fc8?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=200&q=80",
-		},
-		{
-			id: 2,
-			name: "Hardware Product #2",
-			description: "Playstation 2025",
-			price: 1098,
-			quantity: 1,
-			image:
-				"https://images.unsplash.com/photo-1606813907291-d86efa9b94db?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=200&q=80",
-		},
-	],
-	payment: {
-		method: "Paid via Visa Card",
-		total: 1404,
-	},
+type OrderOneProps = {
+	orderData: {
+		orderNumber: string;
+		status: string;
+		orderDate: string;
+		estimatedDelivery?: string;
+		items: readonly { id: string; name: string; description?: string; price: string; quantity: number; image: string }[];
+		payment: { method: string; total: string };
+	};
+	onDownloadInvoice?: () => void;
 };
 
-export function OrderOne() {
+export function OrderOne({ orderData, onDownloadInvoice }: OrderOneProps) {
 	return (
 		<Card className="w-full max-w-2xl border-gray-100">
 			<CardHeader>
@@ -45,9 +24,9 @@ export function OrderOne() {
 					<CardTitle className="text-xl font-semibold">
 						Order: #{orderData.orderNumber}
 					</CardTitle>
-					<Button variant="outline" size="sm">
+					{onDownloadInvoice && <Button variant="outline" size="sm" onClick={onDownloadInvoice}>
 						Download Invoice
-					</Button>
+					</Button>}
 				</div>
 
 				<div className="grid grid-cols-3 gap-4 bg-muted rounded-lg p-4">
@@ -59,10 +38,10 @@ export function OrderOne() {
 						<p className="text-sm text-muted-foreground mb-1">Order Date:</p>
 						<p className="text-sm font-medium">{orderData.orderDate}</p>
 					</div>
-					<div>
+					{orderData.estimatedDelivery && <div>
 						<p className="text-sm text-muted-foreground mb-1">Delivery Date:</p>
 						<p className="text-sm font-medium">{orderData.estimatedDelivery}</p>
-					</div>
+					</div>}
 				</div>
 			</CardHeader>
 			<CardContent>
@@ -89,7 +68,7 @@ export function OrderOne() {
 								</div>
 							</div>
 							<div className="text-right">
-								<p className="font-semibold">${item.price}</p>
+								<p className="font-semibold">{item.price}</p>
 								<p className="text-sm text-gray-500">
 									Quantity: {item.quantity}
 								</p>
@@ -107,7 +86,7 @@ export function OrderOne() {
 						<div className="text-right">
 							<span className="text-sm text-muted-foreground mr-2">Total:</span>
 							<span className="text-lg font-bold">
-								${orderData.payment.total}
+								{orderData.payment.total}
 							</span>
 						</div>
 					</div>

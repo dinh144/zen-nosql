@@ -1,3 +1,5 @@
+"use client";
+
 import { cn } from "@/lib/utils";
 import { Heart } from "lucide-react";
 import {
@@ -8,18 +10,13 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
-const productData = {
-	name: "Vintage Denim Jacket",
-	description:
-		"A classic denim jacket with a vintage wash and durable stitching. Perfect for everyday streetwear.",
-	price: 180.0,
-	image:
-		"https://images.unsplash.com/photo-1649937408746-4d2f603f91c8?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&q=80&w=1226",
-	isBestSeller: true,
-	isFavorited: false,
+type ProductCardOneProps = {
+	productData: { name: string; description: string; price: string; image: string; isFavorited?: boolean };
+	onToggleFavorite?: () => void;
+	onAddToCart?: () => void;
 };
 
-export function ProductCardOne() {
+export function ProductCardOne({ productData, onToggleFavorite, onAddToCart }: ProductCardOneProps) {
 	return (
 		<Card className="w-full max-w-[320px]">
 			<CardContent>
@@ -32,7 +29,10 @@ export function ProductCardOne() {
 							className="w-full h-full object-fit"
 						/>
 
-						<Button
+						{onToggleFavorite && <Button
+							aria-label="Favorite"
+							aria-pressed={!!productData.isFavorited}
+							onClick={onToggleFavorite}
 							variant="ghost"
 							size="icon"
 							className="absolute top-2 right-2"
@@ -45,7 +45,7 @@ export function ProductCardOne() {
 										: "text-gray-800 hover:text-red-500",
 								)}
 							/>
-						</Button>
+						</Button>}
 					</div>
 				</div>
 
@@ -60,9 +60,9 @@ export function ProductCardOne() {
 				</div>
 
 				<div className="flex items-center justify-between">
-					<p className="text-2xl font-bold">${productData.price.toFixed(2)}</p>
+					<p className="text-2xl font-bold">{productData.price}</p>
 
-					<Button>Add to Cart</Button>
+					{onAddToCart && <Button onClick={onAddToCart}>Add to Cart</Button>}
 				</div>
 			</CardContent>
 		</Card>

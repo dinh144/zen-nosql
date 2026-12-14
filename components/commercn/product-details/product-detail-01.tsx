@@ -1,33 +1,29 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, Minus, Plus, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 
-const productData = {
-	name: "Man Black Cotton T-Shirt",
-	description:
-		"A comfortable and durable cotton t-shirt for men. Gives you a perfect fit and a great look for every occasion.",
-	category: "Clothing",
-	rating: 4.9,
-	originalPrice: 25.4,
-	discount: 6,
-	currency: "$",
-	images: [
-		"https://images.unsplash.com/photo-1502389614483-e475fc34407e?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&q=80&w=774",
-		"https://images.unsplash.com/photo-1618453292459-53424b66bb6a?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&q=80&w=928",
-		"https://images.unsplash.com/photo-1618453292507-4959ece6429e?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&q=80&w=928",
-		"https://images.unsplash.com/photo-1617984102437-a4aa52284d00?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&q=80&w=774",
-	],
-	sizes: ["S", "M", "L", "XL", "XXL"],
-	stockMessage: "Last 1 left - make it yours!",
+type ProductDetailOneProps = {
+	productData: {
+		name: string;
+		description: string;
+		category: string;
+		price: string;
+		originalPrice?: string;
+		images: readonly string[];
+		sizes?: readonly string[];
+		stockMessage?: string;
+	};
+	onAddToCart?: (selection: { size?: string; quantity: number }) => void;
 };
 
-export function ProductDetailOne() {
-	const [currentImageIndex, setCurrentImageIndex] = useState(0);
-	const [selectedSize, setSelectedSize] = useState("S");
-	const [selectedColor, setSelectedColor] = useState(0);
+export function ProductDetailOne({ productData, onAddToCart }: ProductDetailOneProps) {
+	const [imageIndex, setCurrentImageIndex] = useState(0);
+	const currentImageIndex = Math.min(imageIndex, Math.max(0, productData.images.length - 1));
+	const [size, setSelectedSize] = useState<string>();
+	const selectedSize = size && productData.sizes?.includes(size) ? size : productData.sizes?.[0];
 	const [quantity, setQuantity] = useState(1);
 
 	const nextImage = () => {
@@ -71,57 +67,50 @@ export function ProductDetailOne() {
 					</div>
 
 					<div className="flex-1 relative aspect-[3/4] bg-gray-100 rounded-lg overflow-hidden">
-						<img
+						{productData.images.length > 0 && <img
 							src={productData.images[currentImageIndex]}
 							alt={productData.name}
 							className="w-full h-full object-cover"
-						/>
+						/>}
 
 						{/* Navigation Arrows */}
-						<Button
+						{productData.images.length > 1 && <Button
+							aria-label="Previous image"
 							variant="outline"
 							size="icon"
 							className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/80 backdrop-blur-sm rounded-full"
 							onClick={prevImage}
 						>
 							<ChevronLeft className="w-4 h-4" />
-						</Button>
-						<Button
+						</Button>}
+						{productData.images.length > 1 && <Button
+							aria-label="Next image"
 							variant="outline"
 							size="icon"
 							className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/80 backdrop-blur-sm rounded-full"
 							onClick={nextImage}
 						>
 							<ChevronRight className="w-4 h-4" />
-						</Button>
+						</Button>}
 					</div>
 				</div>
 
 				{/* Product Info Section */}
 				<div className="space-y-6">
 					<div>
-						<a
-							href="#"
-							className="text-muted-foreground hover:text-gray-900 inline-block mb-2"
-						>
-							{productData.category}
-						</a>
+						<p className="text-muted-foreground mb-2">{productData.category}</p>
 						<h1 className="text-3xl font-bold">{productData.name}</h1>
 						<p className="text-muted-foreground">{productData.description}</p>
 					</div>
 
 					<div className="flex items-end gap-2">
-						<p className="text-3xl font-bold">
-							{productData.currency}
-							{productData.originalPrice - productData.discount}
-						</p>
-						<p className="text-gray-400 font-medium text-2xl line-through">
-							{productData.currency}
+						<p className="text-3xl font-bold">{productData.price}</p>
+						{productData.originalPrice && <p className="text-muted-foreground font-medium text-2xl line-through">
 							{productData.originalPrice}
-						</p>
+						</p>}
 					</div>
 
-					<div>
+					{productData.sizes?.length ? <div>
 						<h3 className="text-sm font-medium mb-2">Available Sizes:</h3>
 						<div className="flex gap-2">
 							{productData.sizes.map((size) => (
@@ -135,14 +124,16 @@ export function ProductDetailOne() {
 								</Button>
 							))}
 						</div>
-					</div>
+					</div> : null}
 
-					<div className="flex items-center gap-4">
+					{productData.stockMessage && <p>{productData.stockMessage}</p>}
+					{onAddToCart && <div className="flex items-center gap-4">
 						<div className="flex items-center border border-gray-300 rounded-lg">
 							<Button
 								variant="ghost"
 								size="icon"
 								className="h-10 w-10 rounded-lg hover:bg-gray-100"
+								aria-label="Decrease quantity"
 								onClick={decrementQuantity}
 							>
 								<Minus className="w-4 h-4" />
@@ -152,13 +143,14 @@ export function ProductDetailOne() {
 								variant="ghost"
 								size="icon"
 								className="h-10 w-10 rounded-lg hover:bg-gray-100"
+								aria-label="Increase quantity"
 								onClick={incrementQuantity}
 							>
 								<Plus className="w-4 h-4" />
 							</Button>
 						</div>
-						<Button size="lg">Add to cart</Button>
-					</div>
+						<Button size="lg" onClick={() => onAddToCart({ size: selectedSize, quantity })}>Add to cart</Button>
+					</div>}
 				</div>
 			</div>
 		</div>
