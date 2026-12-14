@@ -3,7 +3,7 @@ import { priceFormatter } from "../catalogue/display";
 import "../dir-g.css";
 import "./shop.css";
 
-export type Params = { lang?: string; theme?: string; sku?: string; page?: string };
+export type Params = { lang?: string; theme?: string; sku?: string; page?: string; receipt?: string; after?: string };
 
 export async function shopContext(params: Params) {
   const account = await requireRole("seller", params);
@@ -29,7 +29,9 @@ export function Shop({ context, name, section, params, children }: {
     <main className="dir-g shop" data-theme={theme} lang={lang}>
       <div className="shop-wrap">
         <Navigation role="seller" path={pathname} params={query}
-          filters={{ ...(params.sku ? { sku: params.sku } : {}), ...(params.page ? { page: params.page } : {}) }} />
+          filters={stock
+            ? { ...(params.sku ? { sku: params.sku } : {}), ...(params.page ? { page: params.page } : {}) }
+            : { ...(params.receipt ? { receipt: params.receipt } : {}), ...(params.after ? { after: params.after } : {}) }} />
         <div className="shop-heading">
           <p>{name ?? t("Cửa hàng của bạn", "Your shop")}</p>
           <h1>{stock ? title : orders}</h1>

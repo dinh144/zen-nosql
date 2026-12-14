@@ -1,3 +1,5 @@
+import { sellerOrders } from "./seller-orders.ts";
+export { sellerOrders } from "./seller-orders.ts";
 import { orders, usage, products, sellers, inventory } from "./db.ts";
 import type { UsageOperation, Category, Order } from "./model.ts";
 import { portraitThumbnails } from "./purchases.ts";
@@ -155,19 +157,6 @@ export async function sellerInventory(id: string, page = 0, sku?: string) {
     };
   });
   return { name: seller?.name, page, count, rows };
-}
-
-export function sellerOrders(id: string) {
-  return orders.find<Pick<Order, "_id" | "created" | "state" | "lines" | "stripeTest">>(
-    { "lines.seller": id },
-    { projection: {
-      _id: 1, created: 1, state: 1, stripeTest: 1,
-      lines: { $filter: {
-        input: "$lines", as: "line",
-        cond: { $eq: ["$$line.seller", { $literal: id }] },
-      } },
-    } },
-  ).sort({ created: -1 }).limit(10);
 }
 
 export async function sellerReport(id: string, page = 0) {

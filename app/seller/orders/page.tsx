@@ -1,10 +1,12 @@
 import { pageTitle } from "../../page-title";
 import { stateNames } from "../../order-states";
-import { ChevronDown } from "lucide-react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ChevronDown, Search } from "lucide-react";
 import { sellers } from "../../../lib/db";
 import { totalPrice } from "../../../lib/match";
 import { labels } from "../../../lib/model";
-import { sellerOrders } from "../../../lib/reports";
+import { parseOrderCursor, sellerOrderPage, sellerReceipt } from "../../../lib/seller-orders";
 import { Shop, shopContext, type Params } from "../shop";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
@@ -14,10 +16,16 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function Orders({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
   const context = await shopContext(params);
-  const { id, lang, t, money } = context;
-  const [seller, sales] = await Promise.all([
+  const { id, lang, t, money, query } = context;
+  const pathname = "/seller/orders";
+  if ((params.receipt !== undefined && typeof params.receipt !== "string") ||
+      (params.after !== undefined && (typeof params.after !== "string" || !parseOrderCursor(params.after)))) notFound();
+  const receipt = params.receipt?.trim().replace(/^#/, "");
+  if (receipt && receipt.length > 128) notFound();
+  const [seller, result] = await Promise.all([
     sellers.findOne({ _id: id }),
-    sellerOrders(id).toArray(),
+    receipt ? sellerReceipt(id, receipt).toArray().then(rows => ({ rows, next: undefined }))
+      : sellerOrderPage(id, params.after),
   ]);
   const date = new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-GB", {
     timeZone: "Asia/Ho_Chi_Minh", dateStyle: lang === "en" ? "medium" : "short", timeStyle: "short",
@@ -28,9 +36,20 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
         "Đơn gần đây · Trạng thái áp dụng cho cả đơn. Số tiền chỉ tính các món của cửa hàng bạn.",
         "Status applies to the whole order. Subtotals include only your shop’s items.",
       )}</p>
+      <div className="shop-bar">
+        <form className="shop-search" role="search" action={pathname}>
+          <input name="lang" type="hidden" value={lang} />
+          <input name="theme" type="hidden" value={query.theme} />
+          <input name="receipt" maxLength={128} defaultValue={receipt}
+            aria-label={t("Mã đơn đầy đủ", "Full receipt ID")} placeholder={t("Nhập mã đơn đầy đủ", "Enter full receipt ID")} />
+          <button className="shop-action"><Search />{t("Tìm đơn", "Find order")}</button>
+        </form>
+      </div>
       <div className="shop-list">
-        {!sales.length && <p className="shop-row">{t("Chưa có đơn hàng.", "No orders yet.")}</p>}
-        {sales.map((sale, i) => (
+        {!result.rows.length && <p className="shop-row">{receipt
+          ? t("Không tìm thấy đơn của cửa hàng.", "No matching order for your shop.")
+          : t("Không còn đơn hàng.", "No more orders.")}</p>}
+        {result.rows.map((sale, i) => (
           <details key={sale._id} open={i === 0}>
             <summary>
               <img src={sale.lines[0].image} alt="" />
@@ -49,6 +68,14 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
           </details>
         ))}
       </div>
+      {(receipt || params.after || result.next) && <nav className="shop-pages" aria-label={t("Trang đơn hàng", "Order pages")}>
+        {(receipt || params.after) && <Link className="shop-link" href={{ pathname, query }}>
+          {t("Đơn mới nhất", "Latest orders")}
+        </Link>}
+        {result.next && <Link className="shop-link" href={{ pathname, query: { ...query, after: result.next } }}>
+          {t("Đơn cũ hơn", "Older orders")}
+        </Link>}
+      </nav>}
       <p className="shop-note">{t(
         "MongoDB · Chỉ mục đa khóa theo cửa hàng và ngày đặt. Chỉ các món của cửa hàng bạn được trả về.",
         "MongoDB · Multikey index on seller and order date. Only items from your shop are shown.",

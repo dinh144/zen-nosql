@@ -114,6 +114,7 @@ try {
   await products.createIndex({ seller: 1, _id: 1 });
   await products.createIndex({ category: 1, "variants.price": 1 });
   await orders.createIndex({ "lines.seller": 1, created: -1 });
+  await orders.createIndex({ "lines.seller": 1, created: -1, _id: -1 });
   await orders.createIndex({ buyer: 1, created: -1 });
   await orders.createIndex({ created: -1, state: 1 });
   await orders.createIndex(
