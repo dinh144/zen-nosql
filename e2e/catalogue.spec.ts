@@ -25,7 +25,7 @@ test("English and the selected theme travel between Studio and catalogue", async
   await expect(page.getByRole("button", { name: "Light theme" })).toBeVisible();
   const reply = await page.request.post("/api/assistant/qa", { headers: { "Accept-Language": "en" }, data: {} });
   expect(reply.status()).toBe(401);
-  expect(await reply.json()).toEqual({ error: "Sign in to ask about the catalogue." });
+  expect(await reply.json()).toEqual({ error: "Sign in with a buyer account to ask about products." });
 });
 
 test("catalogue flag hides the page and API when disabled", async ({ page, request }) => {

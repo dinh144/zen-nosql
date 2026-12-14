@@ -16,7 +16,7 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
   const pinned = page.locator(".product[data-pinned=true] .name");
   const fixedName = await pinned.innerText();
   await cheaper.first().click();
-  await expect(page.getByRole("status").filter({ hasText: "Zen tìm được một món thay thế." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "zen đã tìm được món thay thế." })).toBeVisible();
   await expect(total).toHaveText(before);
   await page.getByRole("button", { name: "Áp dụng thay đổi" }).click();
   await expect(total).not.toHaveText(before);
