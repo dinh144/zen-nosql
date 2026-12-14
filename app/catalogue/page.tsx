@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { qaEnabled } from "../../lib/assistant/qa-contract";
 import { current } from "../../lib/auth";
-import { shopCards, cheapest, validCategory } from "../../lib/catalogue";
+import { shopCards, validCategory } from "../../lib/catalogue";
 import { categories, features, labels } from "../../lib/model";
 import CatalogueQuestion from "./question";
 import CatalogueSignIn from "./sign-in";
@@ -31,6 +31,20 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
   const t = (viText: string, enText: string) => vi ? viText : enText;
   const query: Filters = { lang: vi ? "vi" : "en", theme: theme === "dark" ? "dark" : "light", category };
   const feature = features[category];
+  const names = Map.groupBy(products, ({ name }) => name);
+  const cards = products.map(product => {
+    const finish = attribute(query.lang, "finish", product.attributes.finish);
+    const specification = attribute(query.lang, feature, product.attributes[feature]);
+    const siblings = names.get(product.name)!;
+    const sameFinish = siblings.filter(other => attribute(query.lang, "finish", other.attributes.finish) === finish);
+    const title = [product.name];
+    if (siblings.length > 1) title.push(finish);
+    if (sameFinish.length > 1) title.push(specification);
+    if (sameFinish.filter(other => attribute(query.lang, feature, other.attributes[feature]) === specification).length > 1) {
+      title.push(product.offer.sku);
+    }
+    return { ...product, finish, specification, title: title.join(" · ") };
+  });
   return (
     <main className="dir-g" lang={query.lang} data-theme={query.theme} data-view="catalogue">
       <CatalogueHeader query={query} role={account?.role} />
@@ -46,7 +60,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
         <section className="browse" data-browsing={account?.role !== "buyer"} id="browse" aria-labelledby="browse-title">
           <div className="browse-heading">
             <h2 id="browse-title">{t("Sản phẩm trong danh mục", "Catalogue products")}</h2>
-            <span>{t("Giá từ thấp đến cao", "Lowest price first")}</span>
+            <span>{t("Còn hàng trước · Giá tăng dần trong từng nhóm", "In stock first · Lowest price within each group")}</span>
           </div>
           <nav aria-label={t("Loại sản phẩm", "Product categories")}>
             {categories.map((item) => (
@@ -58,16 +72,18 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
           </nav>
           {!products.length && <p>{t("Chưa có sản phẩm. Hãy chọn loại khác.", "No products yet. Try a different category.")}</p>}
           <div className="browse-grid">
-            {products.map((product) => {
-              const offer = cheapest(product);
+            {cards.map((product) => {
+              const { offer } = product;
               return (
                 <Link className="dir-g-panel browse-card" key={offer.sku} prefetch={false}
                   href={{ pathname: "/products/" + encodeURIComponent(offer.sku), query }}>
                   <img src={product.images[0]} alt="" />
-                  <span className="browse-heading"><strong>{product.name}</strong><ArrowUpRight aria-hidden="true" /></span>
+                  <span className="browse-heading"><strong>{product.title}</strong><ArrowUpRight aria-hidden="true" /></span>
                   <small className="browse-shop">{t("Cửa hàng", "Shop")} · {product.shop ?? t("Chưa rõ", "Unknown")}</small>
-                  <span>{attribute(query.lang, "finish", product.attributes.finish)} · {attribute(query.lang, feature, product.attributes[feature])}</span>
-                  <span className="browse-price"><b>{product.variants.length > 1 && t("Từ ", "From ")}{money(offer.price)}</b><small>{offer.sku}</small></span>
+                  <span className="browse-spec">{product.finish} · {product.specification}</span>
+                  <span className="browse-price"><b>{product.fromPrice && t("Từ ", "From ")}{money(offer.price)}</b><small>{offer.sku}</small></span>
+                  {product.availability === "out-of-stock" && <span className="browse-stock">{t("Hết hàng", "Out of stock")}</span>}
+                  {product.availability === "unknown" && <span className="browse-stock" data-unknown>{t("Chưa rõ tồn kho", "Stock unknown")}</span>}
                 </Link>
               );
             })}
