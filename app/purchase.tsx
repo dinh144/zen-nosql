@@ -23,8 +23,9 @@ export function BuyerPage({ params, path, title, children }: {
   );
 }
 
-export async function PurchaseLines({ lines, en, stock, edit }: {
+export async function PurchaseLines({ lines, en, stock, edit, conflictSku }: {
   lines: Line[]; en: boolean; stock?: Map<string, number>;
+  conflictSku?: string;
   edit?: (sku: string, form: FormData) => Promise<void>;
 }) {
   const groups = await linesByShop(lines);
@@ -50,6 +51,9 @@ export async function PurchaseLines({ lines, en, stock, edit }: {
             {edit && (stock.get(line.sku) ?? 0) < line.qty && <strong>
               {stock.get(line.sku) ? (en ? "Not enough stock" : "Không đủ hàng") : (en ? "Unavailable" : "Không còn hàng")}
             </strong>}
+            {conflictSku === line.sku && <p className="purchase-line-feedback">
+              {en ? "Couldn’t update this item. Check the available stock and quantity." : "Chưa cập nhật được món này. Kiểm tra số lượng còn bán và số lượng đã nhập."}
+            </p>}
             {edit && <form action={edit.bind(null, line.sku)}>
               <input type="number" inputMode="numeric" name="qty" min={1} max={stock.get(line.sku) ?? 0}
                 key={line.qty} required defaultValue={line.qty} aria-label={(en ? "Quantity" : "Số lượng") + " · " + line.sku} />
