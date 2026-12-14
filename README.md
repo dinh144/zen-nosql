@@ -4,7 +4,7 @@ Studio matches desk accessories to a photo and a budget. See [zen on MongoDB](do
 
 ## Quickstart
 
-Use Node 26.15.0, pnpm 12.26.0 and `mongosh`. Start a dedicated [Atlas Local deployment](https://www.mongodb.com/docs/atlas/cli/current/atlas-cli-deploy-local/) or a MongoDB replica set with MongoDB Search and Vector Search. Transactions need a replica set. The search pipeline needs `$rankFusion` (MongoDB 8.0 or newer). Get the deployment URI and an account with `readWrite` and `dbAdmin` on the selected database and permission to manage Search indexes. **Use a disposable local deployment.** `MONGODB_DB` selects the database and defaults to `goc`. A database in the URI can specify authentication context but does not select the app database.
+Use Node 26.15.0 and pnpm 12.26.0. The role grant example below uses `mongosh`. Start a dedicated [Atlas Local deployment](https://www.mongodb.com/docs/atlas/cli/current/atlas-cli-deploy-local/) or a MongoDB replica set with MongoDB Search and Vector Search. Transactions need a replica set. The search pipeline needs `$rankFusion` (MongoDB 8.0 or newer). Get the deployment URI and an account with `readWrite` and `dbAdmin` on the selected database and permission to manage Search indexes. **Use a disposable local deployment.** `MONGODB_DB` selects the database and defaults to `goc`. A database in the URI can specify authentication context but does not select the app database.
 
 From the repository root, create your local configuration once. Keep existing private files intact.
 
@@ -13,7 +13,7 @@ pnpm install --frozen-lockfile
 cp -n .env.example .env
 ```
 
-Edit `.env`. Replace `MONGODB_URI` with the actual URI, including any authentication and replica set options your deployment requires. Set three distinct private passwords of 10–128 characters in `SEED_BUYER_PASSWORD`, `SEED_SELLER_PASSWORD` and `SEED_ADMIN_PASSWORD`. Without these, fresh seed accounts cannot sign in. Leave the retired `SEED_PASSWORD` unset. Never commit `.env`.
+Edit `.env`. Replace `MONGODB_URI` with the actual URI, including any authentication and replica set options your deployment requires. Set `MONGODB_DB` to the empty database you intend to seed (for example, `zen_local_demo`) and ensure the URI account can write to that database. Set three distinct private passwords of 10–128 characters in `SEED_BUYER_PASSWORD`, `SEED_SELLER_PASSWORD` and `SEED_ADMIN_PASSWORD`. Without these, fresh seed accounts cannot sign in. Leave the retired `SEED_PASSWORD` unset. Never commit `.env`.
 
 Check connectivity, apply the validators and indexes, then load the sample data.
 
@@ -23,7 +23,7 @@ pnpm schema
 pnpm seed
 ```
 
-Expect a successful ping, nine validated collections and 5,000 seeded products. To enable hybrid search, install the Google Cloud CLI and obtain Vertex AI access to the [configured project](docs/mongodb.md#search-and-matching). Indexing can incur charges. With that access, run the following and repeat the last check until both indexes are ready.
+Expect a successful ping, nine validated collections and 5,000 seeded products. To enable hybrid search, install the Google Cloud CLI and obtain Vertex AI access to the [configured project](docs/mongodb.md#search-and-matching). Generating missing embeddings can incur charges. If ADC is already configured, keep the existing login. Otherwise run the login command once. Run the index command, then repeat the last check until both indexes are ready.
 
 ```bash
 gcloud auth application-default login
@@ -41,13 +41,10 @@ Open [Studio](http://localhost:3000/). Sign in with `u21@zen.example` for the bu
 
 ### Local tests
 
-Follow [the isolated database setup](#run-tests-with-isolated-data) to grant local access and choose between copying a seeded `goc` and seeding the test databases directly. Vitest selects `goc_unit`. Playwright selects `goc_e2e` for both the fixtures and the app servers. Use a disposable local replica set for these tests.
+Install Playwright Chromium, then follow [the isolated database setup](#run-tests-with-isolated-data). If Quickstart populated a custom app database or the replica has no seeded `goc`, use [the direct-seed commands](#seed-the-test-databases-without-goc). The test runners always use `goc_unit` and `goc_e2e`, even when `MONGODB_DB` in `.env` names your app database.
 
 ```bash
 pnpm exec playwright install chromium
-pnpm test
-pnpm build
-pnpm e2e
 ```
 
 Playwright starts the production server on port 4417 and uses 4419 for Stripe test mode. The admin comparison needs working Search indexes and live Vertex access. See [test prerequisites and optional live checks](docs/mongodb.md#reproduce-the-checks).
@@ -56,10 +53,10 @@ Playwright starts the production server on port 4417 and uses 4419 for Stripe te
 
 ## How to verify
 
-Run these read-only checks from the repository root with Node 26.15.0, dependencies installed via `pnpm install --frozen-lockfile` (pnpm 12.26.0), and `MONGODB_URI` in the ignored `.env` file. The driver defaults to `goc`. Use an account that can read the collections and list validators, indexes and Search indexes.
+Run these read-only checks from the repository root with Node 26.15.0, dependencies installed via `pnpm install --frozen-lockfile` (pnpm 12.26.0), and `MONGODB_URI` in the ignored `.env` file. These commands inspect the database selected by `MONGODB_DB` (default `goc`). Use an account that can read the collections and list validators, indexes and Search indexes.
 
 ```sh
-MONGODB_DB=goc node --env-file=.env scripts/cleanup-test-data.ts
+node --env-file=.env scripts/cleanup-test-data.ts
 node --env-file=.env deploy/check-search.mjs
 node --env-file=.env --input-type=module -e '
 import { client, db, products } from "./lib/db.ts"
@@ -78,7 +75,7 @@ The first command reports totals and non-seed counts. No buyer is eligible witho
 
 ## Run tests with isolated data
 
-Use a local seeded `goc` replica with MongoDB Search, stored embeddings, and Playwright Chromium. Grant the existing app user access to the two disposable databases. In `mongosh`, as the local administrator, run the following against the database that owns the app user. Replace `zen` if your app uses a different username.
+Use a disposable local replica with MongoDB Search and Playwright Chromium. Grant the existing app user access to both test databases. For an example user named `zen` stored in `goc`, run this in `mongosh` as the local administrator. Substitute your user name and its authentication database as needed.
 
 ```javascript
 db.getSiblingDB("goc").grantRolesToUser("zen", [
@@ -88,6 +85,8 @@ db.getSiblingDB("goc").grantRolesToUser("zen", [
   { role: "dbAdmin", db: "goc_unit" },
 ])
 ```
+
+If `goc` on that replica has already been seeded and indexed, these commands can copy it into the test databases. Otherwise use direct seeding below.
 
 ```sh
 nice -n 10 pnpm test
@@ -109,6 +108,7 @@ MONGODB_DB=goc_e2e pnpm index
 MONGODB_DB=goc_unit pnpm schema
 MONGODB_DB=goc_unit pnpm seed
 ZEN_TEST_USE_SEEDED_DB=1 nice -n 10 pnpm test
+flock /tmp/zen-heavy.lock nice -n 10 pnpm build
 ZEN_TEST_USE_SEEDED_DB=1 ZEN_CATALOGUE_QA=1 ZEN_INLINE_EDITS=1 ZEN_TEXT_EDITS=1 \
   flock /tmp/zen-heavy.lock nice -n 10 pnpm e2e
 ```
