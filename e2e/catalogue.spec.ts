@@ -13,10 +13,10 @@ test("English and the selected theme travel between Studio and catalogue", async
   test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
   await page.goto("/");
   await page.getByRole("button", { name: "EN", exact: true }).click();
-  await page.getByRole("link", { name: "Ask about the catalogue" }).click();
-  await expect(page.getByRole("heading", { name: "Ask about the catalogue" })).toBeVisible();
+  await page.getByRole("link", { name: "Ask about products" }).click();
+  await expect(page.getByRole("heading", { name: "Ask about products" })).toBeVisible();
   await expect(page.getByRole("main")).toHaveAttribute("lang", "en");
-  await expect(page.getByText("Sign in with a buyer account to ask about the catalogue.")).toBeVisible();
+  await expect(page.getByText("Sign in with a buyer account to ask about products.")).toBeVisible();
   await page.getByRole("link", { name: "Dark theme" }).click();
   await expect(page.getByRole("main")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("main")).toHaveAttribute("lang", "en");
@@ -31,9 +31,9 @@ test("English and the selected theme travel between Studio and catalogue", async
 test("catalogue flag hides the page and API when disabled", async ({ page, request }) => {
   test.skip(process.env.ZEN_CATALOGUE_QA === "1", "Requires the catalogue flag off");
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Hỏi về danh mục" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Hỏi về sản phẩm" })).toHaveCount(0);
   await page.goto("/catalogue");
-  await expect(page.getByRole("heading", { name: "Hỏi về danh mục" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Hỏi về sản phẩm" })).toHaveCount(0);
   expect((await request.post("/api/assistant/qa", { data: {} })).status()).toBe(404);
 });
 
@@ -47,7 +47,7 @@ test("buyer asks a catalogue question and follows a grounded citation", async ({
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
-  await page.getByRole("link", { name: "Hỏi về danh mục" }).click();
+  await page.getByRole("link", { name: "Hỏi về sản phẩm" }).click();
   await page.getByLabel("Danh mục").selectOption("mouse");
   await page.getByLabel("Câu hỏi").fill("Cho tôi xem giá và mã SKU của chuột trong kết quả tìm kiếm.");
   const reply = page.waitForResponse("**/api/assistant/qa");

@@ -261,15 +261,15 @@ export default function Workspace({
       if (trigger && document.activeElement === trigger) proposalFocus.current = result ? "apply" : "heading";
       if (result) {
         setPreview({ ...result, version, quick: !!trigger });
-        setEditStatus(t("Zen tìm được một món thay thế.", "Zen found a replacement."));
+        setEditStatus(t("zen đã tìm được món thay thế.", "zen found a replacement."));
         react("hop");
       } else {
-        setEditStatus(t("Không có món thay thế phù hợp trong các gợi ý hiện có.", "No replacement fits among these matches."));
+        setEditStatus(t("Chưa tìm được món thay thế phù hợp.", "No suitable replacement found."));
       }
     } catch {
       if (version === editVersion.current) {
         if (trigger && document.activeElement === trigger) proposalFocus.current = "heading";
-        setEditStatus(t("Chưa kiểm tra được tồn kho. Hãy thử lại.", "Stock could not be checked. Try again."));
+        setEditStatus(t("Chưa kiểm tra được số lượng còn lại. Vui lòng thử lại.", "We couldn’t check stock. Please try again."));
       }
     } finally {
       setEditBusy(false);
@@ -291,14 +291,14 @@ export default function Workspace({
       if (version !== editVersion.current) return;
       if (result) {
         setPreview({ ...result, version });
-        setEditStatus(t("Zen có một đề xuất cho bộ sản phẩm.", "Zen has a proposal for this set."));
+        setEditStatus(t("zen có gợi ý cho bộ sản phẩm của bạn.", "zen has a suggestion for your set."));
         react("hop");
       } else {
-        setEditStatus(t("Chưa tìm được thay đổi phù hợp. Hãy nêu rõ món cần đổi hoặc ngân sách.", "No suitable change found. Specify the item or budget."));
+        setEditStatus(t("Chưa có gợi ý phù hợp. Thử nêu tên món muốn đổi hoặc mức ngân sách.", "No matching suggestion yet. Try naming an item to change or a budget."));
       }
     } catch {
       if (version === editVersion.current)
-        setEditStatus(t("Zen chưa xử lý được yêu cầu. Hãy thử lại.", "Zen could not process the request. Try again."));
+        setEditStatus(t("zen chưa xử lý được yêu cầu này. Vui lòng thử lại.", "zen couldn’t process this request. Please try again."));
     } finally {
       setEditBusy(false);
     }
@@ -414,7 +414,7 @@ export default function Workspace({
         <span>
           <ScanLine size={16} />
           {scene
-            ? t("Ảnh tham chiếu · ", "Reference photo · ") + scene.slots.length + t(" món", " items")
+            ? t("Ảnh tham chiếu · ", "Reference photo · ") + scene.slots.length + t(" món", " detected")
             : t("Ảnh tham chiếu · 4 món", "Reference photo · 4 items")}
         </span>
         <button
@@ -434,8 +434,8 @@ export default function Workspace({
             fetchPriority="high"
             src="/desk.webp"
             alt={t(
-              "Bàn gỗ bên cửa sổ với đèn cam, kệ, tai nghe và bàn phím.",
-              "Oak desk by a window with an orange lamp, riser, headphones and keyboard.",
+              "Bàn gỗ bên cửa sổ với đèn màu cam, kệ màn hình, tai nghe và bàn phím.",
+              "Wooden desk by a window with an orange lamp, monitor shelf, headphones and keyboard.",
             )}
           />
           {labels && samplePins.slice(0, slots.length).map(([x, y], i) => (
@@ -497,8 +497,8 @@ export default function Workspace({
         <p className="studio-budget-feedback">
           <strong>{t("Còn ", "Remaining ")}{money(budget - total)}</strong>
           {budgetStatus && <span>{budgetStatus === "same"
-            ? t(" · Đổi ngân sách, giữ nguyên bộ", " · Budget changed, set unchanged")
-            : t(" · Đã phối lại theo ngân sách", " · Set updated for this budget")}</span>}
+            ? t(" · Đã đổi ngân sách, các món vẫn giữ nguyên", " · Budget changed, set unchanged")
+            : t(" · Đã chọn lại các món theo ngân sách mới", " · Set updated for this budget")}</span>}
         </p>
       )}
     </Slider.Root>
@@ -522,7 +522,7 @@ export default function Workspace({
               {t("Tìm món rẻ hơn", "Find a cheaper item")}
             </button>
             <button className="link" disabled={editBusy} onClick={() => requestSwap(i, "replace")} data-secondary>
-              {t("Chọn món khác", "Choose a different item")}
+              {t("Tìm món khác", "Find another item")}
             </button>
           </div>
         )}
@@ -544,7 +544,7 @@ export default function Workspace({
         <span>{t("Tổng cộng", "Set total")}</span>
         <strong>{money(total)}</strong>
         {items.length > 0 && <button type="button" className="link studio-g-details-link" onClick={() => setDetails.current?.showModal()}>
-          {t(`Xem đủ ${items.length} món`, `View all ${items.length} items`)}
+          {t(`Xem đủ ${items.length} món`, `View selection (${items.length})`)}
         </button>}
       </div>
       <button
@@ -554,9 +554,9 @@ export default function Workspace({
         onClick={() => openBag(true)}
       >
         {!items.length ? (
-          t("Hết hàng", "Unavailable")
+          t("Chưa có bộ phù hợp", "No matching set")
         ) : total > budget ? (
-          t("Thiếu ", "Short by ") + money(total - budget)
+          t("Vượt ngân sách ", "Over budget by ") + money(total - budget)
         ) : (
           <>
             <ShoppingBag size={19} />
@@ -590,7 +590,7 @@ export default function Workspace({
         }}
       >
         <a className="skip" href="#main">
-          {t("Đến nội dung", "Skip to content")}
+          {t("Đến nội dung chính", "Skip to content")}
         </a>
         <header>
           <div className="nav">
@@ -608,7 +608,7 @@ export default function Workspace({
               <nav aria-label={t("Điều hướng Studio", "Studio navigation")}>
                 <Link href={{ pathname: "/catalogue", query: { lang: t("vi", "en"), ...(dark && { theme: "dark" }) } }}
                   className="studio-g-catalogue-link">
-                  {t("Hỏi về danh mục", "Ask about the catalogue")}
+                  {t("Hỏi về sản phẩm", "Ask about products")}
                 </Link>
               </nav>
             ) : <span />}
@@ -639,8 +639,8 @@ export default function Workspace({
                 className="icon theme"
                 aria-label={
                   dark
-                    ? t("Chế độ sáng", "Light theme")
-                    : t("Chế độ tối", "Dark theme")
+                    ? t("Giao diện sáng", "Light theme")
+                    : t("Giao diện tối", "Dark theme")
                 }
                 onClick={() => { setDark(!dark); react("theme"); }}
               >
@@ -653,7 +653,7 @@ export default function Workspace({
           <div className="payment-note" role="status">
             <ZenMark state={payment === "paid" ? "success" : "error"} />
             {payment === "paid" ? t("Đã thanh toán đơn hàng", "Order paid") :
-              t("Chưa xác minh được thanh toán", "Payment could not be verified")}
+              t("Chưa xác nhận được thanh toán. Mở giỏ hàng để kiểm tra đơn.", "We couldn’t confirm payment. Check your orders in the cart.")}
           </div>
         )}
         {report ? (
@@ -692,18 +692,18 @@ export default function Workspace({
                 }
               >
                 {busy ? <ZenMark state="reading" /> : <ScanLine />}
-                {busy ? t("Đang đọc…", "Reading…") : t("Tải ảnh", "Upload")}
+                {busy ? t("Đang xem ảnh…", "Checking photo…") : t("Tải ảnh", "Upload photo")}
               </button>
               </div>
               <p className="studio-g-photo-note" aria-live="polite">
                 {failed
                   ? t(
-                      "Không đọc được ảnh. Thử ảnh bàn JPG, PNG hoặc WebP dưới 5 MB.",
-                      "Could not read photo. Try a desk JPG, PNG or WebP under 5 MB.",
+                      "Không đọc được ảnh. Thử lại với ảnh bàn làm việc dạng JPG, PNG hoặc WebP, tối đa 5 MB.",
+                      "We couldn’t read the photo. Try a JPG, PNG or WebP photo of your desk up to 5 MB.",
                     )
                   : scene && editing
                     ? t(
-                        "Kiểm tra nhãn trước khi phối.",
+                        "Kiểm tra nhãn trên ảnh trước khi phối.",
                         "Review the labels before matching.",
                       )
                     : null}
@@ -722,7 +722,7 @@ export default function Workspace({
                     setEditing(false);
                   }}
                 >
-                  {t("Xem ảnh mẫu", "Use example")}
+                  {t("Xem ảnh mẫu", "Use sample photo")}
                 </button>
               )}
             </div>
@@ -762,7 +762,7 @@ export default function Workspace({
                           )}
                           <span>
                             <Pin size={14} />
-                            {pins.filter(Boolean).length} {t("đã ghim", "pinned")}
+                            {pins.filter(Boolean).length} {t("món đã ghim", "pinned")}
                           </span>
                         </div>
                         <p className="studio-g-hint">{hint}</p>
@@ -779,7 +779,7 @@ export default function Workspace({
                           </div>
                           {suggested && <button className="link" aria-disabled={editBusy} onClick={(event) => {
                             if (!editBusy) void requestSwap(0, "cheaper", event.currentTarget);
-                          }}>{t("Kiểm tra phương án", "Check this swap")}</button>}
+                          }}>{t("Xem trước thay đổi", "Preview swap")}</button>}
                           {preview?.quick && previewActions}
                         </div>
                       </section>
@@ -818,41 +818,41 @@ export default function Workspace({
                     <div className="products dir-g-rail" data-assistant={inlineEdits} ref={rail} onScroll={readRail}>{products}</div>
                     {!items.length && (
                       <p className="zen-status"><ZenMark state="empty" />
-                        {t("Chưa tìm được bộ phù hợp.", "No matching set yet.")}
+                        {t("Chưa tìm được bộ phù hợp. Thử đổi ảnh hoặc bỏ ghim một món.", "No matching set yet. Try another photo or unpin an item.")}
                       </p>
                     )}
                     {scene && (
                       <small>
                         {hybrid
-                          ? t("Gợi ý dựa trên mô tả và độ tương đồng", "Matched by description and similarity")
-                          : t("Gợi ý dựa trên mô tả", "Matched by description")}
+                          ? t("Gợi ý dựa trên từ khóa và ý nghĩa của mô tả", "Matched by keywords and meaning")
+                          : t("Gợi ý theo từ khóa trong mô tả", "Matched by keywords in the description")}
                       </small>
                     )}
                   </section>
                   {(inlineEdits || textEdits) && (
                     <section className="set-edit-status dir-g-proposal studio-g-assistant" aria-labelledby="studio-proposal-title">
                       <div className="dir-g-panel-head"><h2 id="studio-proposal-title" ref={proposalHeading} tabIndex={-1}>
-                        {t("Đề xuất của zen", "Zen proposals")}
+                        {t("Đề xuất của zen", "Suggestions from zen")}
                       </h2></div>
                       {textEdits && (user ? (
                         <form className="set-edit-request" onSubmit={(event) => {
                           event.preventDefault();
                           if (!editBusy && editRequest.trim() && items.length) void requestTextEdit();
                         }}>
-                          <label htmlFor="set-edit-text">{t("Nhờ Zen chỉnh bộ sản phẩm", "Ask Zen to edit the set")}</label>
+                          <label htmlFor="set-edit-text">{t("Nhờ zen chỉnh bộ sản phẩm", "Ask zen to adjust your set")}</label>
                           <textarea rows={2} id="set-edit-text" maxLength={300} value={editRequest}
-                            placeholder={t("Ví dụ: thêm cây, dưới 3 triệu", "Example: add a plant, under 3 million")}
+                            placeholder={t("Ví dụ: Thêm cây, tổng dưới 3 triệu đồng", "Example: Add a plant and stay under 3 million VND")}
                             onChange={(event) => {
                               invalidatePreview();
                               setEditRequest(event.target.value);
                             }} />
                           <button className="link" disabled={editBusy || !editRequest.trim() || !items.length}>
-                            {editBusy ? t("Đang tìm…", "Looking…") : t("Xem đề xuất", "Preview edit")}
+                            {editBusy ? t("Đang tìm…", "Searching…") : t("Xem đề xuất", "Preview edit")}
                           </button>
                         </form>
                       ) : (
                         <button className="link" onClick={() => login.current?.showModal()}>
-                          {t("Đăng nhập để nhờ Zen chỉnh bộ", "Sign in to ask Zen to edit")}
+                          {t("Đăng nhập để nhờ zen chỉnh bộ sản phẩm", "Sign in to ask zen to adjust your set")}
                         </button>
                       ))}
                       <p className="zen-status" role="status">
@@ -866,7 +866,7 @@ export default function Workspace({
                           )}
                           {preview.next.length === preview.previous.length &&
                             preview.next.every((item, i) => item.sku === preview.previous[i].sku) && (
-                            <p>{t("Bộ hiện tại vẫn phù hợp với ngân sách mới.", "Your current selection still fits the new budget.")}</p>
+                            <p>{t("Các món đã chọn vẫn nằm trong ngân sách mới.", "Your current selection still fits the new budget.")}</p>
                           )}
                           <div className="set-edit-ledger">
                             <span>{t("Tổng mới", "New total")}</span>
@@ -882,7 +882,7 @@ export default function Workspace({
                                 {totalPrice(preview.next) > totalPrice(preview.previous) ? "+" : "−"}{money(Math.abs(totalPrice(preview.next) - totalPrice(preview.previous)))}
                               </small>
                             )}
-                            <small><Pin size={12} />{t("Giữ nguyên món đã ghim", "Pins stay unchanged")}</small>
+                            <small><Pin size={12} />{t("Giữ nguyên các món đã ghim", "Pinned items stay the same")}</small>
                           </div>
                           {previewActions}
                         </motion.div>
@@ -975,8 +975,8 @@ export default function Workspace({
               {error && (
                 <p id="signin-error" className="form-error" role="alert">
                   {t(
-                    "Không đăng nhập được. Kiểm tra email và mật khẩu. Mật khẩu mới cần 10–128 ký tự.",
-                    "Could not sign in. Check your email and password. Use 10–128 characters for a new password.",
+                    "Vui lòng kiểm tra lại email và mật khẩu. Mật khẩu cần từ 10 đến 128 ký tự.",
+                    "Please check your email and password. Passwords must be 10–128 characters.",
                   )}
                 </p>
               )}
@@ -991,7 +991,7 @@ export default function Workspace({
         </dialog>
         <dialog ref={setDetails} aria-labelledby="studio-breakdown-title" className="cart-dialog studio-g-breakdown">
           <div className="split">
-            <h2 id="studio-breakdown-title">{t(`Bộ sản phẩm · ${items.length} món`, `Your set · ${items.length} items`)}</h2>
+            <h2 id="studio-breakdown-title">{t(`Bộ sản phẩm · ${items.length} món`, `Your set (${items.length})`)}</h2>
             <button className="icon" aria-label={t("Đóng", "Close")} onClick={() => setDetails.current?.close()}><X /></button>
           </div>
           <ul>

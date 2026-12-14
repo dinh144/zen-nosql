@@ -6,13 +6,13 @@ import { add, confirm, release, historyForBuyer } from "./actions";
 import { labels, type Cart, type Variant, type Order } from "../lib/model";
 import { totalPrice } from "../lib/match";
 import { holdDuration } from "../lib/hold-duration";
-const money = (n: number) => n.toLocaleString("vi-VN") + " ₫";
+const money = (n: number) => n.toLocaleString("vi-VN") + "\u00a0₫";
 export const stateNames = {
   held: ["Đã giữ hàng", "Reserved"],
   cancelled: ["Đã hủy", "Cancelled"],
-  expired: ["Đã hết hạn giữ hàng", "Reservation expired"],
+  expired: ["Hết hạn giữ hàng", "Reservation expired"],
   paid: ["Đã thanh toán", "Paid"],
-  shipped: ["Đã giao", "Shipped"],
+  shipped: ["Đã gửi hàng", "Shipped"],
 };
 export default function Bag({
   lang,
@@ -86,7 +86,7 @@ export default function Bag({
       <button className="buy" disabled={pending} onClick={() => checkout(id)}>
         {t("Thanh toán thử", "Test checkout")}
       </button>
-      <p className="studio-g-payment-note">{t("Không thu tiền thật", "No real payment")}</p>
+      <p className="studio-g-payment-note">{t("Không thu tiền thật", "You won’t be charged")}</p>
     </>;
   }
   return (
@@ -119,21 +119,21 @@ export default function Bag({
         <div className="order-banner">
           <ZenMark state="success" />
           <div>
-            <strong>{t("Bộ sản phẩm đã sẵn sàng", "Your set is reserved")}</strong>
-            <p>{t("Chúng tôi giữ riêng các món đã chọn trong 45 phút.", "We hold your selected items for 45 minutes.")}</p>
+            <strong>{t("Đã giữ bộ sản phẩm cho bạn", "Your set is reserved")}</strong>
+            <p>{t("Thời gian giữ hàng là 45 phút.", "We’ll hold your set for 45 minutes.")}</p>
           </div>
         </div>
       )}
       {data && "revision" in data && !ready && (
-        <p>{t("Giữ nguyên giá và tồn kho trong 45 phút. Chưa thu tiền.", "Hold these items and prices for 45 minutes. No payment taken.")}</p>
+        <p>{t("Giữ hàng trong 45 phút với giá này. Chưa cần thanh toán.", "Reserve your set at this price for 45 minutes. No payment is due now.")}</p>
       )}
       {data && (
         <>
           {"state" in data && (
             <p>
-              {t("Mã đơn", "Order")} · {data._id.slice(0, 8)}
+              {t("Mã đơn hàng", "Order number")} · {data._id.slice(0, 8)}
               {data.state === "held" && (" · " + t("Giữ đến", "Held until") + " " +
-                new Date(new Date(data.created).getTime() + holdDuration).toLocaleTimeString(lang ? "en-GB" : "vi-VN", {hour:"2-digit", minute:"2-digit", timeZone:"Asia/Ho_Chi_Minh"}) + " ICT")}
+                new Date(new Date(data.created).getTime() + holdDuration).toLocaleTimeString(lang ? "en-GB" : "vi-VN", {hour:"2-digit", minute:"2-digit", timeZone:"Asia/Ho_Chi_Minh"}) + " (UTC+7)")}
             </p>
           )}
           {data.lines.map((l) => (
@@ -158,7 +158,7 @@ export default function Bag({
               disabled={pending}
               onClick={() => checkout(data.revision)}
             >
-              {t("Đặt giữ hàng", "Reserve set")}
+              {t("Giữ hàng ngay", "Reserve this set")}
             </button>
           )) : (
             data.state === "held" &&
@@ -166,11 +166,11 @@ export default function Bag({
               <>
                 <p>
                   {t(
-                    "Chưa thu tiền. Đơn giữ hàng tự hết hạn sau 45 phút.",
-                    "No payment taken. Reservations expire after 45 minutes.",
+                    "Bạn chưa bị trừ tiền. Khi hết thời gian giữ hàng, người khác có thể mua các món này.",
+                    "You haven’t been charged. Once the hold expires, others can buy these items.",
                   )}
                 </p>
-                <button className="buy" onClick={close}>{t("Tiếp tục phối", "Continue building")}</button>
+                <button className="buy" onClick={close}>{t("Tiếp tục phối", "Back to Studio")}</button>
                 <button
                   className="link"
                   disabled={pending}
@@ -194,21 +194,21 @@ export default function Bag({
         <p className="zen-status" role="alert">
           <ZenMark state="error" />
           {t(
-            "Không thể hoàn tất. Kiểm tra đơn và tải lại để cập nhật giá hoặc tồn kho.",
-            "Could not complete. Check orders and reload for current stock and prices.",
+            "Chưa thể hoàn tất. Hãy tải lại trang và kiểm tra đơn hàng trước khi thử lại.",
+            "We couldn’t finish your request. Reload the page and check your orders before trying again.",
           )}
         </p>
       )}
       {!data && !pending && !error && (
         <div className="cart-empty">
           <ZenMark state="empty" />
-          <p className="zen-status">{t("Giỏ hàng trống", "Cart empty")}</p>
+          <p className="zen-status">{t("Giỏ hàng đang trống", "Your cart is empty")}</p>
           {canAdd ? <>
-            <p>{t("Tổng bộ đang phối", "Current set total")} · <strong>{money(currentTotal)}</strong></p>
+            <p>{t("Tổng tiền các món đã chọn", "Current set total")} · <strong>{money(currentTotal)}</strong></p>
             <button className="buy" onClick={addSet}>{t("Thêm cả bộ vào giỏ", "Add set to cart")}</button>
           </> : <>
-            <p>{t("Phối các món theo ngân sách rồi thêm cả bộ vào giỏ.", "Build a set within your budget, then add it here.")}</p>
-            <button className="buy" onClick={close}>{t("Tiếp tục phối", "Continue building")}</button>
+            <p>{t("Chọn các món vừa ngân sách rồi thêm cả bộ vào giỏ.", "Choose a set within your budget, then add it to your cart.")}</p>
+            <button className="buy" onClick={close}>{t("Tiếp tục phối", "Back to Studio")}</button>
           </>}
         </div>
       )}

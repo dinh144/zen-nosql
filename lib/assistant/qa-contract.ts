@@ -3,20 +3,20 @@ import { categories, features, labels, type Category, type Product } from "../mo
 export const qaEnabled = () => process.env.ZEN_CATALOGUE_QA === "1";
 export const catalogueCopy = {
   vi: {
-    insufficient: "Không đủ thông tin để trả lời câu hỏi này.",
-    found: "Đây là thông tin có trong danh mục cho câu hỏi của bạn.",
-    signIn: "Bạn cần đăng nhập để hỏi danh mục.",
-    tooLong: "Câu hỏi quá dài.",
+    insufficient: "Không đủ thông tin để trả lời. Thử hỏi về giá, mã sản phẩm hoặc thông số.",
+    found: "Đây là các sản phẩm phù hợp với câu hỏi của bạn.",
+    signIn: "Đăng nhập bằng tài khoản người mua để hỏi về sản phẩm.",
+    tooLong: "Vui lòng rút gọn câu hỏi còn tối đa 400 ký tự.",
     invalid: "Hãy chọn danh mục và nhập câu hỏi.",
-    limited: "Bạn đã hết lượt hỏi trong giờ này.",
+    limited: "Đã đạt giới hạn câu hỏi mỗi giờ. Vui lòng thử lại sau.",
   },
   en: {
-    insufficient: "There is not enough information to answer this question.",
-    found: "Here is what the catalogue says about your question.",
-    signIn: "Sign in to ask about the catalogue.",
-    tooLong: "The question is too long.",
+    insufficient: "There isn’t enough information to answer. Try asking about prices, SKUs or specifications.",
+    found: "These products match your question.",
+    signIn: "Sign in with a buyer account to ask about products.",
+    tooLong: "Please shorten your question to 400 characters or fewer.",
     invalid: "Choose a category and enter a question.",
-    limited: "You have reached your hourly question limit.",
+    limited: "Hourly question limit reached. Please try again later.",
   },
 };
 export const insufficient = catalogueCopy.vi.insufficient;

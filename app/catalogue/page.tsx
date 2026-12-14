@@ -32,11 +32,11 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
       </header>
       <div className="dir-g-shell">
         <div className="dir-g-page-title">
-          <h1>{t("Hỏi về danh mục", "Ask about the catalogue")}</h1>
-          <p>{t("Tra giá, mã sản phẩm và thông số từ danh mục zen.", "Look up prices, SKUs and specifications in the zen catalogue.")}</p>
+          <h1>{t("Hỏi về sản phẩm", "Ask about products")}</h1>
+          <p>{t("Tra cứu giá, mã sản phẩm và thông số trong danh mục của zen.", "Look up prices, SKUs and specifications in the zen catalogue.")}</p>
         </div>
         {buyer ? <CatalogueQuestion locale={locale} /> :
-          <p className="dir-g-panel dir-g-question">{t("Đăng nhập bằng tài khoản người mua để hỏi danh mục.", "Sign in with a buyer account to ask about the catalogue.")}</p>}
+          <p className="dir-g-panel dir-g-question">{t("Đăng nhập bằng tài khoản người mua để hỏi về sản phẩm.", "Sign in with a buyer account to ask about products.")}</p>}
       </div>
     </main>
   );

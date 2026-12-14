@@ -11,7 +11,7 @@ import { labels } from "../lib/model";
 import { totalPrice } from "../lib/match";
 import { catalogPage } from "./actions";
 import { stateNames } from "./cart";
-const money = (n: number) => n.toLocaleString("vi-VN") + " ₫";
+const money = (n: number) => n.toLocaleString("vi-VN") + "\u00a0₫";
 export default function Overview({
   report,
   lang,
@@ -39,13 +39,13 @@ export default function Overview({
             {data.count} {t("sản phẩm", "products")}
           </span>
         </div>
-        <nav className="seller-jump" aria-label={t("Mục bán hàng", "Seller sections")}>
-          <a href="#seller-catalog">{t("Danh mục", "Catalog")}</a>
+        <nav className="seller-jump" aria-label={t("Điều hướng cửa hàng", "Shop navigation")}>
+          <a href="#seller-catalog">{t("Danh mục", "Catalogue")}</a>
           <a href="#seller-orders">{t("Đơn gần đây", "Recent orders")}</a>
         </nav>
         <section id="seller-catalog">
           <div className="split">
-            <h2>{t("Danh mục", "Catalog")}</h2>
+            <h2>{t("Danh mục", "Catalogue")}</h2>
             <div className="split">
               <button
                 className="icon theme"
@@ -78,7 +78,7 @@ export default function Overview({
               <b>
                 {money(p.variants[0].price)}
                 <small>
-                  {p.available} {t("còn hàng", "available")}
+                  {p.available} {t("món còn lại", "in stock")}
                 </small>
               </b>
             </div>
@@ -120,7 +120,7 @@ export default function Overview({
         </span>
       </div>
       <section className="orders">
-        <h2>{t("Đơn đã thanh toán theo ngày", "Daily paid orders")}</h2>
+        <h2>{t("Số đơn đã thanh toán theo ngày", "Daily paid orders")}</h2>
         <div className="metric">
           {data.days
             .reduce((n, d) => n + d.count, 0)
@@ -172,10 +172,10 @@ export default function Overview({
             <div key={c._id.day + c._id.model + c._id.operation} className="line">
               <span>
                 {short(c._id.day)} · {{
-                  photo: t("Đọc ảnh", "Photo reading"),
+                  photo: t("Phân tích ảnh", "Photo analysis"),
                   correction: t("Sửa nhãn", "Label correction"),
-                  "set-edit": t("Chỉnh bộ sản phẩm", "Set editing"),
-                  catalogue: t("Hỏi về sản phẩm", "Catalogue questions"),
+                  "set-edit": t("Điều chỉnh bộ sản phẩm", "Set adjustments"),
+                  catalogue: t("Hỏi về sản phẩm", "Product questions"),
                 }[c._id.operation]}
               </span>
               <small>× {c.count}</small>

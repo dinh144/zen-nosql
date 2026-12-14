@@ -61,7 +61,7 @@ try {
     }
     const apply = main ? "Áp dụng thay đổi" : "Áp dụng";
     async function propose(page) {
-      if (main) await page.getByRole("button", { name: "Kiểm tra phương án", exact: true }).click();
+      if (main) await page.getByRole("button", { name: "Xem trước thay đổi", exact: true }).click();
       await expect(page.getByRole("button", { name: apply, exact: true })).toBeVisible();
     }
     function openLogin(page) {
@@ -115,7 +115,7 @@ try {
           await shoot(page, "buyer-photo");
           await page.getByRole("button", { name: "Xem ảnh mẫu" }).click();
           await page.locator("[data-zen-buy-set]").click();
-          await expect(dialog.getByRole("button", { name: /^(Đặt giữ hàng|Thanh toán thử)$/ })).toBeVisible();
+          await expect(dialog.getByRole("button", { name: /^(Giữ hàng ngay|Thanh toán thử)$/ })).toBeVisible();
           await shoot(page, "buyer-checkout");
           await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
           await page.getByRole("button", { name: "Giỏ hàng", exact: true }).click();
