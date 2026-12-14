@@ -46,6 +46,13 @@ export async function aiUsageAllowed(buyer: string, operation: AiOperation) {
   return result?.admissions?.some((entry) => entry.ticket === ticket) ?? false;
 }
 
+export async function recordIntentHit(buyer: string, model: string) {
+  await usage.insertOne({
+    _id: crypto.randomUUID(), buyer, model, operation: "set-edit", cacheHit: true,
+    input: 0, output: 0, costUSD: 0, created: new Date(),
+  });
+}
+
 async function recordAiUsage(buyer: string, operation: UsageOperation, model: string, input: number, output: number) {
   const measured = Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0;
   await usage.insertOne({

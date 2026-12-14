@@ -140,9 +140,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           </div>
           <p>{t("Hệ thống ghi nhận các yêu cầu gửi đến Claude và Vertex, kể cả khi lập chỉ mục. Chi phí chỉ tính những lượt có số liệu sử dụng. Số lượt thiếu số liệu", "We record requests to Claude and Vertex, including indexing. Estimates cover only requests with reported usage. Requests missing usage data")} · {number(costs.reduce((n, c) => n + c.unmetered, 0))}</p>
           {!costs.length && <p>{empty}</p>}
-          {costs.map(({ _id, cost, count }) => <div className="market-line" key={JSON.stringify(_id)}>
+          {costs.map(({ _id, cost, count, cacheHits }) => <div className="market-line" key={JSON.stringify(_id)}>
             <div>{short(_id.day)} · {operations[_id.operation]}<small>{_id.model}</small></div>
-            <span>× {number(count)}</span><b>USD {cost.toFixed(4)}</b>
+            <span>× {number(count)}{cacheHits > 0 && <small>{t("Dùng lại kết quả", "Cache hits")} · {number(cacheHits)}</small>}</span><b>USD {cost.toFixed(4)}</b>
           </div>)}
         </section>
         <p>{t("MongoDB · $facet đếm đơn trước khi $unwind tách từng món. $group tính doanh thu và chi phí AI riêng.",

@@ -181,7 +181,7 @@ export default function Overview({
                   catalogue: t("Hỏi về sản phẩm", "Product questions"),
                 }[c._id.operation]}
               </span>
-              <small>× {c.count}</small>
+              <small>× {c.count}{c.cacheHits > 0 && ` · ${t("Dùng lại kết quả", "Cache hits")} ${c.cacheHits}`}</small>
               <b>${c.cost.toFixed(4)}</b>
             </div>
           ))}
