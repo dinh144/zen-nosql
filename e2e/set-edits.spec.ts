@@ -20,7 +20,9 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
   await cheaper.first().click();
   await expect(page.locator(".studio-decision-changes")).toContainText(/Nấm.*Trăng.*540\.000/);
   await page.locator(".studio-proposal-details > summary").click();
+  await page.locator(".studio-reasons").click();
   await expect(page.locator(".studio-solver")).toContainText("Đổi lần lượt từng món");
+  await page.keyboard.press("Escape");
   await expect(changed).toContainText(/Nấm.*790\.000.*Trăng.*250\.000/);
   await expect(page.getByRole("status").filter({ hasText: "Bộ hiện tại chưa đổi." })).toBeVisible();
   await expect(page.getByText("Tổng hiện tại", { exact: true }).locator("..")).toContainText(before);
@@ -218,13 +220,14 @@ for (const lang of ["vi", "en"]) {
     expect(await slots(evidence)).toEqual(changed);
     await expect(page.getByLabel("1 · " + t("Đèn bàn", "Lamp"))).toHaveValue("");
     await page.locator(".studio-proposal-details > summary").click();
+    await page.locator(".studio-reasons").click();
     const solver = page.locator(".studio-solver");
     await expect(solver).toContainText(t("Tìm chính xác", "Exact search"));
-    await solver.locator("summary").press("Enter");
     await expect(solver.locator("li").first()).toBeVisible();
     await expect(solver).toContainText(t("Không đúng màu bắt buộc", "Required finish mismatch"));
     if (process.env.ZEN_DISCOVERY_SHOTS)
       await solver.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/decision-" + lang + ".png" });
+    await page.keyboard.press("Escape");
     await evidence.first().locator("summary").press("Enter");
     await expect(evidence.first()).toContainText(t("Hạng từ khóa / vector văn bản", "Keyword / text-vector rank"));
     await apply.click();
@@ -283,3 +286,51 @@ test("Studio proposal is accessible at phone and desktop widths in both themes",
     }
   }
 });
+
+for (const lang of ["vi", "en"]) {
+  test(`a single click reveals repeatable proposal reasons on both screens in ${lang}`, async ({ page, email }) => {
+    test.skip(process.env.ZEN_TEXT_EDITS !== "1");
+    test.setTimeout(90000);
+    const en = lang === "en";
+    await page.goto("/?theme=light&lang=" + lang);
+    await page.getByRole("button", { name: en ? "Sign in" : "Đăng nhập", exact: true }).click();
+    await page.locator("[name=email]").fill(email);
+    await page.locator("[name=password]").fill(crypto.randomUUID());
+    await page.locator("[value=register]").click();
+    const prompt = async (request: string) => {
+      await page.locator("#set-edit-text").fill(request);
+      await page.locator(".studio-g-submit-edit").click();
+    };
+    const status = page.locator(".studio-g-assistant .zen-status");
+    await prompt(en ? "Black headphones and keyboard, budget 3,5 million VND" :
+      "Đổi tai nghe và bàn phím sang màu đen. Ngân sách 3.500.000 đồng.");
+    await expect(status).toContainText(en ? "No matching finish for Headphones" : "Tai nghe không có màu yêu cầu");
+    await prompt(en ? "Ivory keyboard, budget 3 million" :
+      "Phối lại góc làm việc theo phong cách tối giản, tông màu sáng, ưu tiên trắng ngà. Ngân sách tối đa 3 triệu đồng.");
+    await expect(page.locator(".studio-g-assistant")).toContainText(en ? /exceeds your budget by|Proposed total/ : /vượt ngân sách|Tổng đề xuất/, { timeout: 25000 });
+    console.log(lang, "ivory result", (await page.locator(".studio-g-assistant").innerText()).slice(-260));
+    let first: string | undefined;
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.reload();
+      await prompt(en ? "Give the set a minimalist black theme" :
+        "Phối lại góc làm việc theo tông tối giản màu đen, giữ nguyên món đã ghim.");
+      const trigger = page.getByRole("button", { name: en ? /Other candidates/ : /Các phương án khác/ });
+      await expect(trigger).toBeInViewport({ timeout: 25000 });
+      await trigger.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.locator("li").first()).toBeInViewport();
+      await expect(dialog).toContainText(en ? "Exact search" : "Tìm chính xác");
+      const result = await dialog.innerText();
+      console.log(lang, width, result.split("\n").slice(0, 5).join(" "));
+      if (first) expect(result).toBe(first);
+      first = result;
+      expect(await dialog.evaluate(d => Array.from(d.querySelectorAll("*")).filter(e =>
+        /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight).length)).toBe(0);
+      if (process.env.ZEN_DISCOVERY_SHOTS)
+        await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/reasons-" + lang + "-" + width + ".png" });
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+    }
+  });
+}

@@ -1,4 +1,4 @@
-import { categories, type Category } from "./model.ts";
+import { categories, labels, type Category } from "./model.ts";
 
 export type SetCommand =
   | { tool: "swap"; slot: number; mode: "cheaper" | "replace" }
@@ -107,4 +107,49 @@ export function parseSetIntent(raw: unknown, maxBudget: number, slots?: Planning
     }
   }
   return commands.filter(command => command.tool !== "set_budget").length > 4 ? null : commands;
+}
+
+// Resolve a single, unambiguous colour brief against the actual palette. Leave
+// multi-colour, measurement and compound instructions to the full planner.
+export function colourBrief(request: string, slots: PlanningSlot[], maxBudget: number) {
+  const text = request.normalize("NFC").toLowerCase();
+  const ivory = /trắng ngà|kem ngà|\bivory\b/.test(text);
+  const black = /(?:^|\s)đen(?=$|[\s.,])|\bblack\b/.test(text);
+  if (ivory === black || /(?:thêm|bỏ|rẻ hơn|không|hoặc|ngoại trừ|\b(?:add|cheaper|except|not|or|cm)\b)/.test(text)) return;
+  if (/\b(?:silver|blue|white|green|mint|orange|oak|walnut|graphite|yellow)\b|bạc|xanh|vàng|đỏ|gỗ|trắng(?! ngà)/u.test(text) ||
+      /(?:\bkeep\b(?![^,;]*\bivory\b)|giữ nguyên(?! món đã ghim)|\d\s*cm\b)/u.test(text)) return;
+  const amounts = [...text.matchAll(/(?<![\d.,])(?:(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:triệu|tr\b|million\b)|(\d{1,2}(?:\.\d{3}){2}|\d{7,8}))(?!\d)/gu)];
+  if (amounts.length > 1 || (!amounts.length && /\d/.test(text))) return;
+  const commands: SetCommand[] = [];
+  if (amounts.length) {
+    const [raw, millions, dong] = amounts[0];
+    const value = millions ? Math.round(Number(millions.replace(",", ".")) * 1e6) : Number(dong.replaceAll(".", ""));
+    const budget = value - (/(?:under|dưới)\s*$/.test(text.slice(0, text.indexOf(raw))) ? 50000 : 0);
+    if (budget < 1000000 || budget > maxBudget || budget % 50000) return;
+    commands.push({ tool: "set_budget", budget });
+  }
+  const subjects = " " + text.replace(/đèn bàn|bàn phím|kệ màn hình|monitor shelf/gu, name => name.replaceAll(" ", "_"))
+    .replace(/[^\p{L}_]+/gu, " ") + " ";
+  const named = slots.filter(slot => labels[slot.category].some(label => {
+    const name = label.toLowerCase();
+    return subjects.includes(" " + name + " ") || subjects.includes(" " + name.replaceAll(" ", "_") + " ");
+  }));
+  const style = /tông|phối lại|phong cách|\b(?:style|palette|theme)\b/.test(text);
+  if (!named.length && !style) return;
+  const required = !style && !/ưu tiên|prefer/.test(text);
+  for (const [i, slot] of slots.entries()) {
+    if (named.length && !named.includes(slot)) continue;
+    if (slot.pinned) {
+      if (named.length) return;
+      continue;
+    }
+    const match = ivory ? /ivory|trắng ngà|kem ngà/i : /black|đen/i;
+    let index = slot.finishes.findIndex(f => match.test(f));
+    if (index < 0 && required) return { blocked: { reason: "finish" as const, slot: i + 1 } };
+    if (index < 0 && style)
+      index = slot.finishes.findIndex(f => (ivory ? /white|silver/i : /graphite|walnut/i).test(f));
+    if (index >= 0) commands.push({ tool: "finish", slot: i + 1, finish: index + 1, required });
+  }
+  if (!commands.some(c => c.tool === "finish")) return;
+  return { commands: parseSetIntent({ commands }, maxBudget, slots) };
 }

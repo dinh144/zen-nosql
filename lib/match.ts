@@ -8,7 +8,7 @@ export type OfferEvidence = {
   visual?: number;
 };
 export type Offer = Line & { available: number; score: number; evidence?: OfferEvidence };
-export type SetSlot = Slot & { offers: Offer[]; soldOut?: string[] };
+export type SetSlot = Slot & { offers: Offer[]; soldOut?: string[]; finishSoldOut?: boolean };
 export const totalPrice = (items: Line[]) =>
   items.reduce((n, o) => n + o.price * o.qty, 0);
 export function available(items: Offer[]) {

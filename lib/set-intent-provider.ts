@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
 import { providerJson } from "./ai-usage.ts";
 import { parseSetIntent, setIntentSchema, type PlanningSlot } from "./set-intent.ts";
 
+// Reuse only the interpretation. Every preview still reads current prices and stock.
+const intents = new Map<string, Promise<ReturnType<typeof parseSetIntent>>>();
 const model = "claude-haiku-5-5";
 
 export async function planSetEdit(
@@ -10,6 +13,24 @@ export async function planSetEdit(
   maxBudget: number,
   context: { budget: number; total: number },
 ) {
+  const content = JSON.stringify({ request, slots, ...context, minBudget: 1000000, maxBudget });
+  const key = createHash("sha256").update(JSON.stringify([buyer, content])).digest("hex");
+  const prior = intents.get(key);
+  if (prior) return prior;
+  const pending = interpret(buyer, content, slots, maxBudget);
+  if (intents.size >= 256) intents.delete(intents.keys().next().value!);
+  intents.set(key, pending);
+  let usable = false;
+  try {
+    const commands = await pending;
+    usable = !!commands?.length;
+    return commands;
+  } finally {
+    if (!usable && intents.get(key) === pending) intents.delete(key);
+  }
+}
+
+async function interpret(buyer: string, content: string, slots: PlanningSlot[], maxBudget: number) {
   const response = await providerJson(buyer, "set-edit", model, fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -31,7 +52,7 @@ export async function planSetEdit(
         "For a budget stated as under an amount, use the next valid step strictly below that amount.",
         "Do not invent categories or extra edits. Search queries contain only short appearance words, no numbers, prices, or SKUs.",
       ].join(" "),
-      messages: [{ role: "user", content: JSON.stringify({ request, slots, ...context, minBudget: 1000000, maxBudget }) }],
+      messages: [{ role: "user", content }],
     }),
   }));
   const block = response.content.find((part: { type: string }) => part.type === "text");

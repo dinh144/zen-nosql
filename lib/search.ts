@@ -5,7 +5,8 @@ import { adc, embed } from "./embed.ts";
 import { portrait } from "./portraits.ts";
 import type { Document } from "mongodb";
 
-export function ranking(slot: Slot, vector?: number[], scoreDetails = false) {
+// Studio proposals break score ties before truncating either result list.
+export function ranking(slot: Slot, vector?: number[], scoreDetails = false, stable = false) {
   const { category, attributes } = slot;
   const words = [
     {
@@ -24,6 +25,7 @@ export function ranking(slot: Slot, vector?: number[], scoreDetails = false) {
         },
       },
     },
+    ...(stable ? [{ $sort: { score: { $meta: "searchScore" }, _id: 1 } }] : []),
     { $limit: 40 },
   ];
   if (!vector) return words;
@@ -42,7 +44,7 @@ export function ranking(slot: Slot, vector?: number[], scoreDetails = false) {
                   queryVector: vector,
                   filter: { category },
                   limit: 40,
-                  numCandidates: 400,
+                  ...(stable ? { exact: true } : { numCandidates: 400 }),
                 },
               },
             ],
@@ -50,6 +52,7 @@ export function ranking(slot: Slot, vector?: number[], scoreDetails = false) {
         },
       },
     },
+    ...(stable ? [{ $sort: { score: { $meta: "score" }, _id: 1 } }] : []),
     { $limit: 40 },
   ];
 }
@@ -93,12 +96,15 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
     ).map((v) => [v._id, v.available]),
   );
   const soldOut = new Set<string>();
+  let finishSoldOut = false;
   const unique = new Map<string, Offer>();
   const looks = new Map<string, string>();
   for (const p of rows) {
     if (p.category !== slot.category) continue;
     for (const v of p.variants) {
       const available = stock.get(v.sku);
+      if (available === 0 && finish && p.attributes.finish === finish && (!size || p.attributes[features[p.category]] === size))
+        finishSoldOut = true;
       if (available === 0 && soldOut.size < 3) soldOut.add(v.sku);
       if (!available || unique.has(v.sku)) continue;
       looks.set(v.sku, portrait(p) ?? p.images[0]);
@@ -135,7 +141,7 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
     const distinct = [...new Map(all.filter(item => item.evidence?.finish !== finish)
       .map(item => [item.evidence?.finish, item] as const).reverse()).values()].reverse();
     const cheap = [...all].sort((a, b) => a.price - b.price).slice(0, 2);
-    return { ...slot, ...stockEvidence, offers: [...new Set([...matching.slice(0, 3), ...(cheapest ? [cheapest] : []), ...distinct.slice(0, 2), ...cheap, ...all])].slice(0, 8) };
+    return { ...slot, ...stockEvidence, finishSoldOut, offers: [...new Set([...matching.slice(0, 3), ...(cheapest ? [cheapest] : []), ...distinct.slice(0, 2), ...cheap, ...all])].slice(0, 8) };
   }
   const seenFinishes = new Set<string>();
   const finishes = representatives.filter(item => {
@@ -155,7 +161,7 @@ export async function example(sku?: string) {
     { projection: { embedding: 0 } }) : null;
   const rows = await products
     .find({ _id: { $in: Array.from({ length: 12 }, (_, i) => "P" + i) } })
-    .sort({ "variants.price": -1 })
+    .sort({ "variants.price": -1, _id: 1 })
     .toArray();
   return Promise.all(
     categories.slice(0, 4).map((category) =>
@@ -208,17 +214,17 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
       const size = options?.sizes?.[index];
       const backfill = (exact?: string) => products
         .find({ category: slot.category, ...(size && { ["attributes." + features[slot.category]]: size }), ...(exact && { "attributes.finish": exact }) }, { projection: { embedding: 0 }, maxTimeMS: 4000 })
-        .sort({ "variants.price": 1 })
+        .sort({ "variants.price": 1, _id: 1 })
         .limit(12)
         .toArray();
       const [rows, cheap, exact] = await Promise.all([
         (async (): Promise<SearchRow[]> => {
           if (vector) {
-            const fused = await run(ranking(slot, vector, !!options), !!options).catch(() => []);
+            const fused = await run(ranking(slot, vector, !!options, !!options), !!options).catch(() => []);
             if (fused.length) return options ? fused.map(row => ({ ...row, source: "hybrid" })) : fused;
           }
           hybrid = false;
-          const lexical = await run(ranking(slot)).catch(() => {
+          const lexical = await run(ranking(slot, undefined, false, !!options)).catch(() => {
             throw new SearchUnavailable("Keyword search unavailable");
           });
           return options ? lexical.map((row, i) => ({ ...row, source: "lexical", lexicalRank: i + 1 })) : lexical;
@@ -236,9 +242,10 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
       const feature = features[slot.category];
       const alternatives = await products.aggregate<SearchRow>([
         { $match: { category: slot.category, "images.0": /^\/portraits\/v1\// } },
-        { $sort: { "variants.price": 1 } },
+        { $sort: { "variants.price": 1, _id: 1 } },
         { $project: { embedding: 0 } },
         { $group: { _id: ["$attributes.finish", "$attributes." + feature], rows: { $firstN: { input: "$$ROOT", n: 3 } } } },
+        { $sort: { _id: 1 } },
         { $limit: 6 },
         { $unwind: "$rows" },
         { $replaceWith: "$rows" },

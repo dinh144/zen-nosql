@@ -9,7 +9,7 @@ import { planSetEdit } from "../lib/set-intent-provider";
 import { example, finishPalettes, productEvidence, retrieve } from "../lib/search";
 import { labels, validSku } from "../lib/model";
 import { adc } from "../lib/embed";
-import { parseSetIntent, type DeskTarget, type PlanningSlot, type SetCommand } from "../lib/set-intent";
+import { colourBrief, parseSetIntent, type DeskTarget, type PlanningSlot, type SetCommand } from "../lib/set-intent";
 
 type SetInput = {
   budget: number;
@@ -145,9 +145,11 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
     category, pinned: input.pinned[i], cue: scene?.slots[i]?.attributes ?? "",
     currentFinish: previous[i].evidence?.finish, finishes: palettes.get(category) ?? [],
   }));
+  const brief = revised ? undefined : colourBrief(input.request, planningSlots, maxBudget);
+  if (brief?.blocked) return { blocked: brief.blocked };
   const commands: SetCommand[] | null = revised
     ? revisedCommands(revised, planningSlots, maxBudget)
-    : await planSetEdit(buyer._id, input.request.trim(), planningSlots, maxBudget,
+    : brief?.commands ?? await planSetEdit(buyer._id, input.request.trim(), planningSlots, maxBudget,
         { budget: input.budget, total: totalPrice(previous) });
   if (!commands?.length) return null;
 
@@ -257,7 +259,9 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
       } else if (current) {
         alternatives = alternatives.filter(item => item.sku !== current.sku);
       }
-      if (!alternatives.length) return null;
+      if (!alternatives.length) return { blocked: {
+        reason: required && !matched.groups[i].finishSoldOut && matched.groups[i].offers.length ? "finish" as const : "stock" as const, slot: index + 1,
+      } };
       const offers = alternatives.slice(0, 8);
       if (alternatives.length > 8 && sizeFor(groups[index].category)) {
         const cheapest = alternatives.reduce((best, item) => item.price < best.price ? item : best);
@@ -278,8 +282,11 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   const unchanged = groups.length === previous.length && commands.every(({ tool }) => tool === "swap");
   const plan = unchanged ? null : solvePlan(groups, locks, budget);
   const next = plan?.items ?? selected;
-  if (next.length !== groups.length || !available(next) || totalPrice(next) > budget ||
-      (!targets.length && budget === input.budget && next.every(({ sku }, i) => sku === previous[i]?.sku))) return null;
+  if (next.length !== groups.length || !available(next))
+    return { blocked: { reason: "stock" as const, slot: groups.findIndex(g => !g.offers.length) + 1 } };
+  const excess = totalPrice(next) - budget;
+  if (excess > 0) return { blocked: { reason: "budget" as const, excess } };
+  if (!targets.length && budget === input.budget && next.every(({ sku }, i) => sku === previous[i]?.sku)) return null;
   for (const [i, group] of groups.entries()) {
     const swap = swaps.find(command => command.slot === i + 1);
     if (!locks[i] || swap) rejections.push(...alternativesFor(next, i, group.offers, budget,

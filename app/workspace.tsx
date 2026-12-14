@@ -183,6 +183,7 @@ export default function Workspace({
       : index === (inlineEdits ? 1 : 0) ? offers[0] ?? null : null),
   );
   const [bag, setBag] = useState<{ items: Variant[] | null } | null>(null);
+  const reasons = useRef<HTMLDialogElement>(null);
   const setDetails = useRef<HTMLDialogElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const [railRange, setRailRange] = useState({ first: 1, last: 0 });
@@ -329,6 +330,21 @@ export default function Workspace({
         candidates: slots.map(({ offers }) => offers.map(({ sku }) => sku)),
       }, revision);
       if (version !== editVersion.current) return;
+      if (result?.blocked) {
+        const block = result.blocked;
+        setPreview(null);
+        setTrayHeight(undefined);
+        if (block.reason === "budget") {
+          setEditStatus(t(`Bộ tìm được vượt ngân sách ${money(block.excess)}. Hãy tăng ngân sách hoặc bỏ ghim một món.`,
+            `The set exceeds your budget by ${money(block.excess)}. Raise your budget or unpin an item.`));
+        } else {
+          const label = items[block.slot - 1] ? names[items[block.slot - 1].category][lang] : t("Bộ sản phẩm", "Your set");
+          setEditStatus(block.reason === "finish"
+            ? t(`${label} không có màu yêu cầu. Hãy chọn màu khác.`, `No matching finish for ${label}. Choose another colour.`)
+            : t(`${label} không đủ hàng theo yêu cầu.`, `Insufficient stock for ${label}.`));
+        }
+        return;
+      }
       if (result?.sizeConflict) {
         const { slot, actual, required, pinned } = result.sizeConflict;
         setPreview(null);
@@ -348,7 +364,7 @@ export default function Workspace({
       } else {
         if (revised && preview) setPreview({ ...preview, version });
         else setTrayHeight(undefined);
-        setEditStatus(t("Chưa có gợi ý phù hợp. Thử nêu tên món muốn đổi hoặc mức ngân sách.", "No matching suggestion yet. Try naming an item to change or a budget."));
+        setEditStatus(t("Chưa tìm được phương án phù hợp. Thử đổi từng món một.", "No matching proposal yet. Try changing one item at a time."));
       }
     } catch {
       if (version === editVersion.current) {
@@ -1038,6 +1054,10 @@ export default function Workspace({
                           })}
                         </ul>}
                         {previewActions}
+                        <button type="button" className="link studio-reasons" aria-haspopup="dialog"
+                          onClick={() => reasons.current?.showModal()}>
+                          {t("Các phương án khác", "Other candidates")} · {proposal.decision.rejections.length}
+                        </button>
                       </div>}
                       <div className="studio-g-assistant-content">
                       {textEdits && !proposal && (user ? (
@@ -1105,33 +1125,6 @@ export default function Workspace({
                       )}
                       {proposal && <details className="studio-proposal-details">
                         <summary>{t("Chi tiết từng món", "Item details")}</summary>
-                        <div className="studio-solver">
-                          <strong>{proposal.decision.method === "swap"
-                            ? t("Đổi lần lượt từng món", "Sequential swap")
-                            : proposal.decision.method === "exact"
-                              ? t("Tìm chính xác trong danh sách rút gọn", "Exact search within the shortlist")
-                              : t("Tìm gần đúng, ưu tiên điểm rồi giảm chi phí", "Heuristic search with budget repair")}</strong>
-                          {proposal.decision.combinations !== undefined && <p>
-                            {proposal.decision.combinations.toLocaleString(lang ? "en-GB" : "vi-VN")}
-                            {t(" tổ hợp sau khi cố định các món cần giữ. Tìm chính xác đến 4.096 tổ hợp.",
-                              " combinations after locks. Exact search up to 4,096 combinations.")}
-                          </p>}
-                          {proposal.decision.rejections.length > 0 && <details>
-                            <summary>{t("Các phương án khác", "Other candidates")} · {proposal.decision.rejections.length}</summary>
-                            <p>{t("Kiểm tra từng lựa chọn khi giữ nguyên các món khác. Tối đa ba mã hết hàng từ mỗi lượt tìm.",
-                              "Each swap keeps the other items fixed. Up to three sold-out SKUs per search.")}</p>
-                            <ul>{proposal.decision.rejections.map(({ slot, sku, reason, excess, actual, required }) =>
-                              <li key={slot + ":" + sku}>
-                                <b>{slot} · {names[proposal.next[slot - 1].category][lang]} · {sku}</b>
-                                <span>{reason === "stock" ? t("Không đủ hàng", "Insufficient stock")
-                                  : reason === "budget" ? t("Vượt ngân sách ", "Over budget by ") + money(excess!)
-                                  : reason === "size" ? (actual ? t("Sai kích thước", "Wrong size") : t("Thiếu kích thước", "Size unavailable")) + " · " + (actual ?? "—") + " / " + required
-                                  : reason === "finish" ? t("Không đúng màu bắt buộc", "Required finish mismatch")
-                                  : reason === "price" ? t("Không rẻ hơn", "No saving")
-                                  : t("Đủ hàng và trong ngân sách", "In stock and within budget")}</span>
-                              </li>)}</ul>
-                          </details>}
-                        </div>
                         {comparison}
                       </details>}
                       </div>
@@ -1240,6 +1233,38 @@ export default function Workspace({
             </form>
           )}
         </dialog>
+        {proposal && <dialog ref={reasons} className="cart-dialog studio-reasons-dialog" aria-labelledby="studio-reasons-title">
+          <div className="split">
+            <h2 id="studio-reasons-title">{t("Các phương án khác", "Other candidates")} · {proposal.decision.rejections.length}</h2>
+            <button className="icon" aria-label={t("Đóng", "Close")} onClick={() => reasons.current?.close()}><X /></button>
+          </div>
+          <div className="studio-solver">
+            <strong>{proposal.decision.method === "swap"
+              ? t("Đổi lần lượt từng món", "Sequential swap")
+              : proposal.decision.method === "exact"
+                ? t("Tìm chính xác trong danh sách rút gọn", "Exact search within the shortlist")
+                : t("Tìm gần đúng, ưu tiên điểm rồi giảm chi phí", "Heuristic search with budget repair")}</strong>
+            {proposal.decision.combinations !== undefined && <p>
+              {proposal.decision.combinations.toLocaleString(lang ? "en-GB" : "vi-VN")}
+              {t(" tổ hợp sau khi cố định các món cần giữ. Tìm chính xác đến 4.096 tổ hợp.",
+                " combinations after locks. Exact search up to 4,096 combinations.")}
+            </p>}
+            {proposal.decision.rejections.length > 0 && <>
+              <p>{t("Kiểm tra từng lựa chọn khi giữ nguyên các món khác. Tối đa ba mã hết hàng từ mỗi lượt tìm.",
+                "Each swap keeps the other items fixed. Up to three sold-out SKUs per search.")}</p>
+              <ul>{proposal.decision.rejections.map(({ slot, sku, reason, excess, actual, required }) =>
+                <li key={slot + ":" + sku}>
+                  <b>{slot} · {names[proposal.next[slot - 1].category][lang]} · {sku}</b>
+                  <span>{reason === "stock" ? t("Không đủ hàng", "Insufficient stock")
+                    : reason === "budget" ? t("Vượt ngân sách ", "Over budget by ") + money(excess!)
+                    : reason === "size" ? (actual ? t("Sai kích thước", "Wrong size") : t("Thiếu kích thước", "Size unavailable")) + " · " + (actual ?? "—") + " / " + required
+                    : reason === "finish" ? t("Không đúng màu bắt buộc", "Required finish mismatch")
+                    : reason === "price" ? t("Không rẻ hơn", "No saving")
+                    : t("Đủ hàng và trong ngân sách", "In stock and within budget")}</span>
+                </li>)}</ul>
+            </>}
+          </div>
+        </dialog>}
         <dialog ref={setDetails} aria-labelledby="studio-breakdown-title" className="cart-dialog studio-g-breakdown">
           <div className="split">
             <h2 id="studio-breakdown-title">{t(`Bộ sản phẩm · ${items.length} món`, `Your set (${items.length})`)}</h2>

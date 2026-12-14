@@ -22,12 +22,13 @@ vi.mock("../lib/db", () => ({
 }));
 vi.mock("../lib/search", async (importOriginal) => ({
   ...await importOriginal<typeof import("../lib/search")>(), example, retrieve,
-  finishPalettes: vi.fn(async () => new Map([["lamp", ["Cam đất", "Trắng sữa"]], ["stand", ["Gỗ óc chó", "Gỗ sồi"]]])),
+  finishPalettes: vi.fn(async () => new Map([["lamp", ["Cam đất", "Trắng sữa"]], ["stand", ["Gỗ óc chó", "Gỗ sồi"]],
+    ["headphones", ["Bạc mờ Satin silver", "Than chì Graphite"]], ["keyboard", ["Trắng ngà Ivory", "Đen mờ Matte black"]]])),
 }));
 vi.mock("../lib/auth", () => ({ current }));
 vi.mock("../lib/ai-usage", () => ({ aiUsageAllowed: quota }));
 vi.mock("../lib/set-intent-provider", () => ({ planSetEdit: planner }));
-import { parseSetIntent } from "../lib/set-intent";
+import { colourBrief, parseSetIntent } from "../lib/set-intent";
 import { checkTextPreview, editSetInline, editSetText } from "../app/set-actions";
 
 const offer = (sku: string, price: number, available = 1): Offer => ({
@@ -268,7 +269,7 @@ test("combined command adds a stocked category and observes the lower budget", a
     retrieve.mockImplementation(async (slots: SetSlot[]) => ({
       groups: slots.map(slot => ({ ...slot, offers: slot.category === "plant" ? [{ ...plant, price: 300000 }] : [warmer] })),
     }));
-    expect(await editSetText(input)).toBeNull();
+    expect(await editSetText(input)).toMatchObject({ blocked: { reason: "budget", excess: 50000 } });
   } finally {
     vi.unstubAllEnvs();
   }
@@ -356,4 +357,99 @@ test("search evidence carries actual rank details and distinguishes lexical and 
   ] } })).toEqual({ finish: "Trắng sữa", feature: "shade", source: "hybrid", words: 3 });
   expect(searchEvidence({ ...row, source: "lexical", lexicalRank: 9 })).toMatchObject({ words: 9, source: "lexical" });
   expect(searchEvidence({ ...row, source: "backfill" })).not.toHaveProperty("words");
+});
+
+test("explicit VI and EN finish budgets explain infeasible sets without guessing a different colour", async () => {
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    current.mockResolvedValue({ _id: "buyer" });
+    const rows = [
+      { ...offer("lamp", 790000), category: "lamp", finish: "Cam đất" },
+      { ...offer("shelf", 650000), category: "stand", finish: "Gỗ sồi" },
+      { ...offer("phones", 1290000), category: "headphones", finish: "Bạc mờ Satin silver" },
+      { ...offer("keys", 990000), category: "keyboard", finish: "Trắng ngà Ivory" },
+    ];
+    findProducts.mockReturnValue({ toArray: async () => rows.map(({ sku, price, finish, ...item }) => ({
+      ...item, images: [item.image], attributes: { finish }, variants: [{ sku, price }],
+    })) });
+    findStock.mockReturnValue({ toArray: async () => rows.map(({ sku, available }) => ({ _id: sku, available })) });
+    planner.mockResolvedValue([]);
+    retrieve.mockImplementation(async (slots: SetSlot[]) => ({ groups: slots.map(slot => ({ ...slot, offers: [] })) }));
+    const input = { sceneId: null, budget: 4000000, selected: rows.map(r => r.sku),
+      candidates: rows.map(r => [r.sku]), pinned: [false, true, false, false] };
+    for (const [request, excess] of [
+      ["Phối lại góc làm việc theo phong cách tối giản, tông màu sáng, ưu tiên trắng ngà. Ngân sách tối đa 3 triệu đồng.", 720000],
+      ["Bàn phím trắng ngà, ngân sách 3tr", 720000],
+      ["Đổi bàn phím sang trắng ngà, tối đa 3.000.000đ", 720000],
+      ["Ivory keyboard, budget 3,5 million VND", 220000],
+      ["Keep the keyboard ivory for under 3.5 million", 270000],
+    ] as const) {
+      expect(await editSetText({ ...input, request }), request).toMatchObject({ blocked: { reason: "budget", excess } });
+    }
+    for (const request of [
+      "Đổi tai nghe và bàn phím sang màu đen. Ngân sách 3.500.000 đồng.",
+      "Black headphones and keyboard, budget 3,5 million VND",
+    ]) {
+      expect(await editSetText({ ...input, request }), request).toMatchObject({ blocked: { reason: "finish", slot: 3 } });
+    }
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test("the same style brief keeps the same shortlist and combination count across planner variation", async () => {
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    current.mockResolvedValue({ _id: "buyer" });
+    const base = [
+      { ...offer("head", 900000), category: "headphones", finish: "Bạc mờ Satin silver" },
+      { ...offer("key", 800000), category: "keyboard", finish: "Trắng ngà Ivory" },
+    ];
+    findProducts.mockReturnValue({ toArray: async () => base.map(({ sku, price, finish, ...item }) => ({
+      ...item, images: [item.image], attributes: { finish }, variants: [{ sku, price }],
+    })) });
+    findStock.mockReturnValue({ toArray: async () => base.map(({ sku, available }) => ({ _id: sku, available })) });
+    const changes = [1, 2].map(slot => ({ tool: "finish", slot, finish: 2, required: false }));
+    planner.mockResolvedValueOnce(changes).mockResolvedValueOnce(changes.slice(1));
+    retrieve.mockImplementation(async (slots: SetSlot[]) => ({ groups: slots.map(slot => ({
+      ...slot, offers: [{ ...offer("new-" + slot.category, 600000), category: slot.category,
+        evidence: { finish: slot.attributes } }],
+    })) }));
+    const input = { sceneId: null, request: "Phối lại góc làm việc theo tông tối giản màu đen, giữ nguyên món đã ghim.",
+      selected: ["head", "key"], pinned: [false, false], candidates: [["head"], ["key"]], budget: 4000000 };
+    for (let i = 0; i < 2; i++) {
+      const plan = await editSetText(input);
+      expect(plan?.groups?.map(g => g.offers.map(o => o.sku))).toEqual([["head", "new-headphones"], ["key", "new-keyboard"]]);
+      expect(plan?.decision?.combinations).toBe(4);
+    }
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test("single-colour rules leave mixed colours and named exceptions to the planner", () => {
+  const slots = [
+    { category: "keyboard" as const, pinned: false, cue: "", finishes: ["Trắng ngà Ivory", "Đen mờ Matte black"] },
+    { category: "headphones" as const, pinned: false, cue: "", finishes: ["Bạc mờ Satin silver"] },
+  ];
+  for (const text of ["Black keyboard and silver headphones", "Bàn phím đen và tai nghe bạc",
+    "Ivory keyboard but keep my headphones", "Black keyboard, under 3,55 million and another 2tr for a desk"]) {
+    expect(colourBrief(text, slots, 5000000), text).toBeUndefined();
+  }
+});
+
+test("a stocked wrong finish cannot hide a sold-out match", async () => {
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    current.mockResolvedValue({ _id: "buyer" });
+    const item = { ...offer("old", 700000), category: "keyboard", evidence: { finish: "Trắng ngà Ivory" } };
+    findProducts.mockReturnValue({ toArray: async () => [{ ...item, images: [item.image],
+      variants: [{ sku: item.sku, price: item.price }], attributes: item.evidence }] });
+    findStock.mockReturnValue({ toArray: async () => [{ _id: item.sku, available: 1 }] });
+    retrieve.mockResolvedValue({ groups: [{ offers: [item], soldOut: ["black"], finishSoldOut: true }] });
+    expect(await editSetText({ sceneId: null, request: "Black keyboard, 3tr", selected: ["old"],
+      pinned: [false], candidates: [["old"]], budget: 4000000 })).toMatchObject({ blocked: { reason: "stock", slot: 1 } });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

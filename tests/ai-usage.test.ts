@@ -1,3 +1,4 @@
+import { planSetEdit } from "../lib/set-intent-provider.ts";
 import { afterAll, expect, test, vi } from "vitest";
 import { aiUsageAllowed } from "../lib/ai-usage.ts";
 import { embed } from "../lib/embed.ts";
@@ -59,6 +60,28 @@ test("embedding failures and missing usage are counted once without invented cha
       { operation: "comparison", unmetered: true, costUSD: 0 },
       { operation: "index", unmetered: true, costUSD: 0 },
     ]);
+  } finally {
+    vi.unstubAllGlobals();
+    await usage.deleteMany({ buyer });
+  }
+});
+
+test("repeated free-form planning keeps the validated commands and invalidates on a changed pin", async () => {
+  const buyer = crypto.randomUUID();
+  const reply = (commands: unknown[]) => Response.json({
+    content: [{ type: "text", text: JSON.stringify({ commands }) }], usage: { input_tokens: 5, output_tokens: 10 },
+  });
+  const change = [{ tool: "swap", slot: 1, mode: "cheaper" }];
+  const request = vi.fn().mockResolvedValueOnce(reply(change)).mockResolvedValueOnce(reply([]));
+  vi.stubGlobal("fetch", request);
+  const plan = (pinned: boolean) => planSetEdit(buyer, "Try a cheaper lamp", [
+    { category: "lamp", cue: "", finishes: [], pinned },
+  ], 5000000, { budget: 4000000, total: 3200000 });
+  try {
+    expect(await plan(false)).toEqual(change);
+    expect(await plan(false)).toEqual(change);
+    expect(await plan(true)).toEqual([]);
+    expect(request).toHaveBeenCalledTimes(2);
   } finally {
     vi.unstubAllGlobals();
     await usage.deleteMany({ buyer });

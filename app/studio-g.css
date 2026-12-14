@@ -701,7 +701,14 @@
 .studio-g .studio-decision-changes button[aria-pressed=true] { border-color: var(--g-accent); }
 .studio-g .studio-proposal-details > summary { min-height: 44px; align-content: center; cursor: pointer; }
 .studio-g .studio-solver { padding: 12px; border-radius: 12px; background: var(--g-raised); font-size: 13px; overflow-wrap: anywhere; }
-.studio-g .studio-solver summary { cursor: pointer; padding-block: 10px; }
+.studio-g .studio-reasons { min-height: 36px; justify-self: start; font-weight: 650; }
+.studio-g .studio-reasons-dialog { width: min(620px, 94vw); max-height: 85svh; overflow-y: auto; overscroll-behavior: contain; }
+.studio-g .studio-reasons-dialog h2 { font-size: 18px; }
+.studio-g .studio-solver ul { margin: 0; padding: 0; }
+.studio-g .studio-solver p { margin: 8px 0; }
+@media (min-width: 640px) {
+  .studio-g .studio-solver li { grid-template-columns: 1fr 1fr; }
+}
 .studio-g .studio-solver li { display: grid; gap: 2px; border-top: 1px solid var(--g-rule); margin-top: 8px; padding-top: 8px; }
 .studio-g .studio-solver p, .studio-g .studio-solver li span { color: var(--g-muted); }
 .studio-g .studio-proposal-details .studio-g-changes { margin-top: 0; }
