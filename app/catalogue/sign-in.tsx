@@ -17,10 +17,20 @@ export default function CatalogueSignIn({ lang, theme, secondary = false }: Filt
   }, false);
   return (
     <>
-      <Button variant="zen" type="button" className={secondary ? "browse-secondary-signin" : "dir-g-button"} onClick={() => dialog.current?.showModal()}>
+      <Button variant="zen" type="button" className={secondary ? "browse-secondary-signin" : "dir-g-button"} onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        dialog.current?.showModal();
+      }}>
         {t("Đăng nhập", "Sign in")}
       </Button>
-      <dialog ref={dialog} className="browse-login" aria-labelledby="browse-login-title">
+      <dialog ref={dialog} className="browse-login" aria-labelledby="browse-login-title" onClick={(event) => {
+        if (pending || event.target !== event.currentTarget) return;
+        // Both the backdrop and the dialog padding target the dialog itself.
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+          event.currentTarget.close();
+        }
+      }}>
         <div className="browse-heading">
           <h2 id="browse-login-title">{t("Đăng nhập", "Sign in")}</h2>
           <Button variant="zen" type="button" onClick={() => dialog.current?.close()}>{t("Đóng", "Close")}</Button>

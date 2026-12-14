@@ -45,6 +45,31 @@ async function checkViews(page: Page, path: string, name: string) {
   }
 }
 
+test.describe("guest sign-in dialog", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 800 } });
+
+  for (const path of ["/catalogue", "/products/G0"]) {
+    test(`backdrop tap and Escape return focus on ${path}`, async ({ page }) => {
+      await page.goto(path + "?lang=vi&theme=light");
+      const trigger = page.getByRole("button", { name: "Đăng nhập", exact: true });
+      const dialog = page.getByRole("dialog", { name: "Đăng nhập" });
+      await trigger.tap();
+      await dialog.getByLabel("Email").tap();
+      await dialog.tap({ position: { x: 10, y: 40 } });
+      await expect(dialog).toBeVisible();
+      await page.touchscreen.tap(2, 40);
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+
+      await page.keyboard.press("Enter");
+      await expect(dialog.getByRole("button", { name: "Đóng" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    });
+  }
+});
+
 test("signing in keeps the comparison and the selected catalogue category", async ({ page, email }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const password = crypto.randomUUID();
@@ -103,12 +128,16 @@ test("product details compare exact SKUs and distinguish a price change from a s
   await expect(page.locator("main")).toHaveAttribute("data-theme", "light");
   await expect(page.locator(".offer-grid article")).toHaveCount(2);
   await page.goto("/products/G0?lang=en&theme=dark");
+  await expect(page.getByRole("link", { name: "Use in Studio · G0", exact: true })).toHaveText("Use in Studio");
   await expect(page.locator('#peers option[value="G100"]')).toHaveCount(0);
   await page.getByRole("combobox", { name: /SKU from this category/ }).fill("G100");
   await page.getByRole("button", { name: "Compare" }).click();
   await expect(page.locator(".offer-grid h2")).toHaveText([/ · G0$/, / · G100$/]);
-  await expect(page.getByRole("link", { name: "Use this item in Studio · G0", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Use this item in Studio · G100", exact: true })).toBeVisible();
+  for (const code of ["G0", "G100"]) {
+    const link = page.getByRole("link", { name: "Use in Studio · " + code, exact: true });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveText("Use in Studio");
+  }
   await expect(page.locator("main")).toHaveAttribute("lang", "en");
   await expect(page.locator("main")).toHaveAttribute("data-theme", "dark");
   await page.goto("/products/G50?with=G50-L&lang=en");
@@ -126,7 +155,7 @@ test("product details compare exact SKUs and distinguish a price change from a s
   }
   await page.goto("/products/G100?lang=en");
   const offerName = await page.getByRole("heading", { level: 1 }).innerText();
-  await page.getByRole("link", { name: "Use this item in Studio · G100" }).click();
+  await page.getByRole("link", { name: "Use in Studio · G100", exact: true }).click();
   await expect(page).toHaveURL(/offer=G100/);
   await expect(page.locator(".product[data-pinned=true]")).toHaveCount(1);
   await expect(page.locator(".product[data-pinned=true] .name")).toContainText(offerName);
@@ -187,7 +216,7 @@ test("catalogue puts buyable variants first and labels sold-out and matching-nam
     await soldOut.click();
     await expect(page).toHaveURL(new RegExp("/products/" + sku("sold-out") + "[?]"));
     await expect(page.locator(".offer-grid").getByText("Out of stock", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Use this item in Studio/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Use in Studio/ })).toHaveCount(0);
   } finally {
     await Promise.all([
       products.deleteMany({ _id: { $in: ids } }),

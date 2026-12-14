@@ -50,6 +50,7 @@ export default async function ProductPage({ params, searchParams }: {
   const vi = lang !== "en";
   const money = priceFormatter(!vi);
   const t = (viText: string, enText: string) => vi ? viText : enText;
+  const studioTitle = t("Phối trong Studio", "Use in Studio");
   const query: Filters = { category, ...preferences({ lang, theme }) };
   const choices = new Map<string, string>();
   for (const item of await categoryProducts(category).toArray()) {
@@ -88,9 +89,9 @@ export default async function ProductPage({ params, searchParams }: {
             <ProductDetailOne key={offer.sku}
               productData={{ image: offer.image, name: (second ? offer.name + " · " : "") + offer.sku, price: money(offer.price) }}
               studio={offer.available && categories.slice(0, 4).includes(category) ? {
-                label: t("Phối trong Studio · ", "Use this item in Studio · ") + offer.sku,
+                label: studioTitle + " · " + offer.sku,
                 href: { pathname: "/", query: { lang: query.lang, theme: query.theme, offer: offer.sku } },
-                title: t("Phối trong Studio", "Use in Studio"),
+                title: studioTitle,
               } : undefined}>
                 <dl>
                   <div><dt>{t("Cửa hàng", "Shop")}</dt><dd>{offer.shop ?? t("Chưa rõ", "Unknown")}</dd></div>
