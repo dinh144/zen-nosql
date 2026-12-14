@@ -1,36 +1,6 @@
 .dir-g {
-  --g-canvas: #171816;
-  --g-surface: #21211e;
-  --g-glass: #21211ef0;
-  --g-raised: #30302a;
-  --g-ink: #fffaf0;
-  --g-muted: #cec8ba;
-  --g-line: #686457;
-  --g-rule: #ffffff24;
-  --g-accent: #fbe58f;
-  --g-on-accent: #27220e;
-  --g-selected: #393321;
-  --g-focus: #fbe58f;
   color: var(--g-ink);
-  color-scheme: dark;
-}
-.dir-g[data-theme=light] {
-  --g-canvas: #e8e2d6;
-  --g-surface: #faf7ed;
-  --g-glass: #faf7edf0;
-  --g-raised: #eee8da;
-  --g-ink: #29261e;
-  --g-muted: #565044;
-  --g-line: #8e816c;
-  --g-rule: #33270f25;
-  --g-accent: #363017;
-  --g-on-accent: #fff4cc;
-  --g-selected: #f2e4b4;
-  --g-focus: #55420d;
-  color-scheme: light;
-}
-.dir-g {
-  --muted: var(--g-muted);
+  --zen-muted: var(--g-muted);
   --g-edge: clamp(16px, 2.6vw, 48px);
   min-height: 100svh;
   background: var(--g-canvas);
@@ -283,7 +253,7 @@
 }
 
 .catalogue-variant { display: grid; grid-template-columns: 1fr auto; gap: 3px 9px; }
-.catalogue-variant small { grid-column: 1 / -1; color: var(--muted); }
+.catalogue-variant small { grid-column: 1 / -1; color: var(--zen-muted); }
 .catalogue-loading span {
   border-radius: 12px;
   height: 110px;
@@ -344,8 +314,8 @@
   font-size: 13px; font-weight: 650; line-height: 1.35;
 }
 .dir-g .zen-order-status:is([data-state=paid], [data-state=shipped]) {
-  color: light-dark(#25543e, #bce7cf); background: light-dark(#e2f0e8, #213b30);
+  color: var(--success-foreground); background: var(--success);
 }
 .dir-g .zen-order-status:is([data-state=cancelled], [data-state=expired]) {
-  color: light-dark(#842e28, #ffc1ba); background: light-dark(#f8e8e5, #462a29);
+  color: var(--destructive); background: var(--destructive-subtle);
 }

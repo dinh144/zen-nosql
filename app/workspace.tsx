@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppearance } from "./theme";
 import Link from "next/link";
 import Image from "next/image";
 import { PrimaryLinks } from "./primary-links";
@@ -50,7 +51,6 @@ export default function Workspace({
   inlineEdits,
   textEdits,
   catalogueQa,
-  initialDark,
   initialLang,
 }: {
   account: Account | null;
@@ -63,7 +63,6 @@ export default function Workspace({
   inlineEdits: boolean;
   textEdits: boolean;
   catalogueQa: boolean;
-  initialDark: boolean;
   initialLang: 0 | 1;
   payment: "paid" | "unverified" | null;
 }) {
@@ -155,7 +154,7 @@ export default function Workspace({
   }, [openSignIn]);
   const [error, setError] = useState(false);
   const [lang, setLang] = useState<number>(initialLang);
-  const [dark, setDark] = useState(initialDark);
+  const { dark, next, setTheme } = useAppearance();
 
   const [labels, setLabels] = useState(true);
   const samplePhoto = useRef<HTMLDivElement>(null);
@@ -845,7 +844,13 @@ export default function Workspace({
                     ? t("Giao diện sáng", "Light theme")
                     : t("Giao diện tối", "Dark theme")
                 }
-                onClick={() => { setDark(!dark); react("theme"); }}
+                onClick={() => {
+                  const url = new URL(location.href);
+                  url.searchParams.set("theme", next);
+                  window.history.replaceState(null, "", url);
+                  setTheme(next);
+                  react("theme");
+                }}
               >
                 {dark ? <Sun /> : <Moon />}
               </button>

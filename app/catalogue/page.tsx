@@ -1,3 +1,5 @@
+import { preferences } from "../navigation";
+import { Scene } from "../theme";
 import { pageTitle } from "../page-title";
 import { connection } from "next/server";
 import Link from "next/link";
@@ -30,7 +32,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
   const vi = lang !== "en";
   const money = priceFormatter(!vi);
   const t = (viText: string, enText: string) => vi ? viText : enText;
-  const query: Filters = { lang: vi ? "vi" : "en", theme: theme === "dark" ? "dark" : "light", category };
+  const query: Filters = { ...preferences({ lang, theme }), category };
   const feature = features[category];
   const names = Map.groupBy(products, ({ name }) => name);
   const cards = products.map(product => {
@@ -47,7 +49,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
     return { ...product, finish, specification, title: title.join(" · ") };
   });
   return (
-    <main className="dir-g" lang={query.lang} data-theme={query.theme} data-view="catalogue">
+    <Scene className="dir-g" lang={query.lang} data-view="catalogue">
       <CatalogueHeader query={query} role={account?.role} />
       <div className="dir-g-shell">
         <div className="dir-g-page-title" data-browsing={account?.role !== "buyer"}>
@@ -107,6 +109,6 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
           </div>
         </section>}
       </div>
-    </main>
+    </Scene>
   );
 }

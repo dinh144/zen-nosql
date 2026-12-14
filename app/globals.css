@@ -1,8 +1,11 @@
-@import "tailwindcss";
+/* Preserve existing element defaults during the control migration. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 * {
   box-sizing: border-box;
@@ -58,23 +61,23 @@ svg {
   min-height: 100svh;
   background: var(--bg);
   color: var(--ink);
-  --btn: var(--accent);
+  --btn: var(--zen-accent);
   --paper: #fff;
-  --tint: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  --tint: color-mix(in srgb, var(--zen-accent) 8%, var(--paper));
   --line: color-mix(in srgb, var(--ink) 17%, transparent);
-  --muted: color-mix(in srgb, var(--ink) 72%, var(--bg));
+  --zen-muted: color-mix(in srgb, var(--ink) 72%, var(--bg));
   --title: inherit;
   --drop: 0 4px 16px #14132112;
 }
 .b {
   --bg: #fff;
   --ink: #111525;
-  --accent: #143cff;
+  --zen-accent: #143cff;
 }
 .b.dark {
   --bg: #101119;
   --ink: #f1f5ff;
-  --accent: #9cb5ff;
+  --zen-accent: #9cb5ff;
   --btn: #2146ed;
   --paper: #1b1e2b;
 }
@@ -95,7 +98,7 @@ h2 {
 p,
 small,
 .limits {
-  color: var(--muted);
+  color: var(--zen-muted);
 }
 small {
   font-weight: 500;
@@ -140,7 +143,7 @@ nav,
 .brand {
   font-size: 36px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--zen-accent);
   letter-spacing: -0.075em;
 }
 .brand svg {
@@ -242,7 +245,7 @@ nav {
 }
 .budget strong {
   font-size: 21px;
-  color: var(--accent);
+  color: var(--zen-accent);
   letter-spacing: -0.03em;
 }
 .control {
@@ -261,7 +264,7 @@ nav {
 }
 .fill {
   height: 100%;
-  background: var(--accent);
+  background: var(--zen-accent);
   border-radius: 12px;
 }
 .thumb {
@@ -284,7 +287,7 @@ nav {
 .boardTitle span {
   font-size: 13px;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--zen-muted);
   gap: 6px;
 }
 .products {
@@ -448,8 +451,8 @@ dialog .buy {
   padding: 14px 16px;
 }
 .b .product[data-pinned="true"] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  border-color: var(--zen-accent);
+  box-shadow: inset 0 0 0 1px var(--zen-accent);
   background: var(--tint);
 }
 .b .offer {
@@ -483,7 +486,7 @@ dialog .buy {
 }
 .b .offer b {
   margin: 0;
-  color: var(--accent);
+  color: var(--zen-accent);
   font-size: 15px;
 }
 .b .checkout {
@@ -493,7 +496,7 @@ dialog .buy {
 .b .total {
   display: block;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--zen-muted);
 }
 .b .total strong {
   display: block;
@@ -504,7 +507,7 @@ dialog .buy {
 }
 .b .thumb {
   background: white;
-  border: 5px solid var(--accent);
+  border: 5px solid var(--zen-accent);
 }
 .b dialog .buy {
   width: 100%;
@@ -564,7 +567,7 @@ dialog .buy {
 }
 .rank span {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--zen-muted);
 }
 .rank img {
   width: 66px;
@@ -581,7 +584,7 @@ dialog .buy {
   align-items: flex-end;
   justify-content: space-around;
   position: relative;
-  color: var(--accent);
+  color: var(--zen-accent);
   background: repeating-linear-gradient(
     to top,
     var(--line) 0 1px,
@@ -591,7 +594,7 @@ dialog .buy {
 .day {
   position: relative;
   width: 8%;
-  background: var(--accent);
+  background: var(--zen-accent);
   border-radius: 6px 6px 0 0;
 }
 .day b,
@@ -607,7 +610,7 @@ dialog .buy {
 }
 .day span {
   bottom: -29px;
-  color: var(--muted);
+  color: var(--zen-muted);
   font-size: 13px;
 }
 .usage {
@@ -618,7 +621,7 @@ dialog .buy {
   --second: #cc8d4a;
 }
 .usage .line span:before {
-  background: var(--accent);
+  background: var(--zen-accent);
 }
 .usage .line:last-child span:before {
   background: var(--second);
@@ -669,7 +672,7 @@ dialog .buy {
   min-width: 90px;
 }
 .b .day:not(:nth-child(6)) {
-  background: color-mix(in srgb, var(--accent) 32%, var(--paper));
+  background: color-mix(in srgb, var(--zen-accent) 32%, var(--paper));
 }
 
 @media (min-width: 901px) and (max-width: 1230px) {
@@ -775,7 +778,7 @@ dialog .buy {
     font-size: 12px;
     line-height: 1.5;
     margin: 5px 0 0;
-    color: var(--muted);
+    color: var(--zen-muted);
     text-wrap: balance;
   }
   .b .photo {
@@ -1011,7 +1014,7 @@ dialog .buy {
   width: 100%;
   min-width: 0;
   padding: 10px;
-  border: 1px solid var(--muted);
+  border: 1px solid var(--zen-muted);
   border-radius: 8px;
   background: var(--paper);
   color: inherit;
@@ -1024,7 +1027,7 @@ dialog .buy {
   min-height: 48px;
 }
 .live :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--zen-accent);
   outline-offset: 2px;
   box-shadow: 0 0 0 3px var(--bg);
 }
@@ -1061,7 +1064,7 @@ dialog .buy {
 }
 .live .link {
   font-weight: 700;
-  color: var(--accent);
+  color: var(--zen-accent);
 }
 .live .board:has(form) {
   overflow: auto;
@@ -1132,7 +1135,7 @@ dialog .buy {
   }
 }
 .live .role {
-  color: var(--accent);
+  color: var(--zen-accent);
   background: var(--tint);
   border-radius: 8px;
   padding: 7px 14px;
@@ -1164,15 +1167,15 @@ dialog .buy {
   border-radius: 8px;
 }
 .live .rail div {
-  background: var(--accent);
+  background: var(--zen-accent);
   height: 10px;
   border-radius: 8px;
 }
 .live .chart .day {
-  background: var(--accent);
+  background: var(--zen-accent);
 }
 .live .chart .day:not(:last-child) {
-  background: color-mix(in srgb, var(--accent) 74%, var(--paper));
+  background: color-mix(in srgb, var(--zen-accent) 74%, var(--paper));
 }
 .live .usage {
   gap: 14px;
@@ -1201,7 +1204,7 @@ dialog .buy {
   z-index: 10;
   top: -200px;
   background: var(--paper);
-  color: var(--accent);
+  color: var(--zen-accent);
   padding: 12px;
 }
 .live .skip:focus {
@@ -1272,39 +1275,6 @@ dialog .buy {
 
 :root {
   --zen-brand: #be553c;
-  --font-sans: "Plus Jakarta Sans Variable", sans-serif;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
 }
 .zen-mark {
   color: var(--zen-brand);
@@ -1424,7 +1394,7 @@ dialog .buy {
   background: color-mix(in srgb, var(--zen-brand) 10%, var(--paper));
 }
 .live .form-hint {
-  color: var(--muted);
+  color: var(--zen-muted);
 }
 .live .uncertain {
   border-color: var(--zen-brand);
@@ -1439,7 +1409,7 @@ dialog .buy {
   width: 100%;
   resize: vertical;
   padding: 10px;
-  border: 1px solid var(--muted);
+  border: 1px solid var(--zen-muted);
   border-radius: 8px;
   background: var(--paper);
   color: inherit;
@@ -1454,7 +1424,7 @@ dialog .buy {
   margin-inline-end: 6px;
   border-radius: 50%;
   background: var(--tint);
-  color: var(--accent);
+  color: var(--zen-accent);
   font-size: 12px;
   font-weight: 800;
 }
@@ -1573,7 +1543,7 @@ body:has(.live dialog[open]) {
   width: 43px;
   height: 43px;
 }
-.live .order-banner p { margin: 1px 0 0; color: var(--muted); }
+.live .order-banner p { margin: 1px 0 0; color: var(--zen-muted); }
 .live .cart-empty { place-items: center; text-align: center; }
 .live .cart-empty p { margin: 4px 0; }
 .live .cart-empty .zen-status { font-size: 17px; font-weight: 800; }
@@ -1610,7 +1580,7 @@ body:has(.live dialog[open]) {
     display: inline-flex;
     align-items: center;
     min-height: 34px;
-    color: var(--accent);
+    color: var(--zen-accent);
     font-weight: 750;
   }
 }
@@ -1627,7 +1597,7 @@ body:has(.live dialog[open]) {
 }
 
 .live {
-  --muted: color-mix(in srgb, var(--ink) 82%, var(--bg));
+  --zen-muted: color-mix(in srgb, var(--ink) 82%, var(--bg));
 }
 .live .uploaded {
   align-self: start;
@@ -1664,7 +1634,7 @@ body:has(.live dialog[open]) {
   text-align: start;
 }
 .live .review-objects [aria-pressed="true"] {
-  border-color: var(--accent);
+  border-color: var(--zen-accent);
   background: var(--tint);
 }
 .live .review-objects .match-number { margin: 0; }
@@ -1803,7 +1773,7 @@ body:has(.live dialog[open]) {
 .set-edit-changes li span,
 .set-edit-ledger small {
   grid-column: 1 / -1;
-  color: var(--muted);
+  color: var(--zen-muted);
 }
 
 .set-edit-changes li span {
@@ -1888,7 +1858,7 @@ body:has(.live dialog[open]) {
 }
 
 .live .set-edit-controls [data-secondary] {
-  color: var(--muted);
+  color: var(--zen-muted);
   font-weight: 600;
 }
 
@@ -1938,9 +1908,102 @@ body:has(.live dialog[open]) {
   white-space: nowrap;
 }
 
+:root {
+  --background: #e8e2d6;
+  --card: #faf7ed;
+  --glass: #faf7edf0;
+  --secondary: #eee8da;
+  --foreground: #29261e;
+  --muted-foreground: #565044;
+  --input: #8e816c;
+  --border: #33270f25;
+  --primary: #363017;
+  --primary-foreground: #fff4cc;
+  --selected: #f2e4b4;
+  --ring: #55420d;
+  --success: #e2f0e8;
+  --success-foreground: #25543e;
+  --destructive: #842e28;
+  --destructive-subtle: #f8e8e5;
+}
+:root.dark {
+  --background: #171816;
+  --card: #21211e;
+  --glass: #21211ef0;
+  --secondary: #30302a;
+  --foreground: #fffaf0;
+  --muted-foreground: #cec8ba;
+  --input: #686457;
+  --border: #ffffff24;
+  --primary: #fbe58f;
+  --primary-foreground: #27220e;
+  --selected: #393321;
+  --ring: #fbe58f;
+  --success: #213b30;
+  --success-foreground: #bce7cf;
+  --destructive: #ffc1ba;
+  --destructive-subtle: #462a29;
+}
+
+:root {
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --chart-1: var(--primary);
+  --chart-2: var(--success-foreground);
+  --chart-3: var(--destructive);
+  --chart-4: var(--muted-foreground);
+  --chart-5: var(--zen-brand);
+  --radius: 12px;
+
+  /* Direction G scenes and portalled controls share the root palette. */
+  --g-canvas: var(--background);
+  --g-surface: var(--card);
+  --g-glass: var(--glass);
+  --g-raised: var(--secondary);
+  --g-ink: var(--foreground);
+  --g-muted: var(--muted-foreground);
+  --g-line: var(--input);
+  --g-rule: var(--border);
+  --g-accent: var(--primary);
+  --g-on-accent: var(--primary-foreground);
+  --g-selected: var(--selected);
+  --g-focus: var(--ring);
+}
+
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: var(--font-sans);
+  --font-sans: "Plus Jakarta Sans Variable", sans-serif;
+  --font-heading: "Plus Jakarta Sans Variable", sans-serif;
+  --font-serif: "Lora Variable", Georgia, serif;
+  --spacing: 4px;
+  --spacing-edge: var(--g-edge);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: var(--radius);
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  --radius-4xl: 32px;
+  --shadow-panel: 0 12px 36px #140f0a32;
+  --shadow-marker: 0 3px 16px #15100766;
+  --shadow-halo: 0 0 0 6px #16100bc2;
+  --color-glass: var(--glass);
+  --color-selected: var(--selected);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-destructive-subtle: var(--destructive-subtle);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -1972,57 +2035,10 @@ body:has(.live dialog[open]) {
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
   body {
     @apply bg-background text-foreground;
-  }
-  html {
-    @apply font-sans;
   }
 }

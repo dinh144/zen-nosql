@@ -1,3 +1,4 @@
+import { Scene } from "./theme";
 import Link from "next/link";
 import Image from "next/image";
 import { QuantityForm, type QuantityAction } from "./cart/quantity-form";
@@ -14,14 +15,14 @@ export function BuyerPage({ params, path, title, children, footer }: {
 }) {
   const query = preferences(params);
   return (
-    <main className="dir-g purchases" data-cart-footer={!!footer} lang={query.lang} data-theme={query.theme}>
+    <Scene className="dir-g purchases" data-cart-footer={!!footer} lang={query.lang}>
       <div className="purchase-wrap">
         <Navigation role="buyer" path={path} params={query} />
         <h1>{title}</h1>
         {children}
       </div>
       {footer}
-    </main>
+    </Scene>
   );
 }
 

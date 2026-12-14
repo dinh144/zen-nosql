@@ -1,5 +1,7 @@
 import { headers } from "next/headers";
 import { Suspense } from "react";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { ZenTheme } from "./theme";
 import RouteFocus from "./route-focus";
 import "@fontsource-variable/lora";
 import "@fontsource-variable/plus-jakarta-sans";
@@ -20,8 +22,13 @@ export const metadata = {
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const lang = (await headers()).get("x-zen-language") === "en" ? "en" : "vi";
   return (
-    <html lang={lang}>
-      <body>{children}<Suspense><RouteFocus /></Suspense></body>
+    <html lang={lang} suppressHydrationWarning>
+      <body>
+        <ZenTheme>
+          <TooltipProvider>{children}</TooltipProvider>
+          <Suspense><RouteFocus /></Suspense>
+        </ZenTheme>
+      </body>
     </html>
   );
 }

@@ -1,4 +1,5 @@
-import { Navigation, requireRole } from "../navigation";
+import { Scene } from "../theme";
+import { Navigation, preferences, requireRole } from "../navigation";
 import { priceFormatter } from "../catalogue/display";
 import "../dir-g.css";
 import "./shop.css";
@@ -8,7 +9,7 @@ export type Params = { lang?: string; theme?: string; sku?: string; page?: strin
 export async function shopContext(params: Params) {
   const account = await requireRole("seller", params);
   const lang = params.lang === "en" ? "en" : "vi";
-  const theme = params.theme === "light" ? "light" : "dark";
+  const { theme } = preferences(params);
   const t = (vi: string, en: string) => lang === "vi" ? vi : en;
   return { id: account._id, t, money: priceFormatter(lang === "en"), lang, theme, query: { lang, theme } };
 }
@@ -20,13 +21,13 @@ export function Shop({ context, name, section, params, children }: {
   params: Params;
   children: React.ReactNode;
 }) {
-  const { t, lang, theme, query } = context;
+  const { t, lang, query } = context;
   const pathname = "/seller/" + section;
   const stock = section === "inventory";
   const title = t("Kho hàng", "Inventory");
   const orders = t("Đơn hàng", "Orders");
   return (
-    <main className="dir-g shop" data-theme={theme} lang={lang}>
+    <Scene className="dir-g shop" lang={lang}>
       <div className="shop-wrap">
         <Navigation role="seller" path={pathname} params={query}
           filters={stock
@@ -38,6 +39,6 @@ export function Shop({ context, name, section, params, children }: {
         </div>
         {children}
       </div>
-    </main>
+    </Scene>
   );
 }
