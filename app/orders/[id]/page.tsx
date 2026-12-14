@@ -45,7 +45,8 @@ export default async function Receipt({ params, searchParams }: {
       <div className="purchase-grid purchase-receipt-grid">
         <section className="purchase-total dir-g-panel">
           {held && !pending ? <div role="status"><h2>{t("Giữ đến", "Held until")} · {localTime(deadline, en)}</h2>
-            <p>{t("Chưa thanh toán", "Payment pending")}</p></div> :
+            <p>{t("Chưa thanh toán. Hết hạn, hệ thống tự động trả hàng về kho.",
+              "Payment pending. When the hold expires, unpaid items automatically return to stock.")}</p></div> :
             <div role="status"><h2>{order.state === "paid" ? t("Đã thanh toán đơn hàng", "Order paid") : stateNames[order.state][en ? 1 : 0]}</h2></div>}
           <p>{t("Mã đơn", "Order number")} · #{id.slice(0, 8)}</p>
           <p>{t("Đặt lúc", "Placed")} · {localTime(order.created, en)}</p>
@@ -53,8 +54,8 @@ export default async function Receipt({ params, searchParams }: {
 
           {pending && <p>{t("Đang kiểm tra trạng thái sau thời hạn giữ hàng.", "Awaiting confirmation after the hold deadline.")}</p>}
           {held && !pending && !stripeReady && <p>{t(
-            "Chưa thể thanh toán trực tuyến cho đơn này.",
-            "Online payment is currently unavailable for this order.")}</p>}
+            "Đơn này chưa hỗ trợ thanh toán trực tuyến.",
+            "Online payment is unavailable for this order.")}</p>}
           {held && !pending && (stripeReady || !order.stripeStarted) && <form action={act}>
             <button className={stripeReady ? "dir-g-button" : "purchase-cancel"}>{stripeReady ? t("Thanh toán thử", "Test checkout") : t("Hủy giữ hàng", "Cancel reservation")}</button>
           </form>}

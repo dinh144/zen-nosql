@@ -129,7 +129,7 @@ test("private recent orders include seeded receipts and support live reservation
     await expect(page.getByText(/Giữ đến/)).toBeVisible();
     await expect(page.locator(".purchase-line")).toContainText("Đèn bàn · " + sku);
     await expect(page.locator(".purchase-line")).not.toContainText(id);
-    await expect(page.getByText("Chưa thể thanh toán trực tuyến cho đơn này.")).toBeVisible();
+    await expect(page.getByText(/Hết hạn, hệ thống tự động trả hàng về kho/)).toBeVisible();
     await capture(page, "/orders/" + id, "receipt");
     await page.getByRole("button", { name: "Hủy giữ hàng" }).click();
     await expect(page.getByRole("status")).toContainText("Đã hủy");
