@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react";
 import { adminReport } from "../../lib/reports";
 import { labels } from "../../lib/model";
 import { priceFormatter } from "../catalogue/display";
+import WeekEnd from "./week-end";
 import Evidence from "./evidence";
 import "../dir-g.css";
 import "./market.css";
@@ -78,13 +79,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <input type="hidden" name="lang" value={lang} />
           <input type="hidden" name="theme" value={theme} />
           <label htmlFor="week-end">{t("Ngày kết thúc tuần báo cáo", "Week ending")}</label>
-          <input id="week-end" type="date" name="end" key={report.end} defaultValue={report.end} max={report.today} required />
-          <label><input type="checkbox" name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn thanh toán thử qua Stripe khỏi doanh thu", "Exclude Stripe test orders from sales")}</label>
+          <WeekEnd key={report.end} end={report.end} today={report.today} en={en} />
+          <label className="market-exclude"><input type="checkbox" name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn thanh toán thử qua Stripe khỏi doanh thu", "Exclude Stripe test orders from sales")}</label>
           <button className="dir-g-button">{t("Xem tuần", "View week")}</button>
-          <a className="market-evidence-link" href={latest + "&end=" + report.today}>{t("Hôm nay", "Today")}</a>
-          {report.selected
-            ? <a className="market-evidence-link" href={latest}>{t("Tuần gần nhất có doanh thu", "Latest week with sales")}</a>
-            : <span>{report.hasLatest ? t("Tuần gần nhất có doanh thu", "Latest week with sales") : t("Chưa có doanh thu · 7 ngày qua", "No sales yet · Last seven days")}</span>}
+          <div className="market-presets">
+            <a className="market-evidence-link" href={latest + "&end=" + report.today}>{t("Hôm nay", "Today")}</a>
+            {report.selected
+              ? <a className="market-evidence-link" href={latest}>{t("Tuần gần nhất có doanh thu", "Latest week with sales")}</a>
+              : <span>{report.hasLatest ? t("Tuần gần nhất có doanh thu", "Latest week with sales") : t("Chưa có doanh thu · 7 ngày qua", "No sales yet · Last seven days")}</span>}
+          </div>
         </form>
         <div className="market-grid">
           <section className="dir-g-panel market-chart">
