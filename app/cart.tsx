@@ -82,9 +82,9 @@ export default function Bag({
       }
     });
   }
-  function paymentButton(id: string) {
+  function paymentButton(id: string, primary = true) {
     return <>
-      <button className="buy" disabled={pending} onClick={() => checkout(id)}>
+      <button className={primary ? "buy" : "link"} disabled={pending} onClick={() => checkout(id)}>
         {t("Thanh toán thử", "Test checkout")}
       </button>
       <p className="studio-g-payment-note">{t("Không thu tiền thật", "You won’t be charged")}</p>
@@ -121,7 +121,8 @@ export default function Bag({
           <ZenMark state="success" />
           <div>
             <strong>{t("Đã giữ bộ sản phẩm cho bạn", "Your set is reserved")}</strong>
-            <p>{t("Thời gian giữ hàng là 45 phút.", "We’ll hold your set for 45 minutes.")}</p>
+              <p>{t("Hết hạn, hệ thống tự động trả hàng về kho nếu bạn chưa thanh toán.",
+                "When the hold expires, unpaid items automatically return to stock.")}</p>
           </div>
         </div>
       )}
@@ -153,24 +154,21 @@ export default function Bag({
             <strong>{t("Tổng cộng", "Total")}</strong>
             <strong>{money(totalPrice(data.lines))}</strong>
           </div>
-          {"revision" in data ? (ready ? paymentButton(data.revision) : (
-            <button
-              className="buy"
-              disabled={pending}
-              onClick={() => checkout(data.revision)}
-            >
-              {t("Giữ hàng ngay", "Reserve this set")}
-            </button>
-          )) : (
+          {"revision" in data ? (
+            <>
+              <Link className="buy" style={{ display: "grid", placeItems: "center", background: "var(--g-accent)", color: "var(--g-on-accent)" }}
+                prefetch={false} href={{ pathname: "/cart", query }}>{t("Mở giỏ hàng", "Open cart")}</Link>
+              <p>{t("Bạn có thể sửa số lượng hoặc bỏ món trong giỏ.", "Change quantities or remove items in the cart.")}</p>
+              {ready ? paymentButton(data.revision, false) : (
+                <button className="link" disabled={pending} onClick={() => checkout(data.revision)}>
+                  {t("Giữ hàng ngay", "Reserve this set")}
+                </button>
+              )}
+            </>
+          ) : (
             data.state === "held" &&
             (ready ? paymentButton(data._id) : (
               <>
-                <p>
-                  {t(
-                    "Bạn chưa bị trừ tiền. Khi hết thời gian giữ hàng, người khác có thể mua các món này.",
-                    "You haven’t been charged. Once the hold expires, others can buy these items.",
-                  )}
-                </p>
                 <button className="buy" onClick={close}>{t("Tiếp tục phối", "Back to Studio")}</button>
                 <button
                   className="link"
@@ -213,9 +211,10 @@ export default function Bag({
           </>}
         </div>
       )}
-      {!pending && <Link className="link" prefetch={false} href={{
-        pathname: data && "state" in data ? "/orders/" + data._id : "/cart", query,
-      }}>{data && "state" in data ? t("Xem chi tiết đơn hàng", "View order details") : t("Mở giỏ hàng", "Open cart")}</Link>}
+      {!pending && data && "state" in data && <Link className="link" prefetch={false}
+        href={{ pathname: "/orders/" + data._id, query }}>{t("Xem chi tiết đơn hàng", "View order details")}</Link>}
+      {!pending && !data && <Link className="link" prefetch={false}
+        href={{ pathname: "/cart", query }}>{t("Mở giỏ hàng", "Open cart")}</Link>}
       {history.length > 0 && (
         <>
           <h3>{t("Đơn gần đây", "Recent orders")}</h3>
