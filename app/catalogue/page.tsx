@@ -48,6 +48,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
             ))}
           </nav>
           {!products.length && <p>{t("Chưa có sản phẩm. Hãy chọn loại khác.", "No products yet. Try a different category.")}</p>}
+          <p className="browse-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
           <div className="browse-grid">
             {products.map((product) => {
               const offer = cheapest(product);

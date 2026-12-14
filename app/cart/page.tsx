@@ -40,6 +40,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
       {params.conflict === "1" && <p role="alert" className="purchase-alert">{t(
         "Giỏ hàng, giá hoặc số lượng có thể đã thay đổi. Kiểm tra lại trước khi đặt hàng.",
         "Your cart, prices or stock may have changed. Review them before trying again.")}</p>}
+      <p className="browse-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
       {cart ? <div className="purchase-grid">
         <PurchaseLines lines={cart.lines} en={en} edit={edit} stock={stock ?? undefined} />
         <section className="purchase-total dir-g-panel">
