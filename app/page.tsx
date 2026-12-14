@@ -28,6 +28,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   const en = lang === "en";
   const returnQuery = new URLSearchParams({ lang: en ? "en" : "vi" });
   if (theme === "light" || theme === "dark") returnQuery.set("theme", theme);
+  if (requestedOffer) returnQuery.set("offer", requestedOffer);
   const returnUrl = "/?" + returnQuery;
   async function login(data: FormData) {
     "use server";

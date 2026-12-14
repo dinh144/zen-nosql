@@ -85,6 +85,7 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
   await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
   await page.locator("[value=register]").click();
+  await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeFocused();
   const request = page.getByRole("textbox", { name: "Nhờ zen chỉnh bộ sản phẩm", exact: true });
   await request.fill("Thêm một cây cảnh vào bộ sản phẩm và đặt ngân sách là 5 triệu đồng.");
   const slider = page.getByRole("slider");
@@ -148,31 +149,31 @@ for (const lang of ["vi", "en"]) {
     await expect(page.getByRole("button", { name: t("Thử lại", "Try again"), exact: true })).toBeVisible();
     await expect(total).toHaveText(initial);
     if (lang === "vi") {
-      let release!: () => void;
-      let started!: () => void;
-      const held = new Promise<void>(resolve => { release = resolve; });
-      const intercepted = new Promise<void>(resolve => { started = resolve; });
-      const holdAction = async (route: import("@playwright/test").Route) => {
-        const action = !!route.request().headers()["next-action"];
-        if (action) {
-          started();
-          await held;
-        }
+      let intercept!: (route: import("@playwright/test").Route) => void;
+      const intercepted = new Promise<import("@playwright/test").Route>(resolve => { intercept = resolve; });
+      await page.route("**/?lang=vi", intercept, { times: 1 });
+      await text.fill("fixture style");
+      await text.dispatchEvent("compositionstart");
+      await text.press("Enter");
+      await text.dispatchEvent("compositionend");
+      await expect(submit).toBeEnabled();
+      await text.fill("fixture style");
+      await text.press("Enter");
+      const route = await intercepted;
+      try {
+        await expect(text).toBeFocused();
+        await expect(text).toHaveJSProperty("readOnly", true);
+        await expect(page.locator(".studio-g-submit-edit")).toBeDisabled();
+        await expect(page.getByRole("status").filter({ hasText: "sửa yêu cầu khi tìm xong" })).toBeVisible();
+        await text.press("x");
+        await expect(text).toHaveValue("fixture style");
+      } finally {
         await route.continue();
-      };
-      await page.route("**/?lang=vi", holdAction);
+      }
+    } else {
       await text.fill("fixture style");
       await submit.click();
-      await intercepted;
-      await text.fill("fixture style revised");
-      release();
-      await expect(submit).toBeEnabled({ timeout: 25000 });
-      await expect(apply).toHaveCount(0);
-      await expect(total).toHaveText(initial);
-      await page.unroute("**/?lang=vi", holdAction);
     }
-    await text.fill("fixture style");
-    await submit.click();
     const plan = page.getByRole("heading", { name: t("Phối lại góc làm việc", "Desk style plan") });
     await expect(plan).toBeFocused({ timeout: 25000 });
     const evidence = page.locator(".desk-plan-evidence");
@@ -322,7 +323,8 @@ for (const lang of ["vi", "en"]) {
       await trigger.click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.locator("li").first()).toBeInViewport();
-      expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+      await dialog.evaluate(async element => { await Promise.all(element.getAnimations().map(animation => animation.finished)); });
+      expect((await new AxeBuilder({ page }).analyze()).violations.map(v => [v.id, v.nodes[0].target, v.nodes[0].failureSummary])).toEqual([]);
       await expect(dialog).toContainText(en ? "Checked every combination" : "Đã kiểm tra mọi cách phối");
       const result = await dialog.innerText();
       console.log(lang, width, result.split("\n").slice(0, 5).join(" "));
@@ -337,3 +339,91 @@ for (const lang of ["vi", "en"]) {
     }
   });
 }
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`rail pin plays only on explicit pinning with motion preference ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion, colorScheme: "dark" });
+    await page.goto("/?lang=en");
+    const pin = page.locator(".products .pin").first();
+    await expect(pin).toHaveAttribute("aria-pressed", "false");
+    await pin.evaluate(button => {
+      const observer = new MutationObserver(records => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (node instanceof SVGSVGElement && node.querySelector("g")) {
+              button.setAttribute("data-plays", String(Number(button.getAttribute("data-plays")) + 1));
+            }
+          }
+        }
+      });
+      observer.observe(button, { childList: true });
+    });
+    await pin.hover();
+    await expect(pin.locator("svg g")).toHaveCount(0);
+    await pin.press("Enter");
+    await expect(pin).toBeFocused();
+    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    if (reducedMotion === "no-preference") {
+      await expect(pin.locator("svg g")).toHaveCSS("transform", /^matrix/);
+    }
+    await expect(pin.locator("svg g")).toHaveCount(0);
+    await expect(pin.locator("svg")).toHaveAttribute("fill", "currentColor");
+    await page.getByRole("slider").press("End");
+    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    await pin.press("Space");
+    await expect(pin).toHaveAttribute("aria-pressed", "false");
+    expect(await pin.getAttribute("data-plays")).toBe(reducedMotion === "reduce" ? null : "1");
+  });
+}
+
+test("trusted Vietnamese IME input submits only on plain Enter", async ({ page, email, browserName }) => {
+  test.skip(browserName !== "chromium", "IME composition requires Chromium CDP");
+  test.skip(process.env.ZEN_TEXT_EDITS !== "1" || process.env.ZEN_E2E_FIXTURE_HAIKU !== "1",
+    "Requires Studio text edits and the local planner fixture");
+  await page.goto("/?lang=vi");
+  await page.getByRole("button", { name: "Đăng nhập để nhờ zen chỉnh bộ sản phẩm" }).click();
+  await page.locator("[name=email]").fill(email);
+  await page.locator("[name=password]").fill(crypto.randomUUID());
+  await page.locator("[value=register]").click();
+  const prompt = page.locator("#set-edit-text");
+  await prompt.focus();
+  const cdp = await page.context().newCDPSession(page);
+  let requests = 0;
+  page.on("request", request => {
+    if (request.headers()["next-action"]) requests++;
+  });
+  // Also count synchronous submissions so a delayed network request cannot mask an early Enter.
+  const observed = await prompt.evaluateHandle(input => {
+    const events = { keys: [] as [number, boolean, boolean, boolean][], submits: 0 };
+    input.addEventListener("keydown", event => {
+      const key = event as KeyboardEvent;
+      if (key.key === "Enter") events.keys.push([key.keyCode, key.isComposing, key.shiftKey, key.isTrusted]);
+    });
+    input.closest("form")!.addEventListener("submit", () => events.submits++);
+    return events;
+  });
+  const confirm = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 229 };
+  const text = "Thêm cây xanh";
+  for (let i = 1; i <= text.length; i++) {
+    await cdp.send("Input.imeSetComposition", { text: text.slice(0, i), selectionStart: i, selectionEnd: i });
+  }
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...confirm });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...confirm });
+  await cdp.send("Input.insertText", { text });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...confirm });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...confirm });
+  await page.keyboard.press("Shift+Enter");
+  await expect(prompt).toHaveValue(text + "\n");
+  expect(await observed.jsonValue()).toEqual({
+    keys: [[229, true, false, true], [229, false, false, true], [13, false, true, true]], submits: 0,
+  });
+  expect(requests).toBe(0);
+
+  const response = page.waitForResponse(r => !!r.request().headers()["next-action"]);
+  await page.keyboard.press("Enter");
+  await (await response).finished();
+  expect(await observed.evaluate(events => events.keys.at(-1))).toEqual([13, false, false, true]);
+  expect(await observed.evaluate(events => events.submits)).toBe(1);
+  expect(requests).toBe(1);
+  await cdp.detach();
+});
