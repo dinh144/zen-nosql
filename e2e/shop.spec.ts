@@ -169,16 +169,21 @@ for (const [user, selector, password] of [
       if (user === "u1") {
         await page.getByLabel("Trang sau").click();
         await expect(page.getByText(/^2 \/ /)).toBeVisible();
-      } else await expect(page.locator(".market-days > div")).toHaveCount(7);
-      await page.getByText("EN", { exact: true }).click();
-      await page.getByLabel(/Dark theme|Light theme/).click();
+      } else {
+        await page.getByText("Xem bảng số liệu theo ngày", { exact: true }).click();
+        const figures = page.getByRole("table", { name: "Đơn đã thanh toán theo ngày" });
+        await expect(figures).toBeVisible();
+        await expect(figures.locator("tbody tr")).toHaveCount(7);
+      }
+      await page.getByRole("link", { name: "EN", exact: true }).click();
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      await page.getByRole("link", { name: /^(Dark|Light) theme$/ }).click();
       await page.setViewportSize({ width: 390, height: 844 });
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(390);
-      expect(
-        (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
-      ).toEqual([]);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map(({ id, nodes }) => [id, nodes.map(node => node.target)])).toEqual([]);
     } finally {
       // Only restore the session if this browser still owns it.
       const cookie = (await page.context().cookies()).find(c => c.name === "zen");

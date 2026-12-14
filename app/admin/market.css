@@ -69,6 +69,7 @@
 .market-kpi [data-slot="kpi-value"] { font-size: clamp(24px, 3vw, 38px); font-weight: 650; }
 .market-divider { margin-block: 16px; }
 .market-sales-chart { width: 100%; height: 154px; margin-top: 8px; }
+.market-sales-data td { color: var(--g-ink); }
 .market-sales-data summary { cursor: pointer; min-height: 44px; align-content: center; color: var(--g-muted); }
 .market-sales-data :is(th, td):last-child { text-align: end; }
 
