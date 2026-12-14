@@ -1,0 +1,42 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { catalogueAnswer } from "../lib/assistant/qa.ts";
+
+const shelf = {
+  _id: "P1041", category: "stand", name: "Kệ", seller: "S1", images: ["/shelf.webp"],
+  attributes: { width: "60 cm", finish: "Thép trắng White steel" },
+  variants: [{ sku: "G1041", price: 600000 }],
+};
+
+vi.mock("../lib/db.ts", () => ({
+  products: { aggregate: () => ({ toArray: async () => [shelf] }) },
+  inventory: { find: () => ({ toArray: async () => [{ _id: "G1041", available: 2 }] }) },
+  sellers: { find: () => ({ toArray: async () => [{ _id: "S1", name: "Shop" }] }) },
+}));
+vi.mock("../lib/ai-usage.ts", () => ({ aiUsageAllowed: async () => true, recordAiUsage: vi.fn() }));
+vi.mock("../lib/embed.ts", () => ({ adc: async () => "fixture", embed: async () => [1] }));
+afterEach(() => vi.unstubAllGlobals());
+
+test("the selector receives both shopper labels and enough room for a shelf specification selection", async () => {
+  const provider = vi.fn(async (_url: string, request: RequestInit) => {
+    const body = JSON.parse(String(request.body));
+    const payload = JSON.parse(body.messages[0].content);
+    expect(payload.evidence[0].attributes.width).toBe("60 cm");
+    expect(payload.category).toEqual({ key: "stand", labels: ["Kệ màn hình", "Monitor shelf"] });
+    // The recorded width-and-finish selection needed 225 output tokens.
+    expect(body.max_tokens).toBeGreaterThanOrEqual(225);
+    return Response.json({ content: [{ type: "text", text: '{"indices":[0]}' }],
+      usage: { input_tokens: 701, output_tokens: 225 } });
+  });
+  vi.stubGlobal("fetch", provider);
+  for (const [question, locale] of [
+    ["What is the width of the monitor shelf?", "en"],
+    ["Show me the width and finish of the monitor shelf.", "en"],
+    ["Kệ màn hình có chiều rộng bao nhiêu?", "vi"],
+  ] as const) {
+    const result = await catalogueAnswer("buyer", "stand", question, locale);
+    expect(result?.citations).toMatchObject([{ attributes: shelf.attributes, variants: shelf.variants }]);
+  }
+  for (const question of ["Monitor shelf width 80 cm", "Monitor shelf load rating 300 kg"]) {
+    expect((await catalogueAnswer("buyer", "stand", question, "en"))?.citations).toEqual([]);
+  }
+});
