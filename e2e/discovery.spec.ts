@@ -24,6 +24,8 @@ async function checkViews(page: Page, path: string, name: string) {
         await expect(page.getByRole("button", { name: "Đăng nhập", exact: true })).not.toBeInViewport();
       }
       if (name === "compare") {
+        const stop = page.locator(".offer-delta a");
+        expect((await stop.boundingBox())!.height).toBeGreaterThanOrEqual(24);
         const prices = page.locator(".offer-grid article strong");
         await expect(prices).toHaveCount(2);
         await expect(prices.last()).toBeInViewport();

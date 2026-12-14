@@ -29,10 +29,23 @@ async function expectPhotoBelowHeading(page: Page, photo: string, width: number)
 
 test("phone sample keeps the header and title clear of the photo markers", async ({ page }) => {
   for (const [width, theme] of phoneViews) {
-    await page.setViewportSize({ width, height: 844 });
+    await page.setViewportSize({ width, height: width === 360 ? 740 : 844 });
     await page.goto("/?theme=" + theme);
     await expect(page.locator(".photo .tag")).toHaveCount(4);
     await expectPhotoBelowHeading(page, ".studio-g-sample-photo .desk", width);
+    const boxes = await page.locator(".photo .tag").evaluateAll(markers => markers.map(marker => {
+      const { left, right, top, bottom } = marker.getBoundingClientRect();
+      return { left, right, top, bottom };
+    }));
+    for (const [index, marker] of boxes.entries()) {
+      expect(marker.right - marker.left).toBeGreaterThanOrEqual(24);
+      expect(marker.bottom - marker.top).toBeGreaterThanOrEqual(24);
+      for (const other of boxes.slice(index + 1)) {
+        expect(marker.right <= other.left || other.right <= marker.left ||
+          marker.bottom <= other.top || other.bottom <= marker.top,
+          `${width}px ${theme}: markers ${JSON.stringify([marker, other])}`).toBe(true);
+      }
+    }
     if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
       path: process.env.ZEN_DISCOVERY_SHOTS + "/studio-" + width + "-" + theme + ".png",
     });

@@ -188,7 +188,7 @@
 .studio-g .budget strong { font-size: 15px; }
 .studio-g .budget .control { height: 26px; touch-action: pan-y; }
 .studio-g .budget .track { background: var(--g-line); }
-.studio-g .budget .thumb { background: var(--g-surface); border-color: var(--g-accent); }
+.studio-g .budget .thumb { width: 26px; height: 26px; background: var(--g-surface); border-color: var(--g-accent); }
 .studio-g .studio-budget-feedback { margin-block: 3px; }
 .app.studio-g .board .products {
   grid-template: none / none;
@@ -324,6 +324,9 @@
   .studio-g .budget { width: 100%; }
   .app.studio-g .board .dir-g-proposal { max-height: none; margin: 10px var(--g-edge); }
   .app.studio-g .board .checkout { border-radius: 0; }
+}
+@media (max-width: 400px) {
+  .app.studio-g .photo:not(.uploaded) .dir-g-marker { width: 32px; height: 32px; }
 }
 @media (max-width: 375px) {
   .studio-g > header .tools button { width: 32px; min-width: 32px; }
@@ -514,8 +517,8 @@
   background: var(--g-surface);
   color: var(--g-ink);
 }
-.studio-g .desk-plan .desk-plan-required { display: flex; align-items: center; gap: 6px; margin-block: 3px; }
-.studio-g .desk-plan .desk-plan-required input { width: auto; min-height: 0; margin: 0; }
+.studio-g .desk-plan .desk-plan-required { display: flex; align-items: center; gap: 8px; min-height: 24px; margin-block: 3px; }
+.studio-g .desk-plan .desk-plan-required input { width: 24px; height: 24px; margin: 0; flex: none; }
 .studio-g .desk-plan .link {
   justify-self: start;
   min-height: 36px;

@@ -9,17 +9,18 @@ import { priceFormatter } from "./catalogue/display";
 import "./dir-g.css";
 import "./purchase.css";
 
-export function BuyerPage({ params, path, title, children }: {
-  params: Preferences; path: string; title: string; children: React.ReactNode;
+export function BuyerPage({ params, path, title, children, footer }: {
+  params: Preferences; path: string; title: string; children: React.ReactNode; footer?: React.ReactNode;
 }) {
   const query = preferences(params);
   return (
-    <main className="dir-g purchases" lang={query.lang} data-theme={query.theme}>
+    <main className="dir-g purchases" data-cart-footer={!!footer} lang={query.lang} data-theme={query.theme}>
       <div className="purchase-wrap">
         <Navigation role="buyer" path={path} params={query} />
         <h1>{title}</h1>
         {children}
       </div>
+      {footer}
     </main>
   );
 }

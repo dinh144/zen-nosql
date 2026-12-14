@@ -12,7 +12,7 @@
 .offer-heading button { min-height: 44px; }
 .offer-delta { margin-bottom: 16px; padding: 14px 20px; background: var(--g-selected); border-radius: 16px; }
 .offer-delta strong { font-size: 16px; }
-.offer-delta a { margin-left: auto; text-decoration: underline; text-underline-offset: 4px; }
+.offer-delta a { display: inline-grid; align-items: center; min-height: 24px; margin-left: auto; text-decoration: underline; text-underline-offset: 4px; }
 .offer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .offer-grid article { padding: clamp(14px, 2vw, 24px); }
 .offer-grid article:only-child {

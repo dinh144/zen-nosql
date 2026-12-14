@@ -23,13 +23,18 @@ test("one reservation follows the buyer, seller and admin and releases the same 
   const [buyer, seller] = accounts;
   const line = { sku, seller: seller.id, name: "Đèn bàn minh họa", category: "lamp" as const,
     qty: 1, price: 490000, image: "/portraits/v1/lamp-butter-yellow-dome.webp" };
-  const layouts = [[390, 844, "light"], [390, 844, "dark"], [1440, 900, "light"], [1440, 900, "dark"]] as const;
+  const layouts = [[360, 740, "light"], [640, 406, "dark"], [1440, 900, "light"], [1440, 900, "dark"]] as const;
   const shots = process.env.ZEN_RESERVATION_SHOTS;
 
   async function check(page: Page, name: string, width: number, theme: string) {
     await expect(page.getByRole("main")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(clientWidth).toBe(width);
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
     expect((await new AxeBuilder({ page }).analyze()).violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
     if (shots) await page.screenshot({ path: shots + "/" + name + "-" + width + "-" + theme + ".png", fullPage: true });
   }
