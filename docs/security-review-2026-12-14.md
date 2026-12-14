@@ -1,38 +1,40 @@
 # Exam demo security review · 14 December 2026
 
-**Hold public sign-off. Use a controlled demo with synthetic accounts, photos and test payments.**
+**Controlled local demo checks passed. Hold public sign-off pending broader coverage and HTTPS verification.**
 
-The scope is commit `93e9e6c`. This is a static inventory of controls and outstanding verification. The priorities below rank preflight work. They do not represent confirmed vulnerabilities. Each check describes an expected defensive outcome. No live requests, database writes, builds, bundle inspections or tests were performed.
+Tested the Next.js production build on HTTP localhost at port 4417. Repeated the checks after rebasing from `93e9e6c` onto `178efe4`. On the final base, TypeScript and the production build passed, Vitest passed 55 tests in 22 files and Playwright passed seven selected tests in 34 seconds. Unit, build and browser runs used the shared heavy lock and nice level 10. No failing P1 or P2 case was observed in this subset. No application code changed.
 
-## P1 · Before sharing the demo publicly
+## P1 · Executed account and session checks
 
-- **Confirm session protection at the deployed HTTPS origin.** `lib/auth.ts:9-17,31-76` checks a token digest and expiry, assigns new registrations the buyer role, rotates the session on login and clears it on logout. The seven-day login cookie uses HttpOnly, SameSite=Lax and a Secure flag derived from forwarded HTTPS. On the actual demo origin, confirm all three flags and verify logout invalidates the session. The short-lived checkout preference cookie at `app/actions.ts:114-117` is separate from authentication.
-- **Verify account isolation with disposable fixtures.** Use a buyer pair and two shops with distinct labelled records. Check each account's rendered data and returned records against its own fixture list. Confirm unrelated inventory and order snapshots remain unchanged. Verify seller and buyer sessions receive no admin evidence. The action and handler inventory below gives the relevant checks.
-- **Verify release artifacts and log redaction.** Source inspection found no NEXT_PUBLIC references in app or lib. Server code uses provider credentials at `lib/assistant/qa.ts:56`. Review the actual client output and retained logs with synthetic canaries before using real credentials. Confirm that tokens, payment data, photos and provider request bodies are absent. The generic reconciliation message at `lib/expire-holds.ts:22` is one example of limited logging, not evidence about framework logs.
+HTTP status is listed only where the test asserted it. A rendered 404 heading or a final URL does not establish the original response code.
 
-## P2 · Before enabling paid services or real photos
+| Case | Result | Observed outcome and source |
+| --- | --- | --- |
+| Registration and subsequent login | Pass | Both produced a buyer with a server session. The zen cookie had HttpOnly, SameSite=Lax, path / and Secure=false on local HTTP. `e2e/session.spec.ts:5-22`, `lib/auth.ts:31-67`. |
+| Logout after each sign-in | Pass | The cookie disappeared and the buyer had neither session nor expiry fields in MongoDB. `e2e/session.spec.ts:15-21`. |
+| Cart | Pass | Anonymous navigation ended at home. A signed-in buyer saw their own cart, stable revision on refresh and conflict handling on a stale quote. `e2e/buyer.spec.ts:70-110`, `tests/purchases.test.ts:31-75`. |
+| Orders and receipt | Pass | A foreign fixture receipt rendered a 404 heading. Two owned orders appeared. The receipt omitted the fixture payment-session marker. Releasing the reservation restored stock to five available and zero held. `e2e/buyer.spec.ts:112-163`. |
+| Scenes and photos | Pass | The foreign scene rendered a 404 heading. The foreign photo returned HTTP 404. Two owned scenes appeared, and reopening the older scene showed its own label. `e2e/buyer.spec.ts:165-203`, `tests/scenes.test.ts:7`. |
+| Seller inventory | Pass | The owner saved eight available with two held. The ownership unit case passed. `e2e/seller.spec.ts:83-121`, `tests/seller-stock.test.ts:8`. |
+| Seller orders | Pass | The shop subtotal was 520,000 VND. The response omitted foreign, buyer and payment-provider markers. `e2e/seller.spec.ts:123-147`. |
+| Admin | Pass | Anonymous and non-admin navigation ended at home. Admin saw seven days, the seller index and the rollback readout. `e2e/admin.spec.ts:13-36`. |
+| Complete principal and action matrix | Not run | Existing buyer, seller and admin fixtures clean up their own records. Only the new session test uses the shared email fixture. No new two-buyer, two-seller matrix, direct probes of every action or role-manipulation attempts were run. |
 
-- **Upload privacy.** `next.config.ts:1` caps server actions at 6 MB. `lib/vision.ts:47-62` limits files to 5,000,000 bytes and 30 million pixels, checks JPEG, PNG or WebP against decoded format, and re-encodes a resized image. `app/actions.ts:18-39` uses a generated UUID, exclusive creation and private file modes. Check that a synthetic tagged image loses GPS and EXIF metadata. Visible personal details remain part of the pixels sent for detection at `lib/vision.ts:64-100`. Use staged images and agree on deletion after the demo.
-- **Payment reconciliation.** `app/stripe/webhook/route.ts:4-17` checks a five-minute timestamp window and an HMAC with constant-time comparison. `lib/stripe.ts:139-151` reconciles checkout state against Stripe. `lib/checkout.ts:53-83,89-115` handles reservation and settlement in transactions. In test mode, confirm repeated delivery leaves one transition and one stock adjustment. Verify an invalid signature leaves the fixture unchanged. `tests/webhook.test.ts:4` covers a retry when lookup is disabled.
-- **Model data and spend.** `lib/ai-usage.ts:4-46` reserves rolling tickets per buyer and operation, twelve per hour each. This is an operation count, not a currency budget. Confirm provider spending limits independently. With the local model fixture, verify rejected admissions cause no provider calls and unsupported selections yield no private or invented evidence. `lib/assistant/qa.ts:10-48,62-85` selects catalogue evidence by index. `app/set-actions.ts:97-134,250-263` scopes scene reads, checks admission and parses proposed commands. Keep account records and secrets out of model inputs.
+## P2 · Input, provider and privacy coverage
 
-## P3 · Deployment hardening and repeatable checks
+| Case | Result | Evidence and limits |
+| --- | --- | --- |
+| Query contracts | Pass for unit cases | Category validation rejected non-scalar and operator-shaped values at `tests/catalogue.test.ts:9`. SKU contract checks passed at `tests/product.test.ts:39`. No live injection sweep was performed. |
+| Upload validation | Pass for unit cases | Disguised upload and invalid geometry cases passed at `tests/vision.test.ts:3-14`. The decoder limits files to 5 MB and 30 million pixels and re-encodes them at `lib/vision.ts:47-62`. UUID storage and file permissions appear at `app/actions.ts:26-39`. EXIF removal was not measured. Use staged photos because visible content goes to the detector. |
+| AI admission | Pass for concurrency | `tests/ai-usage.test.ts:8` checks concurrent reservations. The rolling limit at `lib/ai-usage.ts:4-46` counts operations per buyer. No live model or provider budget check was performed. |
+| Payment | Pass for local tests | Signed event retry coverage at `tests/webhook.test.ts:4` and local reservation tests passed. Signature checks are at `app/stripe/webhook/route.ts:4-17` and reconciliation at `lib/stripe.ts:139-151`. No live Stripe delivery or duplicate-event rehearsal was run. |
+| Client scripts | Pass for scan | Scanned all 29 JavaScript files under .next/static. Zero matches for local .env key names, values at least eight characters long, MongoDB connection strings, Stripe or Anthropic key patterns, session cookies, bearer tokens or email patterns. |
+| Captured browser and server output | Pass for scan | Same scan over the complete second Playwright log including web server output found zero matches. This covers the selected runs only. Unstructured personal details and external log stores were not assessed. |
 
-- **Headers.** `deploy/Caddyfile:3-9` specifies frame-ancestors 'none', nosniff, no-referrer and one day of HSTS. The CSP covers framing only. Confirm the deployed values using the checks in `deploy/smoke.sh:16-18`. Evaluate a broader script policy in report-only mode before enforcing it.
-- **Query contracts.** `lib/model.ts:23-25` validates scalar SKUs using a fixed Unicode pattern excluding slashes. `app/seller/inventory/page.tsx:13-19` checks page and SKU types and bounds. `app/cart/page.tsx:24-36` validates quantity and delegates checkout. Keep regression coverage for non-scalar values, operator-shaped objects, path separators and literal punctuation in supported SKUs. Expect rejection or literal equality according to the field contract, with no unintended writes.
+The fixture session test is in `e2e/session.spec.ts`. Local evidence is in `/tmp/zen-build/security-review/` under unit2, build2 and browser2. The initial quiet run had no server output, so the final run enabled web server diagnostics.
 
-## Authorization inventory
+## P3 · Deployment checklist
 
-| Surface | Source and expected authority |
-| --- | --- |
-| Sign-in and logout | `app/actions.ts:4-9`, `app/navigation.tsx:54` and `lib/auth.ts:9-76` use the current session for logout. |
-| Upload, correct and read photos | `app/actions.ts:18-69` scopes scenes to the buyer. `app/photos/[id]/route.ts:9-21` validates ID shape and checks scene ownership before reading. `app/scenes/page.tsx:12-16` lists buyer scenes. |
-| Inline and text editing, preview check | `app/set-actions.ts:65-81,97-109,266-277` distinguishes the public sample from owned scenes. Text edits and preview checks require a buyer. |
-| Cart, history, reserve and release | `app/actions.ts:88-125` derives the buyer from the session. `app/cart/page.tsx:13-36` rechecks the owner for edits and delegates confirmation. |
-| Orders, receipt and payment return | `app/orders/page.tsx:11-15`, `app/orders/[id]/page.tsx:17-38`, `lib/purchases.ts:30-36` and `app/paid/route.ts:6-22` pass the session buyer to reads and payment verification. Receipt actions delegate to confirm and release. |
-| Shop inventory, reports and orders | `app/seller/shop.tsx:8-13`, `app/seller/inventory/actions.ts:7-12` and `app/actions.ts:128-132` derive the seller ID server-side. `lib/reports.ts:148-163` filters order lines by seller. |
-| Admin | `app/admin/page.tsx:12` and `app/admin/actions.ts:7` separately require admin access. |
-| Catalogue assistant | `app/api/assistant/qa/route.ts:5-36` checks buyer access and limits the request body to 4,096 bytes. |
-| Stripe webhook | `app/stripe/webhook/route.ts:4-17` uses provider authentication independent of browser sessions. |
-
-The release decision should be revisited after deployment checks and fixture results are recorded. Source inspection alone cannot establish the behavior of the deployed proxy, client assets or provider configuration.
+- Confirm HTTPS sets Secure on the session cookie and the trusted proxy supplies the correct scheme.
+- Verify framing policy, nosniff, no-referrer and HSTS at the public origin using `deploy/smoke.sh:16-18`. The CSP in `deploy/Caddyfile:3-9` covers framing only.
+- Verify provider budgets, webhook replay handling in test mode, deployed asset and log redaction, and deletion of staged photos.
