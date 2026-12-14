@@ -20,6 +20,7 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
   await cheaper.first().click();
   await expect(page.locator(".studio-decision-changes")).toContainText(/Nấm.*Trăng.*540\.000/);
   await page.locator(".studio-proposal-details > summary").click();
+  await expect(page.locator(".studio-solver")).toContainText("Đổi lần lượt từng món");
   await expect(changed).toContainText(/Nấm.*790\.000.*Trăng.*250\.000/);
   await expect(page.getByRole("status").filter({ hasText: "Bộ hiện tại chưa đổi." })).toBeVisible();
   await expect(page.getByText("Tổng hiện tại", { exact: true }).locator("..")).toContainText(before);
@@ -212,6 +213,13 @@ for (const lang of ["vi", "en"]) {
     expect(await slots(evidence)).toEqual(changed);
     await expect(page.getByLabel("1 · " + t("Đèn bàn", "Lamp"))).toHaveValue("");
     await page.locator(".studio-proposal-details > summary").click();
+    const solver = page.locator(".studio-solver");
+    await expect(solver).toContainText(t("Tìm chính xác", "Exact search"));
+    await solver.locator("summary").press("Enter");
+    await expect(solver.locator("li").first()).toBeVisible();
+    await expect(solver).toContainText(t("Không đúng màu bắt buộc", "Required finish mismatch"));
+    if (process.env.ZEN_DISCOVERY_SHOTS)
+      await solver.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/decision-" + lang + ".png" });
     await evidence.first().locator("summary").press("Enter");
     await expect(evidence.first()).toContainText(t("Hạng từ khóa / vector văn bản", "Keyword / text-vector rank"));
     await apply.click();

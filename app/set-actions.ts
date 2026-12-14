@@ -1,8 +1,8 @@
 "use server";
 
 import { inventory, products, scenes, sellers } from "../lib/db";
-import { available, solve, totalPrice, type SetSlot, type Offer } from "../lib/match";
-import { swapOffer } from "../lib/set-edits";
+import { available, solvePlan, totalPrice, type SetSlot, type Offer } from "../lib/match";
+import { alternativesFor, requestedSize, swapOffer, type Decision, type Rejection } from "../lib/set-edits";
 import { current } from "../lib/auth";
 import { aiUsageAllowed } from "../lib/ai-usage";
 import { planSetEdit } from "../lib/set-intent-provider";
@@ -89,7 +89,10 @@ export async function editSetInline(input: EditInput) {
     return offer ? [{ ...offer, score: -index }] : [];
   });
   const next = swapOffer(items, alternatives, input.slot, input.mode === "cheaper", input.budget);
-  return next ? { previous: items, next } : null;
+  if (!next) return null;
+  const decision: Decision = { method: "swap", rejections: alternativesFor(next, input.slot, alternatives, input.budget,
+    input.mode === "cheaper" ? items[input.slot].price : undefined) };
+  return { previous: items, next, decision };
 }
 
 type TextEditInput = SetInput & { request: string; sceneId: string | null; candidates: string[][] };
@@ -192,11 +195,14 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
     }
   }
   targets.sort((a, b) => a.slot - b.slot);
+  const rejections: Rejection[] = [];
   if (searches.length) {
     const matched = await retrieve(searches.map(({ index, query }) => ({ ...groups[index], attributes: query })),
       scene?._id, { plannerBuyer: buyer._id, finishes: searches.map(({ finish }) => finish), token });
     for (const [i, { index, finish, required }] of searches.entries()) {
       const current = previous[index];
+      for (const sku of matched.groups[i].soldOut ?? [])
+        rejections.push({ slot: index + 1, sku, reason: "stock" });
       let alternatives = matched.groups[i].offers;
       if (current && finish) {
         alternatives = [current, ...alternatives.filter(item => item.sku !== current.sku)];
@@ -204,8 +210,14 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
           alternatives = alternatives.filter(item => item.sku === current.sku ||
             item.evidence?.finish !== finish || item.price < current.price);
         }
+        if (required) {
+          for (const item of alternatives) {
+            if (item.evidence?.finish !== finish)
+              rejections.push({ slot: index + 1, sku: item.sku, reason: "finish" });
+          }
+          alternatives = alternatives.filter(item => item.evidence?.finish === finish);
+        }
         alternatives = alternatives
-          .filter(item => !required || item.evidence?.finish === finish)
           .map(item => ({
             ...item,
             score: (item.sku === current.sku ? 100 : Math.min(99, item.score)) +
@@ -219,6 +231,18 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
     }
   }
 
+  for (const [index, group] of groups.entries()) {
+    if (locks[index] || groups.some((other, i) => i !== index && other.category === group.category)) continue;
+    const required = requestedSize(group.category, input.request);
+    if (!required) continue;
+    group.offers = group.offers.filter(item => {
+      const actual = item.evidence?.featureValue;
+      if (actual === required) return true;
+      rejections.push({ slot: index + 1, sku: item.sku, reason: "size", actual, required });
+      return false;
+    });
+  }
+
   for (const command of swaps) {
     const i = command.slot - 1;
     const replaced = swapOffer(selected, groups[i].offers, i, command.mode === "cheaper", budget);
@@ -228,20 +252,31 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   }
 
   const unchanged = groups.length === previous.length && commands.every(({ tool }) => tool === "swap");
-  const next = unchanged ? selected : solve(groups, locks, budget);
+  const plan = unchanged ? null : solvePlan(groups, locks, budget);
+  const next = plan?.items ?? selected;
   if (next.length !== groups.length || !available(next) || totalPrice(next) > budget ||
       (!targets.length && budget === input.budget && next.every(({ sku }, i) => sku === previous[i]?.sku))) return null;
   for (const [i, group] of groups.entries()) {
+    const swap = swaps.find(command => command.slot === i + 1);
+    if (!locks[i] || swap) rejections.push(...alternativesFor(next, i, group.offers, budget,
+      swap?.mode === "cheaper" ? previous[i].price : undefined));
     if (!group.offers.some(({ sku }) => sku === next[i].sku)) {
       group.offers = [next[i], ...group.offers].slice(0, 8);
     }
   }
 
+  const decision: Decision = {
+    method: !plan ? "swap" : plan.exact ? "exact" : "heuristic",
+    combinations: plan?.combinations,
+    rejections: rejections.filter((entry, i) =>
+      entry.sku !== next[entry.slot - 1].sku &&
+      rejections.findIndex(other => other.slot === entry.slot && other.sku === entry.sku) === i),
+  };
   const ids = [...new Set(next.filter((item, i) => item.sku !== previous[i]?.sku).map(item => item.seller))];
   const rows = ids.length ? await sellers.find({ _id: { $in: ids } },
     { projection: { name: 1 }, limit: ids.length, maxTimeMS: 2000 }).toArray() : [];
   const shops = Object.fromEntries(rows.map(row => [row._id, row.name]));
-  return { previous, next, groups, budget, targets, planningSlots, otherCommands, shops };
+  return { previous, next, groups, budget, targets, planningSlots, otherCommands, shops, decision };
 }
 
 function revisedCommands(revised: { targets: DeskTarget[]; budget: number; otherCommands: SetCommand[] }, slots: PlanningSlot[], maxBudget: number): SetCommand[] | null {

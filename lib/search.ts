@@ -88,16 +88,18 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
   const stock = new Map(
     (
       await inventory
-        .find({ _id: { $in: skus }, available: { $gt: 0 } })
+        .find({ _id: { $in: skus }, ...(withEvidence ? {} : { available: { $gt: 0 } }) })
         .toArray()
     ).map((v) => [v._id, v.available]),
   );
+  const soldOut = new Set<string>();
   const unique = new Map<string, Offer>();
   const looks = new Map<string, string>();
   for (const p of rows) {
     if (p.category !== slot.category) continue;
     for (const v of p.variants) {
       const available = stock.get(v.sku);
+      if (available === 0 && soldOut.size < 3) soldOut.add(v.sku);
       if (!available || unique.has(v.sku)) continue;
       looks.set(v.sku, portrait(p) ?? p.images[0]);
       unique.set(v.sku, {
@@ -113,6 +115,7 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
       });
     }
   }
+  const stockEvidence = soldOut.size ? { soldOut: [...soldOut] } : {};
   const all = [...unique.values()];
   // Prefer the first ranked representative of each appearance, while retaining
   // the original ranks and cheap offers for the solver and same-look swaps.
@@ -129,7 +132,7 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
     const distinct = [...new Map(all.filter(item => item.evidence?.finish !== finish)
       .map(item => [item.evidence?.finish, item] as const).reverse()).values()].reverse();
     const cheap = [...all].sort((a, b) => a.price - b.price).slice(0, 2);
-    return { ...slot, offers: [...new Set([...matching.slice(0, 3), ...(cheapest ? [cheapest] : []), ...distinct.slice(0, 2), ...cheap, ...all])].slice(0, 8) };
+    return { ...slot, ...stockEvidence, offers: [...new Set([...matching.slice(0, 3), ...(cheapest ? [cheapest] : []), ...distinct.slice(0, 2), ...cheap, ...all])].slice(0, 8) };
   }
   const seenFinishes = new Set<string>();
   const finishes = representatives.filter(item => {
@@ -141,7 +144,7 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
   const offers = [...new Set([...finishes, ...representatives, ...all])].slice(0, 6);
   for (const item of all.sort((a, b) => a.price - b.price))
     if (!offers.includes(item) && offers.length < 8) offers.push(item);
-  return { ...slot, offers };
+  return { ...slot, ...stockEvidence, offers };
 }
 export async function example(sku?: string) {
   const picked = sku ? await products.findOne({ "variants.sku": sku, category: { $in: categories.slice(0, 4) } },

@@ -20,7 +20,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { solve, totalPrice, type Offer, type SetSlot } from "../lib/match";
-import { swapOffer } from "../lib/set-edits";
+import { swapOffer, type Decision } from "../lib/set-edits";
 import { UserRound } from "lucide-react";
 import Overview from "./report";
 import type { Report } from "../lib/reports";
@@ -204,7 +204,7 @@ export default function Workspace({
   const money = priceFormatter(!!lang);
   type EditState = { slots: SetSlot[]; pins: typeof pins; budget: number; items: Offer[] };
   const [edited, setEdited] = useState<(EditState & { undo: EditState | null }) | null>(null);
-  const [preview, setPreview] = useState<{ previous: Offer[]; next: Offer[]; groups?: SetSlot[]; budget?: number; version: number; quick?: boolean;
+  const [preview, setPreview] = useState<{ decision: Decision; previous: Offer[]; next: Offer[]; groups?: SetSlot[]; budget?: number; version: number; quick?: boolean;
     shops?: Record<string, string>; targets?: DeskTarget[]; planningSlots?: PlanningSlot[]; otherCommands?: SetCommand[] } | null>(null);
   const [brief, setBrief] = useState<DeskTarget[]>([]);
   const [trayHeight, setTrayHeight] = useState<number>();
@@ -453,7 +453,6 @@ export default function Workspace({
     item.sku === appliedFrom[index]?.sku ? [] : [{ item, previous: appliedFrom[index], index }]) : [];
   const singleSwap = appliedChanges.length === 1 && appliedChanges[0].previous ? appliedChanges[0] : null;
   const appliedSaving = appliedFrom ? totalPrice(appliedFrom) - total : 0;
-  const quickSwap = suggested || preview?.quick;
   const comparison = changed.length > 0 && (
     <ul className="set-edit-changes studio-g-changes" aria-label={t("Món thay đổi", "Changed items")}>
       {changed.map(({ item, previous, index }) => (
@@ -1089,8 +1088,35 @@ export default function Workspace({
                           </div>
                         </details>
                       )}
-                      {!quickSwap && comparison && <details className="studio-proposal-details">
+                      {proposal && <details className="studio-proposal-details">
                         <summary>{t("Chi tiết từng món", "Item details")}</summary>
+                        <div className="studio-solver">
+                          <strong>{proposal.decision.method === "swap"
+                            ? t("Đổi lần lượt từng món", "Sequential swap")
+                            : proposal.decision.method === "exact"
+                              ? t("Tìm chính xác trong danh sách rút gọn", "Exact search within the shortlist")
+                              : t("Tìm gần đúng, ưu tiên điểm rồi giảm chi phí", "Heuristic search with budget repair")}</strong>
+                          {proposal.decision.combinations !== undefined && <p>
+                            {proposal.decision.combinations.toLocaleString(lang ? "en-GB" : "vi-VN")}
+                            {t(" tổ hợp sau khi cố định các món cần giữ. Tìm chính xác đến 4.096 tổ hợp.",
+                              " combinations after locks. Exact search up to 4,096 combinations.")}
+                          </p>}
+                          {proposal.decision.rejections.length > 0 && <details>
+                            <summary>{t("Các phương án khác", "Other candidates")} · {proposal.decision.rejections.length}</summary>
+                            <p>{t("Kiểm tra từng lựa chọn khi giữ nguyên các món khác. Tối đa ba mã hết hàng từ mỗi lượt tìm.",
+                              "Each swap keeps the other items fixed. Up to three sold-out SKUs per search.")}</p>
+                            <ul>{proposal.decision.rejections.map(({ slot, sku, reason, excess, actual, required }) =>
+                              <li key={slot + ":" + sku}>
+                                <b>{slot} · {names[proposal.next[slot - 1].category][lang]} · {sku}</b>
+                                <span>{reason === "stock" ? t("Không đủ hàng", "Insufficient stock")
+                                  : reason === "budget" ? t("Vượt ngân sách ", "Over budget by ") + money(excess!)
+                                  : reason === "size" ? (actual ? t("Sai kích thước", "Wrong size") : t("Thiếu kích thước", "Size unavailable")) + " · " + (actual ?? "—") + " / " + required
+                                  : reason === "finish" ? t("Không đúng màu bắt buộc", "Required finish mismatch")
+                                  : reason === "price" ? t("Không rẻ hơn", "No saving")
+                                  : t("Đủ hàng và trong ngân sách", "In stock and within budget")}</span>
+                              </li>)}</ul>
+                          </details>}
+                        </div>
                         {comparison}
                       </details>}
                       </div>

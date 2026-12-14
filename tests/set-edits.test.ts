@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { swapOffer } from "../lib/set-edits";
+import { alternativesFor, requestedSize, swapOffer } from "../lib/set-edits";
 import type { Offer, SetSlot } from "../lib/match";
 import { searchEvidence } from "../lib/search";
 
@@ -33,6 +33,21 @@ import { checkTextPreview, editSetInline, editSetText } from "../app/set-actions
 const offer = (sku: string, price: number, available = 1): Offer => ({
   sku, price, available, category: "lamp", seller: "seller", image: "/lamp.webp",
   qty: 1, score: 1, name: "Lamp",
+});
+
+test("rejections check the whole proposed set, including shared stock and the exact budget boundary", () => {
+  const choices = [offer("held", 10), offer("out", 30, 0), offer("high", 51), offer("fits", 50)];
+  expect(alternativesFor([offer("held", 10), offer("chosen", 20)], 1, choices, 60)).toEqual([
+    { slot: 2, sku: "held", reason: "stock" },
+    { slot: 2, sku: "out", reason: "stock" },
+    { slot: 2, sku: "high", reason: "budget", excess: 1 },
+    { slot: 2, sku: "fits", reason: "alternative" },
+  ]);
+  expect(requestedSize("stand", "Oak, width 60 cm")).toBe("60 cm");
+  expect(requestedSize("desk", "Gỗ sồi, sâu 80 cm")).toBe("80 cm");
+  expect(requestedSize("desk", "width 60 cm")).toBeUndefined();
+  expect(requestedSize("stand", "width 60 cm or 80 cm")).toBeUndefined();
+  expect(requestedSize("stand", "under 60 cm")).toBeUndefined();
 });
 
 test("swaps only the chosen item, rechecks duplicates, and reports no fit", () => {
@@ -133,9 +148,34 @@ test("text replacement skips an over-budget new look and keeps an affordable alt
     planner.mockResolvedValue([swap]);
     const input = { request: "Replace the lamp", sceneId: null, budget: 1000000,
       selected: ["G20"], pinned: [false], candidates: [["G20", "G80", "G90"]] };
-    expect((await editSetText(input))?.next[0].sku).toBe("G80");
+    const result = await editSetText(input);
+    expect(result?.next[0].sku).toBe("G80");
+    expect(result?.decision.method).toBe("swap");
+    expect(result?.decision.rejections).toContainEqual({ slot: 1, sku: "G90", reason: "budget", excess: 100000 });
     planner.mockResolvedValue([swap, { tool: "set_budget", budget: 1100000 }]);
     expect((await editSetText(input))?.next[0].sku).toBe("G90");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test("an explicit shelf width only admits the right size and reports the excluded SKU", async () => {
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    current.mockResolvedValue({ _id: "buyer" });
+    const rows = ["old", "wide", "fits"].map((sku, i) => ({
+      _id: sku, name: "Shelf", category: "stand", seller: "seller", images: ["/stand.webp"],
+      attributes: { finish: "oak", width: i === 2 ? "60 cm" : "80 cm" }, variants: [{ sku, price: 400000 }],
+    }));
+    findProducts.mockReturnValue({ toArray: async () => rows });
+    findStock.mockReturnValue({ toArray: async () => rows.map(({ _id }) => ({ _id, available: 1 })) });
+    planner.mockResolvedValue([{ tool: "swap", slot: 1, mode: "replace" }]);
+    const result = await editSetText({ request: "Replace my shelf, width 60 cm.", sceneId: null, budget: 1000000,
+      selected: ["old"], pinned: [false], candidates: [["old", "wide", "fits"]] });
+    expect(result?.next[0].sku).toBe("fits");
+    expect(result?.decision.rejections).toContainEqual({
+      slot: 1, sku: "wide", reason: "size", actual: "80 cm", required: "60 cm",
+    });
   } finally {
     vi.unstubAllEnvs();
   }
@@ -214,7 +254,7 @@ test("whole-desk targets are batched, preserve pins and reject wrong-finish back
     ]);
     retrieve.mockClear();
     retrieve.mockImplementation(async (slots: SetSlot[]) => ({ groups: slots.map(slot => ({
-      ...slot, offers: slot.category === "lamp" ? [cheap, white] : [oak],
+      ...slot, soldOut: ["sold"], offers: slot.category === "lamp" ? [cheap, white] : [oak],
     })) }));
     const input = { request: "warmer and lighter", sceneId: null, budget: 3000000,
       selected: ["lamp", "stand", "pin"], pinned: [false, false, true],
@@ -228,6 +268,9 @@ test("whole-desk targets are batched, preserve pins and reject wrong-finish back
     expect(result?.next.map(item => item.sku)).toEqual(["white", "oak", "pin"]);
     expect(result?.next[0].evidence).toMatchObject({ words: 2, visual: 1 });
     expect(result?.groups[0].offers.map(item => item.sku)).not.toContain("cheap");
+    expect(result?.decision.method).toBe("exact");
+    expect(result?.decision.rejections).toContainEqual({ slot: 1, sku: "cheap", reason: "finish" });
+    expect(result?.decision.rejections).toContainEqual({ slot: 1, sku: "sold", reason: "stock" });
     const update = { targets: [{ slot: 1, finish: null, required: false },
       { slot: 2, finish: "Gỗ sồi", required: true }], budget: 2500000, otherCommands: [] };
     quota.mockResolvedValueOnce(false);
