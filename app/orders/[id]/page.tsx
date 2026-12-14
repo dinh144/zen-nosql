@@ -61,7 +61,7 @@ export default async function Receipt({ params, searchParams }: {
           <p>{t("Đặt lúc", "Placed")} · {localTime(order.created, en)}</p>
           <strong>{money(order.total)}</strong>
 
-          {pending && <p>{t("Đang kiểm tra trạng thái sau thời hạn giữ hàng.", "Awaiting confirmation after the hold deadline.")}</p>}
+          {pending && <p>{t("Đã đến hạn giữ hàng. Hệ thống đang kiểm tra trạng thái đơn hàng.", "The reservation deadline has passed. We’re checking your order status.")}</p>}
           {held && !pending && stripeReady && <p>{(mode === "wait" ? stripeWait : stripeNotice)[en ? 1 : 0]}</p>}
           {held && !pending && !stripeReady && <p>{t(
             "Đơn này chưa hỗ trợ thanh toán trực tuyến.",

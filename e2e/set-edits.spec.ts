@@ -219,10 +219,10 @@ for (const lang of ["vi", "en"]) {
     await expect(page.getByLabel("1 · " + t("Đèn bàn", "Lamp"))).toHaveValue("");
     await page.locator(".studio-proposal-details > summary").click();
     const solver = page.locator(".studio-solver");
-    await expect(solver).toContainText(t("Tìm chính xác", "Exact search"));
+    await expect(solver).toContainText(t("Đã kiểm tra mọi cách phối", "Checked every combination"));
     await solver.locator("summary").press("Enter");
     await expect(solver.locator("li").first()).toBeVisible();
-    await expect(solver).toContainText(t("Không đúng màu bắt buộc", "Required finish mismatch"));
+    await expect(solver).toContainText(t("Không đúng màu yêu cầu", "Different from the requested finish"));
     if (process.env.ZEN_DISCOVERY_SHOTS)
       await solver.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/decision-" + lang + ".png" });
     await evidence.first().locator("summary").press("Enter");
