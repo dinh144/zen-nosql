@@ -322,6 +322,7 @@ for (const lang of ["vi", "en"]) {
       await trigger.click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.locator("li").first()).toBeInViewport();
+      expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
       await expect(dialog).toContainText(en ? "Checked every combination" : "Đã kiểm tra mọi cách phối");
       const result = await dialog.innerText();
       console.log(lang, width, result.split("\n").slice(0, 5).join(" "));
