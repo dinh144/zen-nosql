@@ -169,6 +169,12 @@ for (const lang of ["vi", "en"]) {
     await page.getByRole("button", { name: t("Đóng xem trước", "Close item preview") }).click();
     await expect(evidence.first().getByRole("button", { name: /trên ảnh|on photo/ })).toBeFocused();
     await expect(page.getByText(t("Tổng hiện tại", "Current total"), { exact: true }).locator("..")).toContainText(initial);
+    const currentRemaining = page.locator(".studio-budget-feedback strong");
+    const proposedRemaining = page.getByText(t("Còn lại nếu áp dụng", "Remaining if applied"), { exact: true }).locator("..");
+    await expect(currentRemaining).toContainText(t("Còn lại (hiện tại)", "Remaining now"));
+    await expect(proposedRemaining.locator("dd")).not.toHaveText(
+      (await currentRemaining.innerText()).replace(t("Còn lại (hiện tại) ", "Remaining now "), ""),
+    );
     await expect(page.locator("[data-zen-buy-set]")).toHaveCount(0);
     await expect(page.locator(".desk-plan")).not.toHaveAttribute("open", "");
     await page.locator(".desk-plan > summary").click();

@@ -640,7 +640,7 @@ export default function Workspace({
       </div>
       {(inlineEdits || textEdits) && items.length > 0 && total <= budget && (
         <p className="studio-budget-feedback">
-          <strong>{t("Còn ", "Remaining ")}{money(budget - total)}</strong>
+          <strong>{proposal ? t("Còn lại (hiện tại) ", "Remaining now ") : t("Còn ", "Remaining ")}{money(budget - total)}</strong>
           {budgetStatus && <span>{budgetStatus === "same"
             ? t(" · Đã đổi ngân sách, các món vẫn giữ nguyên", " · Budget changed, set unchanged")
             : t(" · Đã chọn lại các món theo ngân sách mới", " · Set updated for this budget")}</span>}
@@ -977,7 +977,7 @@ export default function Workspace({
                         <dl className="set-edit-ledger" aria-live="polite">
                           <div><dt>{t("Tổng hiện tại", "Current total")}</dt><dd>{money(total)}</dd></div>
                           <div><dt>{t("Tổng đề xuất", "Proposed total")}</dt><dd>{money(proposedTotal)}</dd></div>
-                          <div><dt>{t("Còn trong ngân sách", "Budget remaining")}</dt><dd>{money(proposedBudget - proposedTotal)}</dd></div>
+                          <div><dt>{t("Còn lại nếu áp dụng", "Remaining if applied")}</dt><dd>{money(proposedBudget - proposedTotal)}</dd></div>
                         </dl>
                         {proposal.targets?.length ? <ul className="desk-plan-summary">
                           {proposal.next.map((item, index) => <li key={index}>
