@@ -46,6 +46,7 @@ test("Studio applies the system palette before hydration and restores focus afte
   await modal.locator("[name=password]").fill("invalid-password");
   await modal.locator("[value=login]").click();
   await expect(modal.getByRole("alert")).toBeVisible();
+  await expect(modal.getByLabel("Email")).toBeFocused();
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(modal).toBeHidden();

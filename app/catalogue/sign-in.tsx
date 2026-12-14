@@ -1,29 +1,42 @@
 "use client";
 
 import { Button } from "../../components/ui/button";
-import { useActionState, useRef } from "react";
+import { useActionState, useRef, useState } from "react";
 import { signIn } from "../actions";
 import type { Filters } from "./header";
 
 export default function CatalogueSignIn({ lang, theme, secondary = false }: Filters & { secondary?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const t = (vi: string, english: string) => lang === "vi" ? vi : english;
-  const [error, submit, pending] = useActionState(async (_: boolean, data: FormData) => {
+  const [error, setError] = useState(false);
+  const [, submit, pending] = useActionState(async (_: void, data: FormData) => {
     const account = await signIn(data);
-    if (!account) return true;
+    if (!account) {
+      setError(true);
+      dialog.current?.querySelector("input")?.focus();
+      return;
+    }
     // Setting the session cookie refreshes the current catalogue or comparison.
     if (account.role !== "buyer") location.assign("/?" + new URLSearchParams({ lang, theme }));
-    return false;
-  }, false);
+    else requestAnimationFrame(() => {
+      const heading = document.querySelector<HTMLElement>("main h1");
+      if (heading && !document.querySelector("dialog[open]")) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    });
+  }, undefined);
   return (
     <>
       <Button variant="zen" type="button" className={secondary ? "browse-secondary-signin" : "dir-g-button"} onClick={(event) => {
         event.currentTarget.focus({ preventScroll: true });
+        setError(false);
         dialog.current?.showModal();
       }}>
         {t("Đăng nhập", "Sign in")}
       </Button>
-      <dialog ref={dialog} className="browse-login" aria-labelledby="browse-login-title" onClick={(event) => {
+      <dialog ref={dialog} className="browse-login" aria-labelledby="browse-login-title"
+        onCancel={event => { if (pending) event.preventDefault(); }} onClick={(event) => {
         if (pending || event.target !== event.currentTarget) return;
         // Both the backdrop and the dialog padding target the dialog itself.
         const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
@@ -33,7 +46,7 @@ export default function CatalogueSignIn({ lang, theme, secondary = false }: Filt
       }}>
         <div className="browse-heading">
           <h2 id="browse-login-title">{t("Đăng nhập", "Sign in")}</h2>
-          <Button variant="zen" type="button" onClick={() => dialog.current?.close()}>{t("Đóng", "Close")}</Button>
+          <Button variant="zen" type="button" disabled={pending} onClick={() => dialog.current?.close()}>{t("Đóng", "Close")}</Button>
         </div>
         <form action={submit}>
           <label>Email<input name="email" type="email" autoComplete="username" required maxLength={254} /></label>

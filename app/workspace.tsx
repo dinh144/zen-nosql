@@ -1255,7 +1255,10 @@ export default function Workspace({
                 const result = await signIn(data);
                 if (!result && instance !== loginInstance.current) return;
                 setError(!result);
-                if (!result) react("blocked");
+                if (!result) {
+                  credentials.setFocus("email");
+                  react("blocked");
+                }
                 if (result) {
                   loginTrigger.current = accountButton.current;
                   setUser(result);

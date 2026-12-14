@@ -49,6 +49,35 @@ test.describe("guest sign-in dialog", () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 800 } });
 
   for (const path of ["/catalogue", "/products/G0"]) {
+    test(`pending sign-in keeps the current dialog on ${path}`, async ({ page }) => {
+      await page.goto(path + "?lang=en");
+      const trigger = page.getByRole("button", { name: "Sign in", exact: true });
+      await trigger.click();
+      const modal = page.getByRole("dialog");
+      await modal.getByLabel("Email").fill("invalid@example.test");
+      await modal.getByLabel("Password").fill("invalid-password");
+      const hold = Promise.withResolvers<import("@playwright/test").Route>();
+      await page.route(page.url(), hold.resolve, { times: 1 });
+      await modal.getByRole("button", { name: "Sign in" }).click();
+      const route = await hold.promise;
+      try {
+        await expect(modal.getByRole("button", { name: "Close" })).toBeDisabled();
+        await page.touchscreen.tap(2, 40);
+        await page.keyboard.press("Escape");
+        await expect(modal).toBeVisible();
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      } finally {
+        await route.continue();
+      }
+      await expect(modal.getByRole("alert")).toBeVisible();
+      await expect(modal.getByLabel("Email")).toBeFocused();
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+      await trigger.press("Enter");
+      await expect(modal.getByRole("alert")).toHaveCount(0);
+    });
+
     test(`backdrop tap and Escape return focus on ${path}`, async ({ page }) => {
       await page.goto(path + "?lang=vi&theme=light");
       const trigger = page.getByRole("button", { name: "Đăng nhập", exact: true });
@@ -82,6 +111,7 @@ test("signing in keeps the comparison and the selected catalogue category", asyn
   await dialog.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
   await expect(page).toHaveURL(comparison);
+  await expect(page.locator("main h1")).toBeFocused();
   await expect(page.locator(".offer-grid h2")).toHaveText([/ · G50$/, / · G50-L$/]);
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page.getByRole("button", { name: "Đăng nhập", exact: true })).toBeVisible();
@@ -93,6 +123,7 @@ test("signing in keeps the comparison and the selected catalogue category", asyn
   await dialog.getByRole("button", { name: "Sign in" }).click();
   await expect(page.locator(".catalogue-question-category")).toContainText("Monitor shelf");
   await expect(page).toHaveURL(catalogue);
+  await expect(page.locator("main h1")).toBeFocused();
 });
 
 test("guest can browse indexed categories and retain language and theme", async ({ page }) => {
