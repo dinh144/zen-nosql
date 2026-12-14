@@ -176,7 +176,8 @@ for (const lang of ["vi", "en"]) {
     await expect(cues.first()).toHaveAttribute("aria-pressed", "true");
     await expect(row).toHaveAttribute("aria-pressed", "true");
     const close = page.getByRole("button", { name: t("Đóng xem trước", "Close item preview") });
-    await close.click();
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(row).toBeFocused();
     await cues.first().click();
     await expect(row).toHaveAttribute("aria-pressed", "true");
