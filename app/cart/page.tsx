@@ -1,15 +1,21 @@
+import { pageTitle } from "../page-title";
+import type { QuantityAction } from "./quantity-form";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cartFor, cartStock, requote } from "../../lib/purchases";
 import { stripeReady } from "../../lib/stripe";
 import { holdDuration } from "../../lib/hold-duration";
-import { validSku } from "../../lib/model";
 import { totalPrice } from "../../lib/match";
 import { confirm } from "../actions";
 import { preferences, requireRole, type Preferences } from "../navigation";
 import { BuyerPage, PurchaseLines, StudioLink } from "../purchase";
 import { priceFormatter } from "../catalogue/display";
 
-export default async function CartPage({ searchParams }: { searchParams: Promise<Preferences & { conflict?: string; line?: string; updated?: string }> }) {
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+  return pageTitle(await searchParams, "Giỏ hàng", "Cart");
+}
+
+export default async function CartPage({ searchParams }: { searchParams: Promise<Preferences & { conflict?: string }> }) {
   const params = await searchParams;
   const buyer = await requireRole("buyer", params);
   const query = preferences(params);
@@ -23,21 +29,25 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const units = cart?.lines.reduce((count, line) => count + line.qty, 0) ?? 0;
   const stock = cart && await cartStock(cart.lines);
   const blocked = cart?.lines.some((line) => (stock?.get(line.sku) ?? 0) < line.qty);
-  async function edit(sku: string, form: FormData) {
+  async function edit(sku: string, _previous: Parameters<QuantityAction>[0], form: FormData) {
     "use server";
     const owner = await requireRole("buyer", query);
+    const money = priceFormatter(query.lang === "en");
+    const t = (vi: string, english: string) => query.lang === "en" ? english : vi;
     const action = form.get("action");
     const quantity = form.get("qty");
     const ok = revision && (action === "remove" ||
       (action === "update" && typeof quantity === "string" && /^[1-9]\d*$/.test(quantity))) &&
       await requote(owner._id, revision, sku, action === "remove" ? "0" : String(quantity));
-    const next = new URLSearchParams(query);
-    if (ok) next.set("updated", "1");
-    else {
-      next.set("conflict", "1");
-      if (validSku(sku)) next.set("line", sku);
-    }
-    redirect("/cart?" + next);
+    if (action === "remove") redirect("/cart?" + new URLSearchParams(query) + (ok ? "" : "&conflict=1"));
+    revalidatePath("/cart");
+    const updated = ok ? await cartFor(owner._id) : null;
+    const line = updated?.lines.find(line => line.sku === sku);
+    return updated && line
+      ? { ok: true, message: t(`${line.name}: đã cập nhật số lượng thành ${line.qty}. Tổng giỏ hàng ${money(totalPrice(updated.lines))}.`,
+          `${line.name}: quantity updated to ${line.qty}. Cart total ${money(totalPrice(updated.lines))}.`) }
+      : { ok: false, message: t("Chưa cập nhật được món này. Kiểm tra số lượng còn bán và số lượng đã nhập.",
+          "Couldn’t update this item. Check the available stock and quantity.") };
   }
   async function checkout() {
     "use server";
@@ -58,9 +68,6 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           <p>{t(`${units} món`, `${units} ${units === 1 ? "item" : "items"}`)}</p>
           <h2>{t("Tổng cộng", "Total")}</h2>
           <strong>{total}</strong>
-          <span className="purchase-announcement" role="status">
-            {params.updated === "1" && t(`Đã cập nhật giỏ hàng. Tổng cộng ${total}`, `Cart updated. Total ${total}`)}
-          </span>
           {blocked ? <p role="alert">{t("Bỏ món không còn bán hoặc giảm số lượng trước khi đặt hàng.",
             "Remove unavailable items or reduce quantities before checkout.")}</p> : <p>{stripeReady ? t("Thanh toán thử qua Stripe. Không thu tiền thật.", "Stripe test checkout. You won’t be charged.")
             : t(`Giữ hàng ${holdTime} · Chưa cần thanh toán`, `Reserve for ${holdTime} · No payment required`)}</p>}
@@ -74,7 +81,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           </form>
           <StudioLink params={query} />
         </section>
-        <PurchaseLines lines={cart.lines} en={en} edit={edit} stock={stock ?? undefined} conflictSku={params.conflict === "1" && validSku(params.line) ? params.line : undefined} />
+        <PurchaseLines lines={cart.lines} en={en} edit={edit} stock={stock ?? undefined} />
       </div> : <section className="purchase-total dir-g-panel">
         <h2>{t("Giỏ hàng đang trống", "Your cart is empty")}</h2>
         <p>{t("Chọn một bộ sản phẩm trong Studio rồi thêm vào giỏ.", "Choose a set in Studio and add it to your cart.")}</p>

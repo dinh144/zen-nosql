@@ -170,6 +170,9 @@ for (const lang of ["vi", "en"]) {
     const row = page.locator(".studio-decision-changes").getByRole("button", { name: /trên ảnh|on photo/ }).first();
     const cues = page.locator(".photo .tag[data-proposal-cue=true]");
     await expect(cues).toHaveCount(2);
+    const proposedName = (await row.innerText()).split(" → ").at(-1)?.split(/[+−]/)[0].trim();
+    expect(proposedName).toBeTruthy();
+    await expect(cues.first()).toHaveAccessibleName(new RegExp(proposedName!));
     await expect(cues.first()).toContainText(t("Đề xuất", "Proposed"));
     await expect(text).toHaveCount(0);
     await row.press("Enter");

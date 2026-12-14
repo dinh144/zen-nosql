@@ -32,6 +32,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       const evidence = page.locator(".market-readout");
       await expect(evidence).toContainText("lines.seller_1_created_-1", { timeout: 15000 });
       await expect(evidence).toContainText("Đã hoàn tác");
+      await expect(page.getByRole("button", { name: "Chạy lại" })).toBeFocused();
       await expect(evidence).toContainText("Trước → trong giao dịch → sau hoàn tác");
       await expect(page.getByText(/Quan sát lúc/)).toBeVisible();
       for (const width of [1440, 390]) {

@@ -21,7 +21,7 @@ export default function Editor({
   onError: () => void;
   active: number;
   onSelect: (index: number) => void;
-  onSave: (scene: Scene, groups: SetSlot[], hybrid: boolean) => void;
+  onSave: (scene: Scene, groups: SetSlot[], hybrid: boolean, removed?: Scene["slots"][number]["category"]) => void;
   onSample: () => void;
 }) {
   const t = (vi: string, en: string) => (lang ? en : vi);
@@ -45,7 +45,7 @@ export default function Editor({
         const selected = remove !== undefined && remove < active ? active - 1 : active;
         const next = Math.max(0, Math.min(selected, updated.scene.slots.length - 1));
         onSelect(next);
-        onSave(updated.scene, updated.groups, updated.hybrid);
+        onSave(updated.scene, updated.groups, updated.hybrid, remove === undefined ? undefined : scene.slots[remove].category);
         if (remove !== undefined) requestAnimationFrame(() => {
           (document.getElementById("offer-" + next) ??
             document.querySelector<HTMLButtonElement>(".studio-g-set .boardTitle button"))?.focus();

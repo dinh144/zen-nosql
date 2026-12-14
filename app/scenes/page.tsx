@@ -1,3 +1,4 @@
+import { pageTitle } from "../page-title";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { labels } from "../../lib/model";
@@ -6,6 +7,10 @@ import { preferences, requireRole, type Preferences } from "../navigation";
 import { BuyerPage, StudioLink } from "../purchase";
 import { localTime } from "../order-states";
 import "./scenes.css";
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+  return pageTitle(await searchParams, "Ảnh của tôi", "My desk photos");
+}
 
 export default async function Scenes({ searchParams }: { searchParams: Promise<Preferences> }) {
   const params = await searchParams;

@@ -1,5 +1,7 @@
+import { pageTitle } from "../../page-title";
 import { connection } from "next/server";
 import Link from "next/link";
+import Form from "next/form";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { qaEnabled } from "../../../lib/assistant/qa-contract";
@@ -13,6 +15,15 @@ import { attribute, attributeLabels, priceFormatter } from "../../catalogue/disp
 import "../../dir-g.css";
 import "../../catalogue/browse.css";
 import "./product.css";
+
+export async function generateMetadata({ params, searchParams }: {
+  params: Promise<{ sku: string }>; searchParams: Promise<{ lang?: string; with?: string }>;
+}) {
+  const [{ sku }, query] = await Promise.all([params, searchParams]);
+  const code = typeof sku === "string" ? sku.slice(0, 64) : "";
+  const title = query.with ? ["So sánh sản phẩm", "Compare offers"] : ["Sản phẩm", "Product"];
+  return pageTitle(query, title[0] + " " + code, title[1] + " " + code);
+}
 
 export default async function ProductPage({ params, searchParams }: {
   params: Promise<{ sku: string }>;
@@ -100,7 +111,7 @@ export default async function ProductPage({ params, searchParams }: {
           ))}
         </div>
         <div className="offer-heading offer-comparison-form">
-          {choices.size > 0 && <form action={path}>
+          {choices.size > 0 && <Form action={path}>
             <input type="hidden" name="lang" value={query.lang} />
             <input type="hidden" name="theme" value={query.theme} />
             <label htmlFor="peer">{t("Chọn hoặc nhập mã cùng loại", "Choose or enter a SKU from this category")}</label>
@@ -110,7 +121,7 @@ export default async function ProductPage({ params, searchParams }: {
               {[...choices].map(([code, name]) => <option key={code} value={code}>{name}</option>)}
             </datalist>
             <button className="dir-g-button">{t("So sánh", "Compare")}</button>
-          </form>}
+          </Form>}
         </div>
         {second && first.image === second.image && <p className="browse-note">{t("Hai mã dùng chung ảnh minh họa.", "Both offers use the same sample image.")}</p>}
         <p className="browse-note">{t(

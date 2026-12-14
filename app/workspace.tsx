@@ -71,6 +71,7 @@ export default function Workspace({
   const [hybrid, setHybrid] = useState(false);
   const [scene, setScene] = useState(latest);
   const [editing, setEditing] = useState(!!latest);
+  const [removedLabel, setRemovedLabel] = useState<{ category: Offer["category"]; remaining: number } | null>(null);
   const [activeSlot, setActiveSlot] = useState(0);
   const [previewMarker, setPreviewMarker] = useState<number | null>(null);
   const previewTrigger = useRef<HTMLButtonElement>(null);
@@ -127,6 +128,7 @@ export default function Workspace({
     try {
       const result = await upload(form);
       if (result) {
+        setRemovedLabel(null);
         setScene(result);
         invalidatePreview();
         setEdited(null);
@@ -352,6 +354,7 @@ export default function Workspace({
   }
 
   function useSample() {
+    setRemovedLabel(null);
     invalidatePreview();
     setEdited(null);
     setBudget(value => Math.min(value, 5000000));
@@ -432,7 +435,7 @@ export default function Workspace({
   const changed = compared?.next.flatMap((item, index) =>
     item.sku === compared.previous[index]?.sku ? [] : [{ item, previous: compared.previous[index], index }]
   ) ?? [];
-  const markerChange = (index: number) => preview && changed.some(change => change.index === index);
+  const markerChange = (index: number) => preview && changed.find(change => change.index === index);
   const markerCount = scene?.slots.length ?? samplePins.length;
   const selectedChange = changed.find(change => previewMarker === change.index);
   function showChange(index: number, trigger: HTMLButtonElement) {
@@ -562,7 +565,7 @@ export default function Workspace({
               >
                 <span className="tag-index">{i + 1}</span>{" "}
                 <span className="tag-name">{names[category][lang]}</span>
-                {markerChange(i) && <span className="studio-marker-cue">{proposalCue}</span>}
+                {markerChange(i) && <span className="studio-marker-cue">{proposalCue}<span className="visually-hidden"> · {markerChange(i)?.item.name}</span></span>}
               </button>
             ))}
         </div>
@@ -616,7 +619,7 @@ export default function Workspace({
               onClick={event => markerChange(i) ? showChange(i, event.currentTarget) : toggle(i)}
             >
               <span>{i + 1}</span>
-              {markerChange(i) && <span className="studio-marker-cue">{proposalCue}</span>}
+              {markerChange(i) && <span className="studio-marker-cue">{proposalCue}<span className="visually-hidden"> · {markerChange(i)?.item.name}</span></span>}
             </button>
           ))}
         </div>
@@ -882,6 +885,12 @@ export default function Workspace({
                 </button>
               )}
             </div>
+            <p className="visually-hidden" role="status" aria-atomic="true">
+              {removedLabel && (removedLabel.remaining
+                ? t(`Đã bỏ nhãn ${names[removedLabel.category][lang]}. Còn ${removedLabel.remaining} nhãn.`,
+                    `Removed ${names[removedLabel.category][lang]}. ${removedLabel.remaining} remaining.`)
+                : t("Đã bỏ nhãn cuối cùng. Ảnh này không còn nhãn.", "Last label removed. No labels remain on this photo."))}
+            </p>
             <div className="board">
               {scene && editing ? (
                 <div className="studio-g-review dir-g-proposal" id="photo-review" tabIndex={-1}>
@@ -894,7 +903,8 @@ export default function Workspace({
                     onLoading={setMatching}
                     onSample={useSample}
                     onError={() => react("error")}
-                    onSave={(s, groups, fused) => {
+                    onSave={(s, groups, fused, removed) => {
+                      setRemovedLabel(removed ? { category: removed, remaining: s.slots.length } : null);
                       invalidatePreview();
                       setEdited(null);
                       setSlots(groups);

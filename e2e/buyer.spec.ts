@@ -95,11 +95,16 @@ test("buyer cart is private, priced by shop and stable on refresh", async ({ pag
   await expect(page.locator(".purchase-line")).toHaveCount(4);
   const first = page.locator(".purchase-item").first();
   await first.getByRole("spinbutton").fill("2");
-  await first.getByRole("button", { name: "Cập nhật" }).click();
+  const update = first.getByRole("button", { name: "Cập nhật" });
+  await update.press("Enter");
+  await expect(update).toBeFocused();
+  const announcement = first.getByRole("status");
+  await expect(announcement).toContainText("đã cập nhật số lượng thành 2");
+  await expect(announcement).toContainText(await page.locator(".purchase-cart-summary > strong").innerText());
   await expect.poll(async () => (await carts.findOne({ _id: buyer }))?.lines[0].qty).toBe(2);
   const updated = (await carts.findOne({ _id: buyer }))!;
   const total = updated.lines.reduce((amount, line) => amount + line.price * line.qty, 0);
-  await expect(page.getByRole("status")).toContainText(total.toLocaleString("vi-VN"));
+  await expect(announcement).toContainText(total.toLocaleString("vi-VN"));
   await expect(page.locator(".purchase-reserve-total")).toContainText(total.toLocaleString("vi-VN"));
   await expect(page.locator(".purchase-reserve-total")).toContainText("45 phút");
   await carts.updateOne({ _id: buyer }, { $set: { revision: crypto.randomUUID() } });
@@ -247,6 +252,7 @@ test("a buyer can remove a mistaken label and rematch with one keyboard action",
     await expect(page.locator(".products .product")).toHaveCount(2, { timeout: 20000 });
     await expect(page.locator(".photo .tag")).toHaveCount(2);
     await expect(page.locator("#offer-0")).toBeFocused();
+    await expect(page.getByRole("status").filter({ hasText: "Đã bỏ nhãn Kệ màn hình. Còn 2 nhãn." })).toHaveCount(1);
     await expect(page.locator(".products")).not.toContainText("Kệ màn hình");
     expect((await scenes.findOne({ _id: id }))?.slots).toEqual([{ ...slots[0], attributes: "Đèn cam" }, slots[2]]);
     await page.goto("/?scene=" + id + "&lang=en");
@@ -255,6 +261,7 @@ test("a buyer can remove a mistaken label and rematch with one keyboard action",
     await page.getByRole("button", { name: "Edit labels" }).click();
     await editor.getByRole("button", { name: "Remove item 1 · Keyboard" }).press("Space");
     await expect(page.locator(".photo .tag")).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Last label removed. No labels remain on this photo." })).toHaveCount(1);
     await expect(page.locator("[data-zen-buy-set]")).toBeDisabled();
     expect((await scenes.findOne({ _id: id }))?.slots).toEqual([]);
     await page.reload();
