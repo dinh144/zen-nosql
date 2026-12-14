@@ -67,3 +67,16 @@
   }
   .purchase-stock { scroll-margin-bottom: 82px; }
 }
+
+.purchase-reserve-total { display: none; }
+@media (max-width: 820px) {
+  .purchase-cart-grid { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .purchase-cart-summary .purchase-reserve {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  }
+  .purchase-reserve-total { display: block; }
+  .purchase-reserve-total strong { font-size: 17px; }
+  .purchase-stock, .purchases .purchase-stock :is(input, button) {
+    scroll-margin-bottom: calc(94px + env(safe-area-inset-bottom));
+  }
+}

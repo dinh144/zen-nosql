@@ -4,7 +4,7 @@ import { useActionState, useRef } from "react";
 import { signIn } from "../actions";
 import type { Filters } from "./header";
 
-export default function CatalogueSignIn({ lang, theme }: Filters) {
+export default function CatalogueSignIn({ lang, theme, secondary = false }: Filters & { secondary?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const t = (vi: string, english: string) => lang === "vi" ? vi : english;
   const [error, submit, pending] = useActionState(async (_: boolean, data: FormData) => {
@@ -16,7 +16,7 @@ export default function CatalogueSignIn({ lang, theme }: Filters) {
   }, false);
   return (
     <>
-      <button className="dir-g-button" onClick={() => dialog.current?.showModal()}>
+      <button className={secondary ? "browse-secondary-signin" : "dir-g-button"} onClick={() => dialog.current?.showModal()}>
         {t("Đăng nhập", "Sign in")}
       </button>
       <dialog ref={dialog} className="browse-login" aria-labelledby="browse-login-title">

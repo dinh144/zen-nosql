@@ -35,20 +35,15 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
     <main className="dir-g" lang={query.lang} data-theme={query.theme} data-view="catalogue">
       <CatalogueHeader query={query} role={account?.role} />
       <div className="dir-g-shell">
-        <div className="dir-g-page-title">
+        <div className="dir-g-page-title" data-browsing={account?.role !== "buyer"}>
           <h1>{t("Khám phá sản phẩm", "Browse products")}</h1>
           <p>{t("Tra cứu giá, mã sản phẩm và thông số trong danh mục của zen.", "Look up prices, SKUs and specifications in the zen catalogue.")}</p>
         </div>
-        <section className="browse-ask" aria-labelledby="browse-ask-title">
+        {account?.role === "buyer" && <section className="browse-ask" aria-labelledby="browse-ask-title">
           <h2 id="browse-ask-title">{t("Hỏi về sản phẩm", "Ask about products")}</h2>
-          {account?.role === "buyer" ? <CatalogueQuestion theme={query.theme} key={category} category={category} locale={query.lang} />
-            : <div className="browse-signin">
-              <p>{t("Bạn có thể xem danh mục ngay. Để đặt câu hỏi, hãy đăng nhập bằng tài khoản người mua.",
-                "Browse freely. Sign in as a buyer to ask a question.")}</p>
-              <CatalogueSignIn {...query} />
-            </div>}
-        </section>
-        <section className="browse" id="browse" aria-labelledby="browse-title">
+          <CatalogueQuestion theme={query.theme} key={category} category={category} locale={query.lang} />
+        </section>}
+        <section className="browse" data-browsing={account?.role !== "buyer"} id="browse" aria-labelledby="browse-title">
           <div className="browse-heading">
             <h2 id="browse-title">{t("Danh mục", "Catalogue")}</h2>
             <span>{t("Giá từ thấp đến cao", "Lowest price first")}</span>
@@ -62,7 +57,6 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
             ))}
           </nav>
           {!products.length && <p>{t("Chưa có sản phẩm. Hãy chọn loại khác.", "No products yet. Try a different category.")}</p>}
-          <p className="browse-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
           <div className="browse-grid">
             {products.map((product) => {
               const offer = cheapest(product);
@@ -78,11 +72,20 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
               );
             })}
           </div>
+          <p className="browse-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
           <p className="browse-note">{t(
             "MongoDB · Tối đa 12 sản phẩm theo chỉ mục loại và giá. Xem từng mã để kiểm tra số lượng còn lại.",
             "MongoDB · Up to 12 products using the category and price index. Open a SKU to check current stock.",
           )}</p>
         </section>
+        {account?.role !== "buyer" && <section className="browse-ask browse-ask-guest dir-g-panel" aria-labelledby="browse-ask-title">
+          <h2 id="browse-ask-title">{t("Hỏi về sản phẩm", "Ask about products")}</h2>
+          <div className="browse-signin">
+            <p>{t("Bạn có thể xem danh mục ngay. Để đặt câu hỏi, hãy đăng nhập bằng tài khoản người mua.",
+              "Browse freely. Sign in as a buyer to ask a question.")}</p>
+            <CatalogueSignIn {...query} />
+          </div>
+        </section>}
       </div>
     </main>
   );
