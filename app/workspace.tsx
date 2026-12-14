@@ -20,6 +20,7 @@ import { Suggestion } from "@/components/ai-elements/suggestion";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { z } from "zod";
 import { photoFileInput, textPlanInput } from "../lib/forms/studio";
+import { Pin as AnimatedPin, animations as pinAnimations } from "@/components/animate-ui/icons/pin";
 import { MotionConfig } from "motion/react";
 import {
   Sparkles,
@@ -469,11 +470,22 @@ export default function Workspace({
   }
 
   const total = totalPrice(items);
-  const toggle = (index: number) => {
+  const [pinMotion, setPinMotion] = useState<{ index: number; selection: typeof pins } | null>(null);
+  useEffect(() => {
+    if (!pinMotion) return;
+    // Return to the original Lucide geometry once the one-shot animation settles.
+    const duration = pinAnimations.default.group.animate.transition.duration;
+    const timer = window.setTimeout(() => setPinMotion(null), duration * 1000);
+    return () => window.clearTimeout(timer);
+  }, [pinMotion]);
+  const toggle = (index: number, railClick = false) => {
     invalidatePreview();
     const nextPins = slots.map((_, i) => (index === i ? (pins[i] ? null : items[i]) : pins[i] ?? null));
     if (edited?.undo && edited.slots === slots && edited.pins === pins && edited.budget === budget) {
       setEdited({ ...edited, pins: nextPins, items: solve(slots, nextPins, budget) });
+    }
+    if (railClick && nextPins[index] && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setPinMotion({ index, selection: nextPins });
     }
     setPins(nextPins);
   };
@@ -762,9 +774,11 @@ export default function Workspace({
           aria-pressed={!!pins[i]}
           aria-label={pinText(i)}
           disabled={!items.length && !pins[i]}
-          onClick={() => toggle(i)}
+          onClick={() => toggle(i, true)}
         >
-          <Pin size={17} fill={pins[i] ? "currentColor" : "none"} />
+          {pinMotion?.index === i && pinMotion.selection === pins
+            ? <AnimatedPin size={17} aria-hidden="true" fill="currentColor" animate />
+            : <Pin size={17} fill={pins[i] ? "currentColor" : "none"} />}
         </Button>
       </div>
     );
