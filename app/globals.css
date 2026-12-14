@@ -1441,7 +1441,7 @@ dialog .buy {
   .live fieldset {
     grid-template-columns: minmax(0, 1fr);
   }
-  .live dialog[open] {
+  .live.studio-g dialog[open], .live dialog[open] {
     position: fixed;
     inset: auto 0 0;
     width: 100%;

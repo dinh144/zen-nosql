@@ -13,8 +13,11 @@ import { client, db, users, orders, carts, scenes, products, sellers, inventory,
 const instant = "2026-12-14T05:00:00Z";
 const base = "http://127.0.0.1:4487";
 const [, , out, reference] = process.argv;
+const studioOnly = process.env.BASELINE_STUDIO === "1";
+// Authenticated local replicas share the same explicit loopback and database checks.
+const localUri = process.env.MONGODB_URI?.replace(/^mongodb:\/\/[^/\s@]+@/, "mongodb://");
 if (db.databaseName !== "goc_e2e" || process.env.ZEN_TEST_DB !== "goc_e2e" ||
-    !/^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\/goc_e2e(\?|$)/.test(process.env.MONGODB_URI))
+    !/^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\/goc_e2e(\?|$)/.test(localUri))
   throw Error("Explicit local goc_e2e URI, MONGODB_DB and ZEN_TEST_DB required");
 
 // Preload only in this run's local server. Use a known catalogue vector for Vertex.
@@ -164,29 +167,32 @@ async function capture(page, lang, width, theme, changes) {
     await find("[value=login]").click();
     await find("#signin-error").waitFor();
     await shot("guest-login-invalid", "Invalid credentials");
-    await visit("/catalogue");
-    await shot("guest-catalogue", "Browse");
-    await visit("/products/G0");
-    await shot("guest-product", "G0");
-    await visit("/products/G0?with=G4");
-    await shot("guest-compare", "G0 and G4");
-
+    if (!studioOnly) {
+      await visit("/catalogue");
+      await shot("guest-catalogue", "Browse");
+      await visit("/products/G0");
+      await shot("guest-product", "G0");
+      await visit("/products/G0?with=G4");
+      await shot("guest-compare", "G0 and G4");
+    }
     await login("buyer", buyer);
-    await visit("/catalogue?category=mouse");
-    await shot("buyer-catalogue", "Mouse grid");
-    const citations = [];
-    for (const product of await products.find({ category: "mouse" }).sort({ _id: 1 }).limit(2).toArray()) {
-      const { _id, category, attributes, name, images, variants } = product;
-      const { sku, price } = variants[0];
-      const { available } = await inventory.findOne({ _id: sku });
-      citations.push({ _id, category, attributes, name, image: images[0], seller: (await sellers.findOne({ _id: product.seller })).name,
-        variants: [{ sku, price, available }] });
+    if (!studioOnly) {
+      await visit("/catalogue?category=mouse");
+      await shot("buyer-catalogue", "Mouse grid");
+      const citations = [];
+      for (const product of await products.find({ category: "mouse" }).sort({ _id: 1 }).limit(2).toArray()) {
+        const { _id, category, attributes, name, images, variants } = product;
+        const { sku, price } = variants[0];
+        const { available } = await inventory.findOne({ _id: sku });
+        citations.push({ _id, category, attributes, name, image: images[0], seller: (await sellers.findOne({ _id: product.seller })).name,
+          variants: [{ sku, price, available }] });
     }
     await page.route("**/api/assistant/qa", route => route.fulfill({ json: { citations, answer: "", hybrid: false } }));
     await find(".catalogue-query textarea").fill(en ? "Mouse prices and SKUs?" : "Giá và mã sản phẩm của chuột?");
     await find(".catalogue-query button").click();
     await find(".dir-g-answer details > summary").click();
     await shot("buyer-catalogue-answered", "Answer with sources open", ".dir-g-answer");
+    }
     await visit("/");
     await find("[data-zen-photo-ready=true]").waitFor({ state: "attached" });
     await find("#set-edit-text").waitFor();
@@ -210,21 +216,23 @@ async function capture(page, lang, width, theme, changes) {
     await find("[data-zen-buy-set]").click();
     await expect(find("dialog[open]")).toContainText("UTC+7");
     await shot("buyer-stripe-handoff", "Set added before test checkout");
-    await visit("/cart");
-    await find(".purchase-cart-summary").waitFor();
-    await shot("buyer-cart", "Cart summary");
-    await visit("/orders");
-    await shot("buyer-orders-empty", "No orders");
-    const id = "b0123456-1234-4000-8000-123456789abc";
-    const { lines } = await carts.findOne({ _id: buyer });
-    await orders.insertOne({ _id: id, buyer, lines, state: "shipped", created: new Date("2026-12-01T02:00Z"),
-      total: lines.reduce((sum, item) => sum + item.price * item.qty, 0) });
-    await visit("/orders");
-    await shot("buyer-orders", "Shipped order");
-    await visit("/orders/" + id);
-    await shot("buyer-receipt", "Shipped receipt");
-    await find(".purchase-total summary").click();
-    await shot("buyer-receipt-expanded", "Full receipt ID");
+    if (!studioOnly) {
+      await visit("/cart");
+      await find(".purchase-cart-summary").waitFor();
+      await shot("buyer-cart", "Cart summary");
+      await visit("/orders");
+      await shot("buyer-orders-empty", "No orders");
+      const id = "b0123456-1234-4000-8000-123456789abc";
+      const { lines } = await carts.findOne({ _id: buyer });
+      await orders.insertOne({ _id: id, buyer, lines, state: "shipped", created: new Date("2026-12-01T02:00Z"),
+        total: lines.reduce((sum, item) => sum + item.price * item.qty, 0) });
+      await visit("/orders");
+      await shot("buyer-orders", "Shipped order");
+      await visit("/orders/" + id);
+      await shot("buyer-receipt", "Shipped receipt");
+      await find(".purchase-total summary").click();
+      await shot("buyer-receipt-expanded", "Full receipt ID");
+    }
     await visit("/");
     await find("[data-zen-photo-ready=true]").waitFor({ state: "attached" });
     await find("input[type=file]").setInputFiles("public/desk.webp");
@@ -237,6 +245,7 @@ async function capture(page, lang, width, theme, changes) {
     await find(".studio-g-review [role=alert]").waitFor();
     await shot("buyer-upload-recovery", "Search failure and retry", ".studio-g-review");
 
+    if (studioOnly) return;
     await login("seller", "U3");
     await visit("/seller/inventory");
     await shot("seller-inventory", "Stock list");

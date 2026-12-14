@@ -722,3 +722,16 @@
 .studio-g .studio-solver li { display: grid; gap: 2px; border-top: 1px solid var(--g-rule); margin-top: 8px; padding-top: 8px; }
 .studio-g .studio-solver p, .studio-g .studio-solver li span { color: var(--g-muted); }
 .studio-g .studio-proposal-details .studio-g-changes { margin-top: 0; }
+
+.studio-backdrop { position: fixed; inset: 0; z-index: 80; background: #100d1477; backdrop-filter: blur(5px); }
+.studio-g dialog[data-slot="dialog-content"] {
+  position: fixed; inset: 0; z-index: 81; margin: auto; height: fit-content;
+  max-height: 92dvh; overflow: auto; outline: none;
+}
+.studio-g .studio-dialog-title { font-size: 25px; font-weight: bold; }
+.studio-no-script {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; gap: 16px;
+  background: var(--card); color: var(--foreground);
+}
+.studio-no-script label { display: grid; gap: 4px; }
+.studio-no-script button { padding: 12px; background: var(--primary); color: var(--primary-foreground); }

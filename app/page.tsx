@@ -5,7 +5,7 @@ import { example } from "../lib/search";
 import { ownedScene } from "../lib/scene-library";
 import { orders } from "../lib/db";
 import { validSku } from "../lib/model";
-import { current } from "../lib/auth";
+import { authenticate, current } from "../lib/auth";
 import { qaEnabled } from "../lib/assistant/qa-contract";
 import Workspace from "./workspace";
 import { pageTitle } from "./page-title";
@@ -14,9 +14,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return { ...pageTitle(await searchParams, "Studio", "Studio"), title: "zen · Studio" };
 }
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ scene?: string; offer?: string; signIn?: string; payment?: string | string[]; theme?: string; lang?: string }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ scene?: string; offer?: string; signIn?: string; invalid?: string; payment?: string | string[]; theme?: string; lang?: string }> }) {
   const account = await current();
-  const { payment, theme, lang, scene, offer, signIn } = await searchParams;
+  const { payment, theme, lang, scene, offer, signIn, invalid } = await searchParams;
   const paid = account?.role === "buyer" && typeof payment === "string" &&
     /^[a-f0-9-]{36}$/.test(payment) &&
     await orders.findOne({ _id: payment, buyer: account._id, state: "paid" }, { projection: { _id: 1 } });
@@ -25,7 +25,26 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   if (scene !== undefined && !latest) notFound();
   const requestedOffer = !latest && validSku(offer) ? offer : undefined;
   const sample = await example(requestedOffer);
-  return (
+  const en = lang === "en";
+  const returnQuery = new URLSearchParams({ lang: en ? "en" : "vi" });
+  if (theme === "light" || theme === "dark") returnQuery.set("theme", theme);
+  const returnUrl = "/?" + returnQuery;
+  async function login(data: FormData) {
+    "use server";
+    const result = await authenticate(data);
+    redirect(result ? returnUrl : returnUrl + "&invalid=1");
+  }
+
+  return <>
+    {!account && <noscript>
+      <form action={login} className="studio-no-script">
+        <label>Email<input type="email" autoComplete="username" name="email" required maxLength={254} /></label>
+        <label>{en ? "Password" : "Mật khẩu"}<input type="password" name="password" autoComplete="current-password" required minLength={10} maxLength={128} /></label>
+        {invalid === "1" && <p role="alert">{en ? "Check your email and password." : "Kiểm tra lại email và mật khẩu."}</p>}
+        <button type="submit" name="mode" value="login">{en ? "Sign in" : "Đăng nhập"}</button>
+        <button type="submit" name="mode" value="register">{en ? "Create account" : "Tạo tài khoản"}</button>
+      </form>
+    </noscript>}
     <Workspace
       key={latest?._id ?? requestedOffer ?? "sample"}
       report={null}
@@ -41,5 +60,5 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       initialLang={lang === "en" ? 1 : 0}
       payment={paid ? "paid" : payment === "unverified" ? "unverified" : null}
     />
-  );
+  </>;
 }

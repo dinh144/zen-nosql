@@ -27,3 +27,40 @@ test("buyer session cookie and server session end together", async ({ page, emai
     expect(await users.countDocuments({ email, $or: [{ session: { $exists: true } }, { expires: { $exists: true } }] })).toBe(0);
   }
 });
+
+test("Studio applies the system palette before hydration and restores focus after invalid login", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.route("**/_next/static/**/*.js", route => route.abort());
+  await page.goto("/?lang=en");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator(".studio-g")).toHaveCSS("color", "rgb(255, 250, 240)");
+  await page.unrouteAll();
+  await page.reload();
+  const login = page.getByRole("banner").getByRole("button", { name: "Sign in", exact: true });
+  await login.click();
+  const modal = page.getByRole("dialog", { name: "Sign in" });
+  await expect(modal).toBeVisible();
+  const { AxeBuilder } = await import("@axe-core/playwright");
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+  await modal.locator("[name=email]").fill("invalid@example.test");
+  await modal.locator("[name=password]").fill("invalid-password");
+  await modal.locator("[value=login]").click();
+  await expect(modal.getByRole("alert")).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+  await expect(login).toBeFocused();
+});
+
+test.describe("native account submission", () => {
+  test.use({ javaScriptEnabled: false });
+  test("registers a buyer without hydration", async ({ page, email }) => {
+    await page.goto("/?lang=en");
+    const form = page.locator(".studio-no-script");
+    await form.locator("[name=email]").fill(email);
+    await form.locator("[name=password]").fill(crypto.randomUUID());
+    await form.locator("[value=register]").click();
+    await expect(form).toHaveCount(0);
+    expect(await users.countDocuments({ email, role: "buyer" })).toBe(1);
+  });
+});

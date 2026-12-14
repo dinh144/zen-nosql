@@ -39,6 +39,17 @@ function DialogOverlay({
   )
 }
 
+function StudioDialogContent({ container, ...props }: DialogPrimitive.Popup.Props & {
+  container: DialogPrimitive.Portal.Props["container"]
+}) {
+  return (
+    <DialogPortal container={container}>
+      <DialogPrimitive.Backdrop className="studio-backdrop" />
+      <DialogPrimitive.Popup data-slot="dialog-content" render={<dialog open />} {...props} />
+    </DialogPortal>
+  )
+}
+
 function DialogContent({
   className,
   children,
@@ -157,4 +168,5 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  StudioDialogContent,
 }
