@@ -72,6 +72,7 @@ export default async function ProductPage({ params, searchParams }: {
           {sameSpecs && <span>{t("Không có khác biệt về thông số được ghi nhận.", "No difference in recorded specifications.")}</span>}
           <Link href={{ pathname: path, query }}>{t("Dừng so sánh", "Stop comparing")}</Link>
         </div>}
+        <p className="browse-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
         <div className="offer-grid">
           {offers.map((offer) => (
             <article key={offer.sku} className="dir-g-panel">

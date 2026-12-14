@@ -1,3 +1,4 @@
+import { portraitUpdate } from "./portraits.ts";
 import fixture from "../app/proto/fixture.json" with { type: "json" };
 import { client, users, sellers, products, inventory, orders } from "./db.ts";
 import {
@@ -160,6 +161,11 @@ try {
   );
   const catalog = Array.from({ length: 5000 }, (_, i) => product(i));
   await insert(products, catalog);
+  const portraits = catalog.flatMap(product => {
+    const patch = portraitUpdate(product);
+    return patch ? [{ updateOne: patch }] : [];
+  });
+  if (portraits.length) await products.bulkWrite(portraits);
   await products.bulkWrite(catalog.slice(12).map((p, offset) => {
     const i = offset + 12;
     const previous = shops[Math.floor(i / 10) % 20] + " " + String(i).padStart(4, "0");
