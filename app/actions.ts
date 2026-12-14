@@ -43,14 +43,27 @@ export async function upload(data: FormData): Promise<Scene | null> {
     return null;
   }
 }
-export async function correct(id: string, slots: Slot[]) {
+export async function correct(id: string, slots: Slot[], remove?: number) {
   const user = await current("buyer");
   if (!user || typeof id !== "string") return null;
   try {
     const parsed = parseSlots(slots);
+    if (remove !== undefined && (!Number.isInteger(remove) || remove < 0 || remove >= parsed.length))
+      return null;
     const owner = { _id: id, buyer: user._id };
     if (!(await scenes.findOne(owner, { projection: { _id: 1 } })) ||
         !(await aiUsageAllowed(user._id, "correction"))) return null;
+    if (remove !== undefined) {
+      const remaining = parsed.filter((_, index) => index !== remove);
+      // Keep the original review intact if matching fails, so retry cannot remove a second item.
+      const match = remaining.length ? await retrieve(remaining, id) : { groups: [], hybrid: false };
+      const scene = await scenes.findOneAndUpdate(
+        { ...owner, slots: { $size: parsed.length } },
+        { $set: { slots: remaining } },
+        { returnDocument: "after" },
+      );
+      return scene && { scene, ...match };
+    }
     const scene = await scenes.findOneAndUpdate(
       owner,
       { $set: { slots: parsed } },

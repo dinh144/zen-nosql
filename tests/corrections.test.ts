@@ -57,3 +57,27 @@ test("correction falls back to keywords and keeps saved labels when both searche
   expect(await correct(id, [slot])).toEqual({ searchUnavailable: true });
   expect(save).toHaveBeenLastCalledWith({ _id: id, buyer: "buyer" }, { $set: { slots: [slot] } }, { returnDocument: "after" });
 });
+
+test("removal validates the index, rematches only retained slots and clears the last label without search", async () => {
+  const id = crypto.randomUUID();
+  const lamp = { category: "lamp" as const, attributes: "orange", box: [0, 0, 1, 1], uncertain: false };
+  const dock = { ...lamp, category: "stand" as const, attributes: "phone dock" };
+  owner.mockResolvedValue({ _id: id });
+  admit.mockResolvedValue(true);
+  save.mockClear().mockImplementation(async (filter, update) => ({ ...filter, ...update.$set }));
+  embed.mockClear();
+  for (const index of [-1, 0.5, 2]) expect(await correct(id, [lamp, dock], index)).toBeNull();
+  owner.mockResolvedValueOnce(null);
+  expect(await correct(id, [lamp, dock], 1)).toBeNull();
+  expect(save).not.toHaveBeenCalled();
+  expect(embed).not.toHaveBeenCalled();
+  expect(await correct(id, [lamp, dock], 1)).toMatchObject({ scene: { slots: [lamp] }, groups: [{ category: "lamp" }] });
+  expect(save).toHaveBeenLastCalledWith({ _id: id, buyer: "buyer", slots: { $size: 2 } },
+    { $set: { slots: [lamp] } }, { returnDocument: "after" });
+  expect(await correct(id, [lamp], 0)).toMatchObject({ scene: { slots: [] }, groups: [] });
+  expect(embed).toHaveBeenCalledTimes(1);
+  search.mockImplementationOnce(() => ({ toArray: async () => { throw Error("SearchNotEnabled"); } }))
+    .mockImplementationOnce(() => ({ toArray: async () => { throw Error("SearchNotEnabled"); } }));
+  expect(await correct(id, [lamp, dock], 1)).toBeNull();
+  expect(save).toHaveBeenCalledTimes(2);
+});
