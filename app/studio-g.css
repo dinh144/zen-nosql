@@ -355,8 +355,7 @@
   .app.studio-g .board .studio-g-assistant { max-height: 44svh; }
   .studio-g .studio-g-assistant .set-edit-request {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr);
   }
   .studio-g .studio-g-assistant .set-edit-request label { grid-column: 1 / -1; }
 }
@@ -548,6 +547,27 @@
   padding-inline: 4px;
 }
 .studio-g-assistant-actions { flex: none; border-top: 1px solid var(--g-rule); padding-top: 8px; }
+.studio-g .studio-g-assistant .studio-g-submit-edit {
+  justify-self: start;
+  min-height: 40px;
+  padding-inline: 14px;
+  border-radius: 99px;
+}
+@media (min-width: 901px) {
+  .app.studio-g .studio:not(:has(.source)) {
+    height: max(680px, 100svh);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .app.studio-g .studio:not(:has(.source)) .studio-g-set {
+    min-height: min(46svh, var(--studio-tray-height, 0px));
+  }
+  .app.studio-g .board .studio-g-assistant:has(.desk-plan) {
+    align-self: stretch;
+    contain: size;
+    min-height: 0;
+    max-height: none;
+  }
+}
 @media (max-width: 900px) {
   .app.studio-g .board .studio-g-assistant:has(.desk-plan) { position: relative; top: auto; max-height: none; overflow: visible; }
   .studio-g-assistant:has(.desk-plan) .studio-g-assistant-content { overflow: visible; padding-inline: 0; }

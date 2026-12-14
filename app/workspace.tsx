@@ -191,6 +191,7 @@ export default function Workspace({
   const [preview, setPreview] = useState<{ previous: Offer[]; next: Offer[]; groups?: SetSlot[]; budget?: number; version: number; quick?: boolean;
     targets?: DeskTarget[]; planningSlots?: PlanningSlot[]; otherCommands?: SetCommand[] } | null>(null);
   const [brief, setBrief] = useState<DeskTarget[]>([]);
+  const [trayHeight, setTrayHeight] = useState<number>();
   const [editRequest, setEditRequest] = useState("");
   const [editBusy, setEditBusy] = useState(false);
   const [editStatus, setEditStatus] = useState("");
@@ -247,6 +248,7 @@ export default function Workspace({
     editVersion.current++;
     setPreview(null);
     setBrief([]);
+    setTrayHeight(undefined);
     setEditStatus("");
   }
 
@@ -292,7 +294,11 @@ export default function Workspace({
   async function requestTextEdit(revised = false) {
     const revision = revised && preview ? { targets: brief, budget: preview.budget ?? budget,
       otherCommands: preview.otherCommands ?? [] } : undefined;
-    if (!revised) invalidatePreview();
+    if (!revised) {
+      const height = dock.current?.offsetHeight;
+      invalidatePreview();
+      setTrayHeight(height);
+    }
     const version = ++editVersion.current;
     setEditBusy(true);
     setEditStatus(t("zen đang tìm các món hợp với yêu cầu của bạn…", "zen is finding items that fit your request…"));
@@ -311,11 +317,13 @@ export default function Workspace({
         react("hop");
       } else {
         if (revised && preview) setPreview({ ...preview, version });
+        else setTrayHeight(undefined);
         setEditStatus(t("Chưa có gợi ý phù hợp. Thử nêu tên món muốn đổi hoặc mức ngân sách.", "No matching suggestion yet. Try naming an item to change or a budget."));
       }
     } catch {
       if (version === editVersion.current) {
         if (revised && preview) setPreview({ ...preview, version });
+        else setTrayHeight(undefined);
         setEditStatus(t("zen chưa xử lý được yêu cầu này. Vui lòng thử lại.", "zen couldn’t process this request. Please try again."));
       }
     } finally {
@@ -358,6 +366,7 @@ export default function Workspace({
     setBudget(nextBudget);
     setBudgetStatus(null);
     setEdited({ slots: nextSlots, pins: nextPins, budget: nextBudget, items: preview.next, undo });
+    setTrayHeight(undefined);
     setPreview(null);
     react("success", 650);
     setEditStatus("");
@@ -832,7 +841,8 @@ export default function Workspace({
                 </div>
               ) : (
                 <>
-                  <section className="studio-g-set dir-g-dock" ref={dock} aria-labelledby="studio-set-title">
+                  <section className="studio-g-set dir-g-dock" ref={dock} aria-labelledby="studio-set-title"
+                    style={trayHeight ? { "--studio-tray-height": trayHeight + "px" } as CSSProperties : undefined}>
                     <div className="dir-g-dock-top">
                       <div className="studio-g-set-heading">
                         <div className="boardTitle dir-g-panel-head">
@@ -930,7 +940,7 @@ export default function Workspace({
                               invalidatePreview();
                               setEditRequest(event.target.value);
                             }} />
-                          <button className="link" disabled={editBusy || !editRequest.trim() || !items.length}>
+                          <button className="buy studio-g-submit-edit" disabled={editBusy || !editRequest.trim() || !items.length}>
                             {editBusy ? t("Đang tìm…", "Searching…") : t("Xem đề xuất", "Preview edit")}
                           </button>
                         </form>
