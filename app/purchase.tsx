@@ -29,10 +29,10 @@ export async function PurchaseLines({ lines, en, stock, edit }: {
   const groups = await linesByShop(lines);
   return <div className="purchase-groups">
     {groups.map(({ name, items }) => (
-      <section className="dir-g-panel" key={items[0].seller}>
+      <section className="dir-g-panel" data-single-shop-line={items.length === 1} key={items[0].seller}>
         <div className="purchase-row">
           <h2>{en ? "Shop" : "Cửa hàng"}{name && " · " + name}</h2>
-          <strong>{money(totalPrice(items))}</strong>
+          {items.length > 1 && <strong>{money(totalPrice(items))}</strong>}
         </div>
         {items.map((line, index) => (
           <div className="purchase-item" key={index}>

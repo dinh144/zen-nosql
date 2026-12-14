@@ -14,7 +14,7 @@ test("English and the selected theme travel between Studio and catalogue", async
   await page.goto("/");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await page.getByRole("link", { name: "Ask about products" }).click();
-  await expect(page.getByRole("heading", { name: "Ask about products" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Browse products" })).toBeVisible();
   await expect(page.getByRole("main")).toHaveAttribute("lang", "en");
   await expect(page.getByText("Sign in with a buyer account to ask about products.")).toBeVisible();
   await page.getByRole("link", { name: "Dark theme" }).click();
@@ -50,7 +50,7 @@ test("buyer asks a catalogue question and follows a grounded citation", async ({
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
-  await page.getByRole("link", { name: "Hỏi về sản phẩm" }).click();
+  await page.getByRole("link", { name: "Danh mục" }).click();
   await page.getByLabel("Danh mục").selectOption("mouse");
   await page.getByLabel("Câu hỏi").fill("Cho tôi xem giá và mã SKU của chuột trong kết quả tìm kiếm.");
   const reply = page.waitForResponse("**/api/assistant/qa");
