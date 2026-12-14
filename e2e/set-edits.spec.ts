@@ -17,8 +17,10 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
   const pinned = page.locator(".product[data-pinned=true] .name");
   const fixedName = await pinned.innerText();
   await cheaper.first().click();
+  await expect(page.locator(".studio-decision-changes")).toContainText(/Nấm.*Trăng.*540\.000/);
+  await page.locator(".studio-proposal-details > summary").click();
   await expect(changed).toContainText(/Nấm.*790\.000.*Trăng.*250\.000/);
-  await expect(page.getByRole("status").filter({ hasText: "zen đã tìm được món thay thế." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Bộ hiện tại chưa đổi." })).toBeVisible();
   await expect(page.getByText("Tổng hiện tại", { exact: true }).locator("..")).toContainText(before);
   await page.getByRole("button", { name: "Áp dụng thay đổi" }).click();
   await expect(total).not.toHaveText(before);
@@ -164,10 +166,21 @@ for (const lang of ["vi", "en"]) {
     await expect(plan).toBeFocused({ timeout: 25000 });
     const evidence = page.locator(".desk-plan-evidence");
     await expect(evidence).toHaveCount(2);
-    await evidence.first().getByRole("button", { name: /trên ảnh|on photo/ }).click();
-    await expect(page.locator(".photo .tag[data-proposed=true]")).toHaveCount(1);
-    await page.getByRole("button", { name: t("Đóng xem trước", "Close item preview") }).click();
-    await expect(evidence.first().getByRole("button", { name: /trên ảnh|on photo/ })).toBeFocused();
+    const row = page.locator(".studio-decision-changes").getByRole("button", { name: /trên ảnh|on photo/ }).first();
+    const cues = page.locator(".photo .tag[data-proposal-cue=true]");
+    await expect(cues).toHaveCount(2);
+    await expect(text).toHaveCount(0);
+    await row.press("Enter");
+    await expect(cues.first()).toHaveAttribute("aria-pressed", "true");
+    await expect(row).toHaveAttribute("aria-pressed", "true");
+    const close = page.getByRole("button", { name: t("Đóng xem trước", "Close item preview") });
+    await close.click();
+    await expect(row).toBeFocused();
+    await cues.first().click();
+    await expect(row).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".studio-photo-preview strong")).toContainText(/₫/);
+    await close.click();
+    await expect(cues.first()).toBeFocused();
     await expect(page.getByText(t("Tổng hiện tại", "Current total"), { exact: true }).locator("..")).toContainText(initial);
     const currentRemaining = page.locator(".studio-budget-feedback strong");
     const proposedRemaining = page.getByText(t("Còn lại nếu áp dụng", "Remaining if applied"), { exact: true }).locator("..");
@@ -183,6 +196,7 @@ for (const lang of ["vi", "en"]) {
     await page.getByRole("button", { name: t("Cập nhật theo lựa chọn", "Update preview") }).click();
     await expect(plan).toBeFocused({ timeout: 25000 });
     await expect(evidence).toHaveCount(1);
+    await page.locator(".studio-proposal-details > summary").click();
     await evidence.first().locator("summary").press("Enter");
     await expect(evidence.first()).toContainText(t("Hạng từ khóa / vector văn bản", "Keyword / text-vector rank"));
     await apply.click();
@@ -192,6 +206,8 @@ for (const lang of ["vi", "en"]) {
     await undo.press("Enter");
     await expect(total).toHaveText(initial);
     await expect(evidence).toHaveCount(0);
+    await expect(cues).toHaveCount(0);
+    await expect(text).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
 }
@@ -228,9 +244,13 @@ test("Studio proposal is accessible at phone and desktop widths in both themes",
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const violations = (await new AxeBuilder({ page }).analyze()).violations;
     expect(violations.map((violation) => [violation.id, violation.nodes[0]?.target])).toEqual([]);
-    if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
+    if (process.env.ZEN_DISCOVERY_SHOTS) {
+      await page.locator(".studio-decision-changes button").first().click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({
       path: process.env.ZEN_DISCOVERY_SHOTS + "/studio-proposal-" + width + "-" + theme + ".png",
       fullPage: width <= 390,
-    });
+      });
+    }
   }
 });

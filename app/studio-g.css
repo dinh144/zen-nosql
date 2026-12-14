@@ -623,13 +623,6 @@
 .app.studio-g .photo .studio-photo-preview img { width: 42px; height: 42px; object-fit: contain; border-radius: 6px; }
 .studio-g .studio-photo-preview button { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
 .studio-g .desk-marker-link { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
-.studio-g .desk-plan-summary {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; list-style: none; padding: 0; margin: 0;
-  font-size: 12px;
-}
-.studio-g .desk-plan-summary li { display: grid; }
-.studio-g .desk-plan-summary span { color: var(--g-muted); }
-
 .studio-g .studio-recovery {
   display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
   padding: 10px; margin-block: 10px; border-radius: 12px; background: var(--g-raised);
@@ -645,7 +638,7 @@
 .app.studio-g > header .tools button { min-width: 44px; min-height: 44px; }
 .studio-g .desk-plan select, .studio-g .desk-plan .link { min-height: 44px; }
 .studio-g .studio-decision-changes { display: grid; gap: 4px; padding: 0; margin: 0; list-style: none; font-size: 13px; }
-.studio-g .studio-decision-changes li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.studio-g .studio-decision-changes :is(li, button) { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .studio-g .studio-decision-changes b { flex: none; font-variant-numeric: tabular-nums; }
 .studio-g .photoTools .studio-reference-label { padding: 0; background: transparent; border: 0; }
 @media (max-width: 900px) {
@@ -691,3 +684,17 @@
     min-height: clamp(214px, 61vw, 275px);
   }
 }
+
+.studio-g .photo .studio-marker-cue {
+  position: absolute; inset: auto auto calc(100% + 2px) 50%; transform: translateX(-50%);
+  padding: 2px 6px; border-radius: 99px; white-space: nowrap; font-size: 10px;
+  background: #20190f; color: #fffaf0; pointer-events: none;
+}
+.studio-g .studio-photo-preview small, .studio-g .studio-photo-preview strong { display: block; }
+.studio-g .studio-decision-changes button {
+  width: 100%; min-height: 44px; padding: 4px 8px; text-align: start; border-radius: 8px;
+  color: var(--g-ink); background: var(--g-raised); border: 1px solid var(--g-rule);
+}
+.studio-g .studio-decision-changes button[aria-pressed=true] { border-color: var(--g-accent); }
+.studio-g .studio-proposal-details > summary { min-height: 44px; align-content: center; cursor: pointer; }
+.studio-g .studio-proposal-details .studio-g-changes { margin-top: 0; }
