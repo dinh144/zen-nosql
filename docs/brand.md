@@ -8,8 +8,6 @@ Use the original silhouette for marks and icons and the face for the animated co
 
 - [SVG mark](../public/brand/mark.svg) and [outlined wordmark lockup](../public/brand/lockup.svg).
 - [Browser and install icons](../public/brand/) include the SVG favicon, PNGs at 16, 32, 180, 192 and 512 px, and a dedicated 512 px maskable file.
-- [Android backgrounds and foregrounds](../public/brand/android/) use a 108-unit adaptive canvas. The foreground sits within the central safe region.
-- [Extension icons](../public/brand/extension/) are transparent PNGs at 16, 32, 48 and 128 px.
 - [Open Graph image](../app/opengraph-image.png) includes the Vietnamese title.
 
 ## Motion

@@ -123,36 +123,7 @@ Argon shares Google authentication and handles images. Use owner-selected Claude
 
 Owner chooses after three real page prototypes. Study [Awwwards winners](https://www.awwwards.com/websites/sites_of_the_day/) for motion and sequencing, [Shopify Editions](https://www.shopify.com/editions) for merchandising, [Stripe](https://stripe.com/payments) for transaction hierarchy and [Linear](https://linear.app/) for keyboard-friendly dense operations. Try full-bleed editorial photography, a structured technical catalogue with precise comparison tables, and an open spatial workbench with movable swatches. Each needs shop, notebook, seller and admin examples. Capture at 1440 and 390 in light and dark, then **stop for coordinator publication and owner selection**. Record the choice in DESIGN.md, reuse primitives, judge screenshots and fix defects. Follow ~/.claude/skills/award-web/SKILL.md sections 1–4. Target 8/10 with no hard defects, maximum six rounds. Vietnamese default, one-click English, reduced motion, keyboard and contrast checks against [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Self-host [Be Vietnam Pro](https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro/METADATA.pb) and [Noto Serif](https://raw.githubusercontent.com/google/fonts/main/ofl/notoserif/METADATA.pb) with OFL notices.
 
-## Android for the demo
-
-**Recommend React Native with Expo SDK 58 for tonight.** The four roles use the same TypeScript API client, validation, design tokens, translations and price formatting as the web app. Build native views for touch, accessibility, animation and charts. Next.js pages and DOM components still need mobile layouts. The rankings below are engineering estimates for a web-first team, with no build benchmark.
-
-| Stable option checked 13 December 2026 | Visual control | Time tonight and sharing with web |
-|---|---|---|
-| Native [Kotlin 2.5.0, Dec 2](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0) with [Jetpack Compose 1.13.1, Dec 2](https://developer.android.com/jetpack/androidx/releases/compose) and [BOM 2026.12.00](https://developer.android.com/develop/ui/compose/bom/bom-mapping) | Best direct control of gestures, custom drawing, accessibility and Android transitions. | Second. Excellent Android-only choice for a longer schedule. Share API specifications, assets and tokens, implement the client and validation separately. |
-| Kotlin Multiplatform 2.5.0 with [Compose Multiplatform 1.13.0, Dec 1](https://github.com/JetBrains/compose-multiplatform/releases/tag/v1.13.0) | [Android uses Jetpack Compose](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html). Similar design potential. | Third. Shared Kotlin modules benefit another native client. Extra build targets bring little reuse with Next.js and only Android planned. |
-| [Expo 58.1.3, Dec 12](https://registry.npmjs.org/expo) with [SDK 58's React Native 0.88 line](https://docs.expo.dev/versions/latest/) | High with custom native components, carefully virtualized lists and tested gesture transitions. Verify motion on device. | Fastest across four roles. Use Expo's compatible patch selection. The registry lists [0.88.2, 2026-12-07](https://registry.npmjs.org/react-native) on that line. [React Native 0.89.0, Dec 9](https://github.com/react/react-native/releases/tag/v0.89.0) is newer upstream and outside SDK 58's documented pairing. |
-
-Use the owner's chosen visual direction for every role, including seller and admin. Verify Vietnamese accents, one-click English, both themes, reduced motion, large text, TalkBack and 48 dp targets. Keep the app **online only**. Show a connection error and offer retry. Refresh order state before retrying a payment. Keep no offline database, queued writes or sync engine.
-
-* **Shop first.** Browse variants, search, save, add to cart and apply a coupon. Open the server-created Stripe test Checkout URL in the system browser. On app resume, reload the authenticated order after the verified webhook. Show pending, paid, shipped, delivered and return/refund states. The return link alone never proves payment.
-* **Memory.** Capture an image with a note or receive a shared item, then show AI tagging, board, edit, spaces, search and cited Ask. Include the web account controls and privacy rules.
-* **Seller.** Scope listings, stock, promotions, fulfillment, returns and sales charts to the signed-in seller. **Admin** covers user and seller management, moderation, order/revenue analytics, AI costs, health and audit history. Recheck roles and resource ownership on the API, including direct deep links.
-* **Flash sales.** Subscribe explicitly per user. Deliver from persisted server events via [FCM](https://firebase.google.com/docs/cloud-messaging/android/client) for background alerts and the active connection for foreground updates. Deduplicate by event ID, honor sale expiry, revoke device registration at logout and handle [notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission) denial with an in-app inbox. Background delivery needs Firebase configuration and a Google-compatible emulator image or phone. Test it separately from the foreground path.
-
-For distribution, generate the native project locally with [Expo CLI](https://docs.expo.dev/more/expo-cli/) and use an [APK-producing release build](https://docs.expo.dev/build-reference/apk/) with a local signing key and bundled JS. [Sideload](https://developer.android.com/build/building-cmdline) with `adb install -r <signed.apk>` on **pixel_api36** or a real phone. Cold-launch without Metro, then test the online API, order return and notifications. No Play Store submission. The named AVD, adb and emulator executables are present. No APK or device behavior was tested during research.
-
-## Browser companion
-
-**One TypeScript [WXT](https://wxt.dev/) [0.21.5, Oct 26](https://registry.npmjs.org/wxt) codebase for Chrome, Edge and Firefox.** Prefer its [target builds](https://wxt.dev/guide/essentials/target-different-browsers) to maintaining separate manifests by hand. [Plasmo 0.90.5](https://registry.npmjs.org/plasmo) was published May 17, 2025. Explicitly target Manifest V3 for each browser. Use a [Chrome MV3](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3) service worker for Chromium and a [Firefox MV3](https://extensionworkshop.com/documentation/develop/manifest-v3-migration-guide/) event page per [background compatibility](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/background). Persist the last processed alert ID across background restarts. Safari is deferred.
-
-* Pair through web consent with a short-lived single-use code and revocable device session scoped to personal saves and shopping. Restrict host access to the app API. Use [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and context menus on explicit user action. Never copy web cookies, provider credentials or browsing history.
-* Save the current page, selected text or selected image with provenance to the signed-in user's memory. Display capture status in the toolbar popup while the server tags it asynchronously. Validate fetched URLs and image size/type on the server. No on-page AI panel or seller tools.
-* Track the marketplace SKU and currency when adding to the wishlist. Show price history, compare selected variants and enable opt-in price-drop and flash-sale alerts. Fetch pending alerts on browser alarms and popup open, deduplicate and suppress expired offers. Link to the current product. Browser sleep can delay alerts. Avoid promising tracking of unrelated third-party stores.
-
-**Local demo and packaging.** Load the build directories through [Chrome](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world) and [Edge](https://learn.microsoft.com/en-us/microsoft-edge/extensions-chromium/getting-started/extension-sideloading) developer mode → Load unpacked. In [Firefox](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) use about:debugging → This Firefox → Load Temporary Add-on and select the manifest. Reload after restarting Firefox. Check the three capture types, AI tags, wishlist, comparison, price changes, alerts and session revocation on each browser. Prepare [WXT ZIPs](https://wxt.dev/guide/essentials/publishing) for all three targets plus the Firefox source archive and build instructions. Inspect contents for secrets and local-only configuration. Stop before submission or publication.
-
-## Ten slices through 03:42 UTC
+## Eight slices through 03:42 UTC
 
 1. Reference study and three prototype directions. Stop for owner choice before full UI.
 2. Shared Node API, validated collections, identity, seller and admin guards. Implement chosen design across roles.
@@ -162,14 +133,12 @@ For distribution, generate the native project locally with [Expo CLI](https://do
 6. Admin users, moderation, usage/cost, health, audit and seller/order analytics. Verify isolation and dashboard totals.
 7. Seller stock and fulfillment, shipping, returns, refunds, verified reviews and live notifications.
 8. Focus, pool, achievements, settings, export, account removal and evaluation. Record explain evidence and rehearse shop first.
-9. After web, build the online-only Expo Android app for memory, shop, seller and admin. Sideload the signed APK on pixel_api36 or a phone. Rehearse Stripe test checkout, order tracking, flash-sale alerts and role isolation.
-10. Alongside Android, build one WXT companion for Chrome, Edge and Firefox. Verify page, selection and image saves with AI tags, price tracking, wishlist, comparisons and flash-sale alerts locally. Prepare store archives only. Defer Safari.
 
 Protect 1–6 and rehearsal. Complete mobile coverage of all four roles, cross-browser testing, exhaustive refund and shipping checks and verified hosted resilience may exceed tonight’s window. This brief authorizes research only.
 
 ## Appendix • old zen -> new zen-nosql
 
-H = ~/zen, C = ~/Downloads/csdlpqh/zen. Evidence from both bun.lock files, apps/web, DESIGN.md and apps/android Gradle files. Dates below in 2026 unless shown. Replacements across ecosystems have independent version numbers.
+H = ~/zen, C = ~/Downloads/csdlpqh/zen. Evidence from both bun.lock files, apps/web and DESIGN.md. Dates below in 2026 unless shown. Replacements across ecosystems have independent version numbers.
 
 | Layer | Old → recommended |
 |---|---|
@@ -178,7 +147,6 @@ H = ~/zen, C = ~/Downloads/csdlpqh/zen. Evidence from both bun.lock files, apps/
 | Identity | Supabase JS 2.117 or local password → [Better Auth](https://www.better-auth.com/docs/adapters/mongo) [1.7.30 Dec 7](https://registry.npmjs.org/better-auth) with [admin plugin](https://www.better-auth.com/docs/plugins/admin) and application authorization. |
 | UI | Base UI 1.8 → [1.9 Oct 9](https://registry.npmjs.org/@base-ui/react), shadcn 4.21 → [4.24.1 Dec 4](https://registry.npmjs.org/shadcn), Tailwind 4.3.3 → [4.3.5 Nov 6](https://registry.npmjs.org/tailwindcss), [Motion 15.0.2 Dec 8](https://registry.npmjs.org/motion), Recharts 3.8 → [3.11.3 Nov 29](https://registry.npmjs.org/recharts), Lucide 1.47 → [1.91 Dec 12](https://registry.npmjs.org/lucide-react). |
 | Quality | Sharp 0.35.4 → [0.35.6 Nov 28](https://registry.npmjs.org/sharp). Bun tests → [Vitest 5.1.2 Nov 25](https://registry.npmjs.org/vitest), Playwright 1.63 → [1.66 Dec 10](https://registry.npmjs.org/playwright), axe 4.13 → [4.14.1 Nov 24](https://registry.npmjs.org/@axe-core/playwright). |
-| Android | Old Kotlin 2.4.20 and Compose BOM 2026.09.00 → Expo 58.1.3 with React Native 0.88 for TypeScript reuse. See the Android comparison above. |
 
 | Feature evidence | Disposition and reason |
 |---|---|
@@ -189,6 +157,4 @@ H = ~/zen, C = ~/Downloads/csdlpqh/zen. Evidence from both bun.lock files, apps/
 | H lib/agent.ts 33–100, agent-tools.ts, jobs.ts | Keep eight-hit cited lookup, two-hop connections, clarification, task routing, proposed web finds, tie/create, briefs, lint, rules and undo. Confirm mutations, bound tools, separate outages from empty results. |
 | H lib/clusters.ts and eval/run.ts 58–74 | Keep graph clusters, map, Same Vibe, drift, marks and weekly counts for rediscovery. Preserve entity F1 ≥0.5, citation accuracy ≥0.7 and relation recall tracking. Add permission and product relevance cases. |
 | H powersync/README 23–34, 68–70 | Drop Postgres replication and offline writes. Keep user isolation, logout cleanup and online notifications. |
-| H .scratch/zen-android/spec.md 38–291 and issues 01–33 | H had scaffolding and sign-in. C added connect, board, search and share. Keep these online, add buyer, seller and admin workflows. Offline features, Wear and Play distribution are outside the demo. |
-| H extension/manifest.json and .scratch/zen-extension/spec.md 16–30 | Keep explicit capture and duplicate hints. Add shopping alerts in the browser. Exclude on-page AI and seller tools. |
 
