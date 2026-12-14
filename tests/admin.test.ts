@@ -71,10 +71,12 @@ test("each ranking comparison embeds fresh text and never substitutes a stored v
   const token = vi.spyOn(embeddings, "adc").mockResolvedValue("test");
   const embed = vi.spyOn(embeddings, "embed").mockRejectedValue(new Error("offline"));
   try {
-    const first = await compareSearch("admin");
+    const first = await compareSearch("admin", "orange dome", "lamp");
     const second = await compareSearch("admin");
     expect(embed).toHaveBeenCalledTimes(2);
     expect(embed).toHaveBeenCalledWith(first.query, "test", "RETRIEVAL_QUERY", "admin", "comparison");
+    expect(first.query).toBe("orange dome Lamp");
+    expect(first.fallback).toBe(true);
     expect(first.hybrid).toBeNull();
     expect(second.hybrid).toBeNull();
   } finally {
@@ -85,10 +87,14 @@ test("each ranking comparison embeds fresh text and never substitutes a stored v
 
 test("admin evidence exposes only counters and ranks from the live query", async () => {
   const result = await mongoEvidence();
+  expect(result.sourceSku).toBe("G4");
   expect(result.plan?.index).toBe("lines.seller_1_created_-1");
   expect(result.plan?.returned).toBe(10);
   expect(result).not.toHaveProperty("seller");
-  if (result.retrieval && !result.retrieval.hybrid) expect(result.retrieval.visual).toBeNull();
+  if (result.retrieval) {
+    expect(result.retrieval.winningSku).toBe(result.sku);
+    if (!result.retrieval.hybrid) expect(result.retrieval.visual).toBeNull();
+  }
 });
 
 test("the epoch week counts provider calls but never quota reservations", async () => {

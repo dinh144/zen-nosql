@@ -127,7 +127,7 @@ test("orders show this shop’s subtotal and omit private fields even in the res
   const foreign = crypto.randomUUID();
   const buyer = crypto.randomUUID();
   const provider = crypto.randomUUID();
-  const orderIds = Array.from({ length: 4 }, () => crypto.randomUUID());
+  const orderIds = Array.from({ length: 11 }, () => crypto.randomUUID());
   try {
     await orders.insertMany(orderIds.map((_id, i) => ({
       _id, created: new Date(Date.now() - i * 3600000), buyer,
@@ -141,11 +141,21 @@ test("orders show this shop’s subtotal and omit private fields even in the res
     await expect(page.locator("summary").first()).toContainText("520.000");
     await page.locator("summary").nth(1).press("Enter");
     await expect(page.locator("details").nth(1).locator(".shop-row")).toContainText(sku);
+    const oldest = orderIds.at(-1)!;
+    await expect(page.locator(".shop-list details")).toHaveCount(10);
+    await page.getByRole("link", { name: "Đơn cũ hơn" }).click();
+    await expect(page.locator(".shop-list details")).toHaveCount(1);
+    await expect(page.locator(".shop-list")).toContainText("#" + oldest.slice(0, 8));
+    await page.getByRole("search").getByRole("textbox").fill(oldest);
+    await page.getByRole("button", { name: "Tìm đơn" }).click();
+    await expect(page).toHaveURL(new RegExp("receipt=" + oldest));
+    await expect(page.locator(".shop-list")).toContainText("#" + oldest.slice(0, 8));
     const html = await (await page.reload())!.text();
     for (const secret of [foreign, buyer, provider]) expect(html).not.toContain(secret);
     await page.getByRole("link", { name: "EN", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
-    await checkViews(page, "seller-orders", "/seller/orders");
+    await checkViews(page, "seller-orders-vi", "/seller/orders?lang=vi&receipt=" + oldest);
+    await checkViews(page, "seller-orders-en", "/seller/orders?lang=en&receipt=" + oldest);
   } finally {
     await orders.deleteMany({ _id: { $in: orderIds } });
   }

@@ -58,14 +58,17 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
             <h2 id="browse-title">{t("Sản phẩm trong danh mục", "Catalogue products")}</h2>
             <span>{t("Còn hàng trước · Giá tăng dần trong từng nhóm", "In stock first · Lowest price within each group")}</span>
           </div>
-          <nav aria-label={t("Loại sản phẩm", "Product categories")}>
+          <nav id="catalogue-categories" tabIndex={-1} aria-label={t("Loại sản phẩm", "Product categories")}>
             {categories.map((item) => (
-              <Link key={item} prefetch={false} aria-current={item === category ? "page" : undefined}
-                href={{ pathname: "/catalogue", query: { ...query, category: item }, hash: "browse" }}>
+              <a key={item} aria-current={item === category ? "page" : undefined}
+                href={"/catalogue?" + new URLSearchParams({ ...query, category: item }) + "#browse"}>
                 {labels[item][vi ? 0 : 1]}
-              </Link>
+              </a>
             ))}
           </nav>
+          {account?.role === "buyer" && <a className="dir-g-button browse-question-link" href="#catalogue-question">
+            {t("Hỏi về loại sản phẩm này", "Ask about this category")}
+          </a>}
           {!products.length && <p>{t("Chưa có sản phẩm. Hãy chọn loại khác.", "No products yet. Try a different category.")}</p>}
           <div className="browse-grid">
             {cards.map((product) => {
@@ -90,7 +93,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
             "MongoDB · Up to 12 products using the category and price index. Open a SKU to check current stock.",
           )}</p>
         </section>
-        {account?.role === "buyer" && <section className="browse-ask" aria-labelledby="browse-ask-title">
+        {account?.role === "buyer" && <section className="browse-ask" id="catalogue-question" tabIndex={-1} aria-labelledby="browse-ask-title">
           <h2 id="browse-ask-title">{t("Hỏi về sản phẩm", "Ask about products")}</h2>
           <CatalogueQuestion theme={query.theme} key={category} category={category} locale={query.lang} />
         </section>}

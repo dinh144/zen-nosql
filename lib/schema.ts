@@ -114,6 +114,7 @@ export async function applyDatabaseSchema(db: Db) {
   await db.collection("products").createIndex({ seller: 1, _id: 1 });
   await db.collection("products").createIndex({ category: 1, "variants.price": 1 });
   await db.collection("orders").createIndex({ "lines.seller": 1, created: -1 });
+  await db.collection("orders").createIndex({ "lines.seller": 1, created: -1, _id: -1 });
   await db.collection("orders").createIndex({ buyer: 1, created: -1 });
   await db.collection("orders").createIndex({ created: -1, state: 1 });
   await db.collection("orders").createIndex(

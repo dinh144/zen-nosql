@@ -58,6 +58,10 @@ export default async function Receipt({ params, searchParams }: {
             <p>{holdNotice[en ? 1 : 0]}</p></div> :
             <div role="status"><h2>{order.state === "paid" ? orderPaid[en ? 1 : 0] : stateNames[order.state][en ? 1 : 0]}</h2></div>}
           <p>{t("Mã đơn", "Order number")} · #{id.slice(0, 8)}</p>
+          <details>
+            <summary>{t("Mã đơn đầy đủ", "Full receipt ID")}</summary>
+            <p style={{ overflowWrap: "anywhere" }}>{id}</p>
+          </details>
           <p>{t("Đặt lúc", "Placed")} · {localTime(order.created, en)}</p>
           <strong>{money(order.total)}</strong>
 

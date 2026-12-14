@@ -49,11 +49,11 @@
 .browse-ask-guest { margin-block: 22px; padding: 16px; }
 .browse-ask-guest h2 { font-size: 18px; }
 @media (max-width: 680px) {
-  .dir-g-page-title[data-browsing=true] h1 { font-size: clamp(29px, 8.5vw, 42px); }
-  .browse[data-browsing=true] nav {
+  .dir-g[data-view=catalogue] .dir-g-page-title h1 { font-size: clamp(27px, 7.7vw, 42px); }
+  .browse nav {
     flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin: 8px -4px 12px;
   }
-  .browse[data-browsing=true] nav a { display: grid; align-content: center; min-height: 44px; white-space: nowrap; }
+  .browse nav a { display: grid; flex: none; align-content: center; min-height: 44px; white-space: nowrap; }
 }
 
 .browse-card .browse-heading svg { flex: none; }
@@ -63,3 +63,8 @@
   font-size: 12px; font-weight: 700;
 }
 .browse-stock[data-unknown] { color: var(--g-muted); background: var(--g-raised); }
+
+.dir-g .browse-question-link { display: inline-flex; margin-bottom: 14px; color: var(--g-on-accent); }
+#catalogue-question { scroll-margin-top: 18px; }
+
+.catalogue-question-category a { text-decoration: underline; text-underline-offset: 3px; }

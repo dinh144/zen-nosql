@@ -635,7 +635,7 @@
 #photo-review { scroll-margin-top: 12px; }
 .studio-g .desk-plan-evidence .desk-plan-source { color: var(--g-muted); font-weight: 500; }
 
-.app.studio-g :is(.dir-g-proposal, .account-dialog, .cart-sheet) .buy {
+.app.studio-g :is(.dir-g-proposal, .account-dialog, .cart-sheet, .cart-dialog, .order-dialog) .buy {
   min-height: 44px; background: var(--g-accent); color: var(--g-on-accent);
 }
 .app.studio-g > header .tools button { min-width: 44px; min-height: 44px; }

@@ -66,7 +66,7 @@ test("signing in keeps the comparison and the selected catalogue category", asyn
   await dialog.getByLabel("Email").fill(email);
   await dialog.getByLabel("Password").fill(password);
   await dialog.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("combobox", { name: "Category" })).toHaveValue("stand");
+  await expect(page.locator(".catalogue-question-category")).toContainText("Monitor shelf");
   await expect(page).toHaveURL(catalogue);
 });
 
