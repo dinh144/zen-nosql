@@ -517,26 +517,38 @@
 }
 .studio-g .desk-plan .desk-plan-required { display: flex; align-items: center; gap: 6px; margin-block: 3px; }
 .studio-g .desk-plan .desk-plan-required input { width: auto; min-height: 0; margin: 0; }
-.studio-g .desk-plan .link { justify-self: start; }
+.studio-g .desk-plan .link {
+  justify-self: start;
+  min-height: 36px;
+  padding-inline: 12px;
+  border: 1px solid var(--g-line);
+  border-radius: 99px;
+  color: var(--g-accent);
+}
 .studio-g .studio-g-changes .desk-plan-evidence { grid-column: 1 / -1; }
-.studio-g .desk-plan-evidence summary { min-height: 32px; padding-block: 5px; }
+.studio-g .desk-plan-evidence p { color: var(--g-ink); font-weight: 650; }
+.studio-g .desk-plan-evidence summary { min-height: 32px; padding-block: 5px; color: var(--g-muted); font-size: 11px; }
 .studio-g .desk-plan-evidence dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 8px; }
 .studio-g .desk-plan-evidence dd { margin: 0; color: var(--g-ink); }
 .app.studio-g .board .studio-g-assistant:has(.desk-plan) {
+  position: sticky;
+  top: 84px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: min(70svh, 680px);
+  max-height: min(680px, calc(100svh - clamp(118px, 15svh, 155px) - 24px));
   overflow: hidden;
 }
 .studio-g-assistant:has(.desk-plan) .studio-g-assistant-content {
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
+  scrollbar-color: var(--g-line) var(--g-raised);
+  overscroll-behavior: contain;
   padding-inline: 4px;
 }
-.studio-g-assistant-actions { border-top: 1px solid var(--g-rule); padding-top: 8px; }
+.studio-g-assistant-actions { flex: none; border-top: 1px solid var(--g-rule); padding-top: 8px; }
 @media (max-width: 900px) {
-  .app.studio-g .board .studio-g-assistant:has(.desk-plan) { max-height: none; overflow: visible; }
+  .app.studio-g .board .studio-g-assistant:has(.desk-plan) { position: relative; top: auto; max-height: none; overflow: visible; }
   .studio-g-assistant:has(.desk-plan) .studio-g-assistant-content { overflow: visible; padding-inline: 0; }
 }

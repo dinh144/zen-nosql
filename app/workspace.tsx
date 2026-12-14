@@ -404,10 +404,15 @@ export default function Workspace({
           </>}
           <div>{item.image !== previous?.image && <img src={item.image} alt="" loading="lazy" />}<strong>{item.name}</strong><b>{money(item.price)}</b></div>
           {preview?.targets && (
-            <details className="desk-plan-evidence">
-              <summary>{item.evidence?.finish
-                ? t("Mẫu ", "") + finishLabel(item.evidence.finish, lang) + " · " + item.sku
-                : t("Xem lý do đổi", "Why this item changed") + " · " + item.sku}</summary>
+            <div className="desk-plan-evidence">
+              <p>{previous ? t(`Đổi ${previous.name} sang ${item.name}`, `Swap ${previous.name} for ${item.name}`) :
+                t(`Thêm ${item.name}`, `Add ${item.name}`)}
+                {item.evidence?.finish && " · " + finishLabel(item.evidence.finish, lang)}
+                {" · "}{previous && item.price > previous.price ? "+" : ""}{money(item.price - (previous?.price ?? 0))}
+                {" · "}{t(`Còn ${item.available}`, `${item.available} in stock`)}
+              </p>
+              <details>
+              <summary>{t("Chi tiết MongoDB", "MongoDB details")} · {item.sku}</summary>
               <dl>
                 <dt>{t("Màu hoặc kiểu mong muốn", "Requested finish")}</dt>
                 <dd>{finishLabel(preview.targets?.find(target => target.slot === index + 1)?.finish ?? t("Không chỉ định", "Unspecified"), lang)}</dd>
@@ -426,7 +431,8 @@ export default function Workspace({
                 <dt>{t("Hạng từ khóa / vector văn bản", "Keyword / text-vector rank")}</dt>
                 <dd>{item.evidence?.words ?? "—"} / {item.evidence?.visual ?? "—"}</dd>
               </dl>
-            </details>
+              </details>
+            </div>
           )}
         </li>
       ))}
@@ -954,7 +960,7 @@ export default function Workspace({
                                 <input type="checkbox" checked={target.required} disabled={editBusy} onChange={event => {
                                   const required = event.currentTarget.checked;
                                   setBrief(brief.map((entry, i) => i === index ? { ...entry, required } : entry));
-                                }} />{t("Chỉ chọn đúng màu hoặc kiểu này", "Require this finish")}
+                                }} />{t("Bắt buộc đúng màu", "Require this finish")}
                               </label>}
                               {!briefDirty && target.finish && !matched && <small>{t("Chưa có món đúng màu hoặc kiểu này trong đề xuất.", "This option misses the preferred finish.")}</small>}
                             </div>;
