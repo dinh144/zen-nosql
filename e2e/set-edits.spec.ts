@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fixtures";
 
 test("inline edits obey the flag and preview a swap before applying with undo", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -67,7 +68,7 @@ test("keyboard focus follows the suggested swap through apply and undo", async (
   await expect(page.getByRole("heading", { name: "Đề xuất của zen" })).toBeFocused();
 });
 
-test("text edits obey the flag and a five-item proposal can be applied, pinned and undone", async ({ page }) => {
+test("text edits obey the flag and a five-item proposal can be applied, pinned and undone", async ({ page, email }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const signIn = page.getByRole("button", { name: "Đăng nhập để nhờ zen chỉnh bộ sản phẩm" });
@@ -76,7 +77,7 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
     return;
   }
   await signIn.click();
-  await page.locator("[name=email]").fill(crypto.randomUUID() + "@example.test");
+  await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
   await page.locator("[value=register]").click();
   const request = page.getByRole("textbox", { name: "Nhờ zen chỉnh bộ sản phẩm", exact: true });
@@ -111,14 +112,14 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
 });
 
 for (const lang of ["vi", "en"]) {
-  test(`desk plan can be edited with evidence and undone at phone width in ${lang}`, async ({ page }) => {
+  test(`desk plan can be edited with evidence and undone at phone width in ${lang}`, async ({ page, email }) => {
     test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires the local Haiku fixture");
     test.setTimeout(60000);
     const t = (vi: string, en: string) => lang === "en" ? en : vi;
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/?lang=" + lang);
     await page.getByRole("button", { name: t("Đăng nhập để nhờ zen chỉnh bộ sản phẩm", "Sign in to ask zen to adjust your set") }).click();
-    await page.locator("[name=email]").fill(crypto.randomUUID() + "@example.test");
+    await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(crypto.randomUUID());
     await page.locator("[value=register]").click();
     const rail = page.locator(".products");
@@ -212,12 +213,12 @@ for (const lang of ["vi", "en"]) {
   });
 }
 
-test("Studio proposal is accessible at phone and desktop widths in both themes", async ({ page }) => {
+test("Studio proposal is accessible at phone and desktop widths in both themes", async ({ page, email }) => {
   test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires the local Haiku fixture");
   test.setTimeout(60000);
   await page.goto("/");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await page.locator("[name=email]").fill(crypto.randomUUID() + "@example.test");
+  await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
   await page.locator("[value=register]").click();
   await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();

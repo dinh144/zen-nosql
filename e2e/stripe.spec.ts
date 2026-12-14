@@ -1,12 +1,12 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext } from "@playwright/test";
+import { test } from "./fixtures";
 import { createHmac } from "node:crypto";
-import { client, inventory, orders, users } from "../lib/db";
+import { inventory, orders, users } from "../lib/db";
 import { holdDuration } from "../lib/checkout";
 import { expireHold } from "../lib/expire-holds";
 
 test.skip(!process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_"), "Stripe test credentials unavailable");
 test.use({ baseURL: "http://127.0.0.1:4419", trace: "off", video: "off", screenshot: "off" });
-test.afterAll(() => client.close());
 
 async function deliver(request: APIRequestContext, type: string, id: string) {
   const data = JSON.stringify({ livemode: false, type, data: { object: { id } } });
@@ -26,9 +26,8 @@ for (const [title, number] of [
   ["accepted card settles payment", "4242424242424242"],
   ["declined card preserves the hold until expiry", "4000000000000002"],
 ] as const) {
-  test(title, async ({ page }) => {
+  test(title, async ({ page, email }) => {
     test.setTimeout(90_000);
-    const email = crypto.randomUUID() + "@example.test";
     const before = new Map((await inventory.find({
       _id: { $in: Array.from({ length: 12 }, (_, i) => "G" + i) },
     }).toArray()).map((stock) => [stock._id, stock]));
