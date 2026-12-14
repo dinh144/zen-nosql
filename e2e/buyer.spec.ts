@@ -59,9 +59,21 @@ test("buyer cart is private, priced by shop and stable on refresh", async ({ pag
   const products = await db.collection<Product>("products").find({ _id: { $in: ["P0", "P1", "P2", "P3"] } }).toArray();
   const lines = products.map((p) => ({ ...p.variants[0], qty: 1, name: p.name, category: p.category, seller: p.seller, image: p.images[0] }));
   const revision = crypto.randomUUID();
-  await carts.insertOne({ _id: buyer, revision, lines });
+  const unavailable = [1, 2].map(() => ({ ...lines[0], sku: crypto.randomUUID() }));
+  await carts.insertOne({ _id: buyer, revision, lines: [...unavailable, ...lines] });
+  await page.reload();
+  const reserve = page.getByRole("button", { name: "Giữ hàng ngay" });
+  for (const count of [2, 1]) {
+    await expect(reserve).toBeDisabled();
+    const affected = page.locator(".purchase-item").filter({ hasText: "Không còn hàng" });
+    await expect(affected).toHaveCount(count);
+    await affected.first().getByRole("button", { name: "Bỏ món" }).click();
+  }
+  await expect(reserve).toBeEnabled();
+  const recovered = (await carts.findOne({ _id: buyer }))!.revision;
+  expect(recovered).not.toBe(revision);
   await capture(page, "/cart", "cart");
-  expect((await carts.findOne({ _id: buyer }))?.revision).toBe(revision);
+  expect((await carts.findOne({ _id: buyer }))?.revision).toBe(recovered);
   await expect(page.locator(".purchase-line")).toHaveCount(4);
   const first = page.locator(".purchase-item").first();
   await first.getByRole("spinbutton").fill("2");
