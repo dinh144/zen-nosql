@@ -90,6 +90,7 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
   const rail = page.locator(".products .product");
   const markers = page.locator(".photo .tag");
   await expect(rail).toHaveCount(5);
+  await expect(page.locator(".desk-plan-evidence")).toHaveCount(0);
   await expect(markers).toHaveCount(4);
   await page.getByRole("button", { name: "Ẩn nhãn" }).click();
   await expect(markers).toHaveCount(0);
@@ -104,3 +105,77 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
   await expect(slider).toHaveAttribute("aria-valuenow", "4000000");
   await expect(pinned).toHaveText(name);
 });
+
+for (const lang of ["vi", "en"]) {
+  test(`desk plan can be edited with evidence and undone at phone width in ${lang}`, async ({ page }) => {
+    test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires the local Haiku fixture");
+    test.setTimeout(60000);
+    const t = (vi: string, en: string) => lang === "en" ? en : vi;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/?lang=" + lang);
+    await page.getByRole("button", { name: t("Đăng nhập để nhờ Zen chỉnh bộ", "Sign in to ask Zen to edit") }).click();
+    await page.locator("[name=email]").fill(crypto.randomUUID() + "@example.test");
+    await page.locator("[name=password]").fill(crypto.randomUUID());
+    await page.locator("[value=register]").click();
+    const rail = page.locator(".products");
+    await rail.getByRole("button", { name: t("Bỏ ghim Kệ màn hình", "Unpin Monitor shelf"), exact: true }).click();
+    await rail.getByRole("button", { name: t("Ghim Bàn phím", "Pin Keyboard"), exact: true }).click();
+    const pin = rail.locator(".product[data-pinned=true] .name");
+    const pinned = await pin.innerText();
+    const total = page.locator(".checkout .total strong");
+    const initial = await total.innerText();
+    const text = page.getByRole("textbox", { name: t("Nhờ Zen chỉnh bộ sản phẩm", "Ask Zen to edit the set") });
+    const submit = page.getByRole("button", { name: t("Xem đề xuất", "Preview edit") });
+    const apply = page.getByRole("button", { name: t("Áp dụng thay đổi", "Apply change") });
+    await text.fill("fixture timeout");
+    await submit.click();
+    await expect(page.getByRole("status").filter({ hasText: t("chưa xử lý được", "could not process") })).toBeVisible();
+    await expect(total).toHaveText(initial);
+    if (lang === "vi") {
+      let release!: () => void;
+      let started!: () => void;
+      const held = new Promise<void>(resolve => { release = resolve; });
+      const intercepted = new Promise<void>(resolve => { started = resolve; });
+      const holdAction = async (route: import("@playwright/test").Route) => {
+        const action = !!route.request().headers()["next-action"];
+        if (action) {
+          started();
+          await held;
+        }
+        await route.continue();
+      };
+      await page.route("**/?lang=vi", holdAction);
+      await text.fill("fixture style");
+      await submit.click();
+      await intercepted;
+      await text.fill("fixture style revised");
+      release();
+      await expect(submit).toBeEnabled({ timeout: 25000 });
+      await expect(apply).toHaveCount(0);
+      await expect(total).toHaveText(initial);
+      await page.unroute("**/?lang=vi", holdAction);
+    }
+    await text.fill("fixture style");
+    await submit.click();
+    const plan = page.getByRole("heading", { name: t("Phối lại góc làm việc", "Desk style plan") });
+    await expect(plan).toBeFocused({ timeout: 25000 });
+    const evidence = page.locator(".desk-plan-evidence");
+    await expect(evidence).toHaveCount(2);
+    await expect(total).toHaveText(initial);
+    await page.getByLabel("1 · " + t("Đèn bàn", "Lamp")).selectOption("");
+    await expect(apply).toBeDisabled();
+    await page.getByRole("button", { name: t("Cập nhật theo lựa chọn", "Update preview") }).click();
+    await expect(plan).toBeFocused({ timeout: 25000 });
+    await expect(evidence).toHaveCount(1);
+    await evidence.first().locator("summary").press("Enter");
+    await expect(evidence.first()).toContainText(t("Hạng từ khóa / vector văn bản", "Keyword / text-vector rank"));
+    await apply.click();
+    const undo = page.getByRole("button", { name: t("Hoàn tác", "Undo") });
+    await expect(undo).toBeFocused();
+    await expect(pin).toHaveText(pinned);
+    await undo.press("Enter");
+    await expect(total).toHaveText(initial);
+    await expect(evidence).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  });
+}

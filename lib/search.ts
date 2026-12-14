@@ -1,10 +1,10 @@
 import { products, inventory } from "./db.ts";
-import { type Product, type Slot, categories, labels } from "./model.ts";
-import { type SetSlot, type Offer } from "./match.ts";
+import { type Product, type Slot, type Category, categories, labels, features } from "./model.ts";
+import { type SetSlot, type Offer, type OfferEvidence } from "./match.ts";
 import { adc, embed } from "./embed.ts";
 import type { Document } from "mongodb";
 
-export function ranking(slot: Slot, vector?: number[]) {
+export function ranking(slot: Slot, vector?: number[], scoreDetails = false) {
   const { category, attributes } = slot;
   const words = [
     {
@@ -29,6 +29,7 @@ export function ranking(slot: Slot, vector?: number[]) {
   return [
     {
       $rankFusion: {
+        ...(scoreDetails && { scoreDetails: true }),
         input: {
           pipelines: {
             words,
@@ -51,7 +52,37 @@ export function ranking(slot: Slot, vector?: number[]) {
     { $limit: 40 },
   ];
 }
-async function stocked(slot: Slot, rows: Product[]): Promise<SetSlot> {
+export function productEvidence(product: Product): OfferEvidence {
+  const feature = features[product.category];
+  return { finish: product.attributes?.finish, feature, featureValue: product.attributes?.[feature] };
+}
+
+type SearchRow = Product & {
+  details?: { details?: { inputPipelineName: string; rank: number | string }[] };
+  source?: OfferEvidence["source"];
+  lexicalRank?: number;
+};
+
+export function searchEvidence(row: SearchRow): OfferEvidence {
+  const rank = (branch: string) => {
+    const value = row.details?.details?.find(detail => detail.inputPipelineName === branch)?.rank;
+    return typeof value === "number" ? value : undefined;
+  };
+  return Object.fromEntries(Object.entries({
+    ...productEvidence(row), source: row.source, words: row.lexicalRank ?? rank("words"), visual: rank("visual"),
+  }).filter(([, value]) => value !== undefined));
+}
+
+export async function finishPalettes(requested: Category[]) {
+  const rows = await products.aggregate<{ _id: Category; finishes: string[] }>([
+    { $match: { category: { $in: requested }, "attributes.finish": { $type: "string", $ne: "" } } },
+    { $group: { _id: "$category", finishes: { $addToSet: "$attributes.finish" } } },
+    { $project: { finishes: { $slice: [{ $sortArray: { input: "$finishes", sortBy: 1 } }, 24] } } },
+  ], { maxTimeMS: 4000 }).toArray();
+  return new Map(rows.map(row => [row._id, row.finishes]));
+}
+
+async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvidence = false): Promise<SetSlot> {
   const skus = rows.flatMap((p) => p.variants.map((v) => v.sku));
   const stock = new Map(
     (
@@ -75,10 +106,19 @@ async function stocked(slot: Slot, rows: Product[]): Promise<SetSlot> {
         category: p.category,
         available,
         score: 100 / (1 + unique.size),
+        ...(withEvidence && { evidence: searchEvidence(p) }),
       });
     }
   }
   const all = [...unique.values()];
+  if (finish) {
+    const matching = all.filter(item => item.evidence?.finish === finish);
+    const cheapest = [...matching].sort((a, b) => a.price - b.price)[0];
+    const distinct = [...new Map(all.filter(item => item.evidence?.finish !== finish)
+      .map(item => [item.evidence?.finish, item] as const).reverse()).values()].reverse();
+    const cheap = [...all].sort((a, b) => a.price - b.price).slice(0, 2);
+    return { ...slot, offers: [...new Set([...matching.slice(0, 3), ...(cheapest ? [cheapest] : []), ...distinct.slice(0, 2), ...cheap, ...all])].slice(0, 8) };
+  }
   const offers = all.slice(0, 6);
   for (const item of all.sort((a, b) => a.price - b.price))
     if (!offers.includes(item) && offers.length < 8) offers.push(item);
@@ -106,11 +146,11 @@ export async function example() {
 // Cache only vectors for owned scenes. Prices and inventory are read on every save.
 const sceneVectors = new Map<string, Promise<number[]>>();
 
-export async function retrieve(slots: Slot[], sceneId?: string) {
+export async function retrieve(slots: Slot[], sceneId?: string, options?: { finishes: (string | undefined)[] }) {
   const token = await adc().catch(() => null);
   let hybrid = !!token;
   const groups = await Promise.all(
-    slots.map(async (slot) => {
+    slots.map(async (slot, index) => {
       const query = slot.category + " " + slot.attributes;
       const key = sceneId && JSON.stringify([sceneId, query]);
       let pending = key ? sceneVectors.get(key) : undefined;
@@ -125,24 +165,34 @@ export async function retrieve(slots: Slot[], sceneId?: string) {
         if (key && sceneVectors.get(key) === pending) sceneVectors.delete(key);
         return null;
       });
-      const run = (pipeline: Document[]) =>
+      const run = (pipeline: Document[], details = false) =>
         products
-          .aggregate<Product>([...pipeline, { $project: { embedding: 0 } }], {
+          .aggregate<SearchRow>([
+            ...pipeline, ...(details ? [{ $set: { details: { $meta: "scoreDetails" } } }] : []),
+            { $project: { embedding: 0 } },
+          ], {
             maxTimeMS: 6000,
           })
           .toArray();
-      let rows: Product[] = [];
-      if (vector) rows = await run(ranking(slot, vector)).catch(() => []);
+      let rows: SearchRow[] = [];
+      if (vector) {
+        rows = await run(ranking(slot, vector, !!options), !!options).catch(() => []);
+        if (options) rows = rows.map(row => ({ ...row, source: "hybrid" }));
+      }
       if (!rows.length) {
         hybrid = false;
         rows = await run(ranking(slot));
+        if (options) rows = rows.map((row, i) => ({ ...row, source: "lexical", lexicalRank: i + 1 }));
       }
-      const cheap = await products
-        .find({ category: slot.category }, { projection: { embedding: 0 } })
+      const finish = options?.finishes[index];
+      const backfill = (exact?: string) => products
+        .find({ category: slot.category, ...(exact && { "attributes.finish": exact }) }, { projection: { embedding: 0 }, maxTimeMS: 4000 })
         .sort({ "variants.price": 1 })
         .limit(12)
         .toArray();
-      return stocked(slot, rows.concat(cheap));
+      const [cheap, exact] = await Promise.all([backfill(), finish ? backfill(finish) : []]);
+      const extra: SearchRow[] = options ? [...exact, ...cheap].map(row => ({ ...row, source: "backfill" })) : cheap;
+      return stocked(slot, rows.concat(extra), finish, !!options);
     }),
   );
   return { groups, hybrid };

@@ -27,7 +27,8 @@ import { upload, signIn, signOut } from "./actions";
 import Bag from "./cart";
 import "./dir-g.css";
 import "./studio-g.css";
-import { editSetInline, editSetText } from "./set-actions";
+import { checkTextPreview, editSetInline, editSetText } from "./set-actions";
+import type { DeskTarget, PlanningSlot, SetCommand } from "../lib/set-intent";
 import { ZenMark, ZenCompanion, type ZenState } from "./zen-mark";
 import type { Account, Variant } from "../lib/model";
 
@@ -186,7 +187,9 @@ export default function Workspace({
   const t = (vi: string, en: string) => (lang ? en : vi);
   type EditState = { slots: SetSlot[]; pins: typeof pins; budget: number; items: Offer[] };
   const [edited, setEdited] = useState<(EditState & { undo: EditState | null }) | null>(null);
-  const [preview, setPreview] = useState<{ previous: Offer[]; next: Offer[]; groups?: SetSlot[]; budget?: number; version: number; quick?: boolean } | null>(null);
+  const [preview, setPreview] = useState<{ previous: Offer[]; next: Offer[]; groups?: SetSlot[]; budget?: number; version: number; quick?: boolean;
+    targets?: DeskTarget[]; planningSlots?: PlanningSlot[]; otherCommands?: SetCommand[] } | null>(null);
+  const [brief, setBrief] = useState<DeskTarget[]>([]);
   const [editRequest, setEditRequest] = useState("");
   const [editBusy, setEditBusy] = useState(false);
   const [editStatus, setEditStatus] = useState("");
@@ -195,10 +198,12 @@ export default function Workspace({
   const proposalHeading = useRef<HTMLHeadingElement>(null);
   const applyButton = useRef<HTMLButtonElement>(null);
   const undoButton = useRef<HTMLButtonElement>(null);
-  const proposalFocus = useRef<"apply" | "undo" | "heading" | null>(null);
+  const briefHeading = useRef<HTMLHeadingElement>(null);
+  const proposalFocus = useRef<"apply" | "undo" | "heading" | "brief" | null>(null);
   useEffect(() => {
     if (!proposalFocus.current) return;
-    const target = proposalFocus.current === "apply" ? applyButton.current :
+    const target = proposalFocus.current === "brief" ? briefHeading.current :
+      proposalFocus.current === "apply" ? applyButton.current :
       proposalFocus.current === "undo" ? undoButton.current : proposalHeading.current;
     proposalFocus.current = null;
     target?.focus();
@@ -240,6 +245,7 @@ export default function Workspace({
   function invalidatePreview() {
     editVersion.current++;
     setPreview(null);
+    setBrief([]);
     setEditStatus("");
   }
 
@@ -275,37 +281,71 @@ export default function Workspace({
       setEditBusy(false);
     }
   }
-  async function requestTextEdit() {
-    invalidatePreview();
-    const version = editVersion.current;
+  const selection = () => ({
+    sceneId: scene?._id ?? null,
+    selected: items.map(({ sku }) => sku),
+    pinned: items.map((_, i) => Boolean(pins[i])),
+    budget,
+  });
+
+  async function requestTextEdit(revised = false) {
+    const revision = revised && preview ? { targets: brief, budget: preview.budget ?? budget,
+      otherCommands: preview.otherCommands ?? [] } : undefined;
+    if (!revised) invalidatePreview();
+    const version = ++editVersion.current;
     setEditBusy(true);
     try {
       const result = await editSetText({
         request: editRequest,
-        sceneId: scene?._id ?? null,
-        selected: items.map(({ sku }) => sku),
-        pinned: items.map((_, i) => Boolean(pins[i])),
+        ...selection(),
         candidates: slots.map(({ offers }) => offers.map(({ sku }) => sku)),
-        budget,
-      });
+      }, revision);
       if (version !== editVersion.current) return;
       if (result) {
+        setBrief(result.targets);
+        if (result.targets.length) proposalFocus.current = "brief";
         setPreview({ ...result, version });
         setEditStatus(t("Zen có một đề xuất cho bộ sản phẩm.", "Zen has a proposal for this set."));
         react("hop");
       } else {
+        if (revised && preview) setPreview({ ...preview, version });
         setEditStatus(t("Chưa tìm được thay đổi phù hợp. Hãy nêu rõ món cần đổi hoặc ngân sách.", "No suitable change found. Specify the item or budget."));
       }
     } catch {
-      if (version === editVersion.current)
+      if (version === editVersion.current) {
+        if (revised && preview) setPreview({ ...preview, version });
         setEditStatus(t("Zen chưa xử lý được yêu cầu. Hãy thử lại.", "Zen could not process the request. Try again."));
+      }
     } finally {
       setEditBusy(false);
     }
   }
 
-  function applyEdit() {
-    if (!preview || preview.version !== editVersion.current) return;
+  const briefDirty = !!preview?.targets?.some((target, index) => target.finish !== brief[index]?.finish ||
+    target.required !== brief[index]?.required);
+  const noDeskChange = !!preview?.targets?.length && preview.budget === budget &&
+    preview.next.length === preview.previous.length && preview.next.every((offer, i) => offer.sku === preview.previous[i].sku);
+  async function applyEdit() {
+    if (!preview || preview.version !== editVersion.current || editBusy || briefDirty || noDeskChange) return;
+    if (preview.targets) {
+      setEditBusy(true);
+      let valid = false;
+      try {
+        valid = await checkTextPreview({ ...selection(), next: preview.next.map(({ sku, price }) => ({ sku, price })),
+          limit: preview.budget ?? budget });
+      } catch {
+        // A failed stock check cannot authorize the preview.
+      } finally {
+        setEditBusy(false);
+      }
+      if (preview.version !== editVersion.current) return;
+      if (!valid) {
+        invalidatePreview();
+        proposalFocus.current = "heading";
+        setEditStatus(t("Giá hoặc tồn kho đã thay đổi. Hãy xem đề xuất mới.", "Prices or stock changed. Request a new preview."));
+        return;
+      }
+    }
     const nextSlots = preview.groups ?? slots;
     const nextBudget = preview.budget ?? budget;
     const nextPins = preview.groups ? nextSlots.map((_, i) => pins[i] ? preview.next[i] : null) : pins;
@@ -345,7 +385,7 @@ export default function Workspace({
     swapOffer(items, slots[0]?.offers ?? [], 0, true, budget);
   const compared = preview ?? (suggested ? { previous: items, next: suggested } : null);
   const changed = compared?.next.flatMap((item, index) =>
-    item.sku === compared.previous[index]?.sku ? [] : [{ item, previous: compared.previous[index] }]
+    item.sku === compared.previous[index]?.sku ? [] : [{ item, previous: compared.previous[index], index }]
   ) ?? [];
   const appliedChanges = appliedFrom ? items.flatMap((item, index) =>
     item.sku === appliedFrom[index]?.sku ? [] : [{ item, previous: appliedFrom[index] }]) : [];
@@ -353,20 +393,43 @@ export default function Workspace({
   const quickSwap = suggested || preview?.quick;
   const comparison = changed.length > 0 && (
     <ul className="set-edit-changes studio-g-changes" aria-label={t("Món thay đổi", "Changed items")}>
-      {changed.map(({ item, previous }) => (
-        <li key={item.sku}>
+      {changed.map(({ item, previous, index }) => (
+        <li key={index}>
           {previous && <>
             <div><img src={previous.image} alt="" loading="lazy" /><span>{previous.name}</span><span>{money(previous.price)}</span></div>
             <span className="studio-g-swap-arrow" aria-hidden="true">→</span>
           </>}
-          <div><img src={item.image} alt="" loading="lazy" /><strong>{item.name}</strong><b>{money(item.price)}</b></div>
+          <div>{item.image !== previous?.image && <img src={item.image} alt="" loading="lazy" />}<strong>{item.name}</strong><b>{money(item.price)}</b></div>
+          {preview?.targets && (
+            <details className="desk-plan-evidence">
+              <summary>{t("Chi tiết thay đổi", "Change evidence")} · {item.sku}</summary>
+              <dl>
+                <dt>{t("Bề mặt mong muốn", "Requested finish")}</dt>
+                <dd>{preview.targets?.find(target => target.slot === index + 1)?.finish ?? t("Không chỉ định", "Unspecified")}</dd>
+                <dt>{t("Bề mặt trong danh mục", "Catalogue finish")}</dt>
+                <dd>{item.evidence?.finish ?? t("Chưa có dữ liệu", "Unavailable")}</dd>
+                <dt>{t("Thông số danh mục", "Catalogue feature")} · {names[item.category][lang]}</dt>
+                <dd>{item.evidence?.featureValue ?? t("Chưa có dữ liệu", "Unavailable")}</dd>
+                <dt>{previous ? t("Chênh lệch giá", "Price change") : t("Giá món thêm", "Added item price")}</dt>
+                <dd>{previous && item.price > previous.price ? "+" : ""}{money(item.price - (previous?.price ?? 0))}</dd>
+                <dt>{t("Tồn kho khi kiểm tra", "Stock at preview")}</dt><dd>{item.available}</dd>
+                <dt>{t("Nguồn tìm kiếm", "Retrieval source")}</dt>
+                <dd>{item.evidence?.source === "hybrid" ? t("Kết hợp từ khóa và mô tả", "Keyword and text-vector fusion") :
+                  item.evidence?.source === "lexical" ? t("Tìm theo từ khóa", "Keyword search") :
+                  item.evidence?.source === "backfill" ? t("Tra trực tiếp danh mục", "Direct catalogue lookup") :
+                  t("Trong bộ đang phối", "From the current set")}</dd>
+                <dt>{t("Hạng từ khóa / vector văn bản", "Keyword / text-vector rank")}</dt>
+                <dd>{item.evidence?.words ?? "—"} / {item.evidence?.visual ?? "—"}</dd>
+              </dl>
+            </details>
+          )}
         </li>
       ))}
     </ul>
   );
   const previewActions = preview && (
     <div className="set-edit-controls">
-      <button className="buy" ref={applyButton} onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
+      <button className="buy" ref={applyButton} disabled={editBusy || briefDirty || noDeskChange} onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
       <button className="link" onClick={() => {
         proposalFocus.current = "heading";
         invalidatePreview();
@@ -858,6 +921,38 @@ export default function Workspace({
                       <p className="zen-status" role="status">
                         {editStatus && <><ZenMark state={preview ? "hop" : pulse === "success" ? "success" : "idle"} />{editStatus}</>}
                       </p>
+                      {preview?.planningSlots && brief.length > 0 && (
+                        <section className="desk-plan" aria-labelledby="desk-plan-title">
+                          <h3 id="desk-plan-title" ref={briefHeading} tabIndex={-1}>{t("Phối lại góc làm việc", "Desk style plan")}</h3>
+                          {preview.planningSlots.map(({ pinned, category }, index) => pinned &&
+                            <small key={index}>{index + 1} · {names[category][lang]} · {t("Giữ món đã ghim", "Keep pinned item")}</small>)}
+                          {brief.map((target, index) => {
+                            const slot = preview.planningSlots![target.slot - 1];
+                            const matched = preview.next[target.slot - 1]?.evidence?.finish === target.finish;
+                            return <div key={target.slot}>
+                              <label>{target.slot} · {names[slot.category][lang]}
+                                <select value={target.finish ?? ""} disabled={editBusy} onChange={event => {
+                                  const finish = event.currentTarget.value || null;
+                                  setBrief(brief.map((entry, i) => i === index ? { ...entry, finish, required: !!finish && entry.required } : entry));
+                                }}>
+                                  <option value="">{t("Giữ món hiện tại", "Keep current")}</option>
+                                  {slot.finishes.map(finish => <option key={finish} value={finish}>{finish}</option>)}
+                                </select>
+                              </label>
+                              {target.finish && <label className="desk-plan-required">
+                                <input type="checkbox" checked={target.required} disabled={editBusy} onChange={event => {
+                                  const required = event.currentTarget.checked;
+                                  setBrief(brief.map((entry, i) => i === index ? { ...entry, required } : entry));
+                                }} />{t("Bắt buộc đúng bề mặt", "Require this finish")}
+                              </label>}
+                              {!briefDirty && target.finish && !matched && <small>{t("Phương án chưa đạt bề mặt này.", "This option misses the preferred finish.")}</small>}
+                            </div>;
+                          })}
+                          <button type="button" className="link" disabled={!briefDirty || editBusy} onClick={() => requestTextEdit(true)}>
+                            {t("Cập nhật theo lựa chọn", "Update preview")}
+                          </button>
+                        </section>
+                      )}
                       {!quickSwap && comparison}
                       {preview && !preview.quick && (
                         <motion.div className="set-edit-preview" initial={{ x: -5, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.16 }}>
