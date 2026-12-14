@@ -1,9 +1,9 @@
 import { client, inventory, products } from "./db.ts";
 import { Conflict, holdUnits } from "./checkout.ts";
-import { sellerOrders } from "./reports.ts";
+import { sellerOrders } from "./seller-orders.ts";
 import { ranking } from "./search.ts";
 import { adc, embed } from "./embed.ts";
-import { labels, type Slot } from "./model.ts";
+import { features, labels, type Category, type Slot } from "./model.ts";
 
 // Exercise checkout's guarded write in independent transactions without publishing
 // a temporary product or adding artificial orders to the sales report.
@@ -51,8 +51,8 @@ function rank(hit: Hit, name: string) {
   return typeof value === "number" ? value : null;
 }
 
-export async function compareSearch(admin: string) {
-  const slot: Slot = { category: "mouse", attributes: "graphite claw grip", uncertain: false, box: [0, 0, 1, 1] };
+export async function compareSearch(admin: string, attributes = "graphite claw grip", category: Category = "mouse") {
+  const slot: Slot = { category, attributes, uncertain: false, box: [0, 0, 1, 1] };
   const query = slot.attributes + " " + labels[slot.category][1];
   const run = async (vector?: number[]) => {
     const rows = await products.aggregate<Hit & { name: string }>([
@@ -69,15 +69,17 @@ export async function compareSearch(admin: string) {
     run().catch(() => null),
     adc().then(token => embed(query, token, "RETRIEVAL_QUERY", admin, "comparison")).then(run).catch(() => null),
   ]);
-  return { query, keywords, hybrid, observedAt: new Date() };
+  return { query, keywords, hybrid, fallback: !hybrid?.length, observedAt: new Date() };
 }
 
+const sourceSku = "G4";
+
 async function retrieveEvidence() {
-  const sample = await products.findOne({ "variants.sku": "G4" },
+  const sample = await products.findOne({ "variants.sku": sourceSku },
     { projection: { category: 1, attributes: 1, embedding: 1 } });
   if (!sample) return null;
   const slot: Slot = {
-    category: sample.category, attributes: sample.attributes.finish + " " + sample.attributes.shade,
+    category: sample.category, attributes: sample.attributes.finish + " " + sample.attributes[features[sample.category]],
     uncertain: false, box: [0, 0, 1, 1],
   };
   const project = { _id: 0, sku: { $first: "$variants.sku" }, seller: 1 };
@@ -97,7 +99,7 @@ async function retrieveEvidence() {
 
 export async function mongoEvidence() {
   const hit = await retrieveEvidence();
-  const sku = hit?.sku ?? "G4";
+  const sku = hit?.sku ?? sourceSku;
   const seller = hit?.seller ?? (await products.findOne(
     { "variants.sku": sku }, { projection: { seller: 1 } },
   ))?.seller;
@@ -112,9 +114,9 @@ export async function mongoEvidence() {
   stage = stage?.queryPlan ?? stage;
   while (stage?.inputStage && !stage.indexName) stage = stage.inputStage;
   return {
-    sku, stock, observedAt: new Date(),
+    sourceSku, sku, stock, observedAt: new Date(),
     afterRollback: afterRollback ? { available: afterRollback.available, held: afterRollback.held } : null,
-    retrieval: hit ? { hybrid: hit.hybrid, words: hit.words, visual: hit.visual } : null,
+    retrieval: hit ? { winningSku: hit.sku, hybrid: hit.hybrid, words: hit.words, visual: hit.visual } : null,
     plan: stats ? {
       examined: stats.totalDocsExamined as number, returned: stats.nReturned as number,
       index: typeof stage?.indexName === "string" ? stage.indexName as string : null,

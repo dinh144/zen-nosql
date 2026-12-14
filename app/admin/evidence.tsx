@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Database } from "lucide-react";
 import { compare, inspect, race } from "./actions";
+import { categories, labels, type Category } from "../../lib/model";
 import { localTime } from "../order-states";
 
 export default function Evidence({ en }: { en: boolean }) {
@@ -10,6 +11,8 @@ export default function Evidence({ en }: { en: boolean }) {
   const [result, run, pending] = useActionState(inspect, undefined);
   const [comparison, search, searching] = useActionState(compare, undefined);
   const [stock, compete, racing] = useActionState(race, undefined);
+  const [category, setCategory] = useState<Category>("mouse");
+  const [label, setLabel] = useState("graphite claw grip");
   const fallback = t("Chưa có dữ liệu", "Unavailable");
   return (
     <section className="market-proof dir-g-panel" id="mongodb-evidence" aria-labelledby="mongodb-evidence-title" tabIndex={-1}>
@@ -21,8 +24,8 @@ export default function Evidence({ en }: { en: boolean }) {
           </button>
         </form>
       </div>
-      <p>{t("Kiểm tra chỉ mục bằng cách tìm lại G4 với véc-tơ đã lưu của chính đèn này. Thử giữ một món rồi hoàn tác giao dịch.",
-        "Index execution check only. The self-match uses G4’s own stored vector. The stock test reserves one unit and rolls back.")}</p>
+      <p>{t("Kiểm tra chỉ mục bằng véc-tơ đã lưu của G4. Kết quả đầu có thể là mã khác. Thử giữ một món rồi hoàn tác giao dịch.",
+        "Index execution check only. The query uses G4’s stored vector. A different SKU can rank first. The stock test reserves one unit and rolls back.")}</p>
       <div aria-live="polite">
         {result === null && <p>{t("Chưa kiểm tra được. Hãy thử lại.", "Check unavailable. Try again.")}</p>}
         {result && <>
@@ -31,9 +34,15 @@ export default function Evidence({ en }: { en: boolean }) {
           <div>
             <h3>{t("Tìm sản phẩm", "Product search")} · {result.sku}</h3>
             {result.retrieval ? <>
+              <p>{t("Mã nguồn", "Source SKU")} · {result.sourceSku}</p>
+              <p>{t("Mã đứng đầu", "Winning SKU")} · {result.retrieval.winningSku}</p>
+              <p>{result.sourceSku === result.retrieval.winningSku
+                ? t("Mã nguồn đứng đầu.", "The source SKU ranked first.")
+                : t("Mã khác đứng đầu theo thứ hạng tìm kiếm.", "A different SKU ranked first for this query.")}</p>
               <strong>{result.retrieval.hybrid ? "$rankFusion" : t("Chỉ từ khóa", "Text only")}</strong>
               <p>{t("Hạng từ khóa", "Text rank")} · {result.retrieval.words ?? "—"}</p>
-              {result.retrieval.hybrid && <p>{t("Hạng véc-tơ", "Vector rank")} · {result.retrieval.visual ?? "—"}</p>}
+              <p>{t("Hạng véc-tơ", "Vector rank")} · {result.retrieval.visual ?? "—"}</p>
+              {!result.retrieval.hybrid && <p>{t("Dùng tìm kiếm từ khóa thay cho tìm kiếm kết hợp.", "Fallback to keyword search.")}</p>}
             </> : <p>{t("Không có kết quả. Dùng G4 để thử kho.", "No result. Using G4 for the stock test.")}</p>}
           </div>
           <div>
@@ -80,19 +89,43 @@ export default function Evidence({ en }: { en: boolean }) {
       <div className="market-row market-compare">
         <div>
           <h3>{t("So sánh thứ hạng", "Compare rankings")}</h3>
-          <p>{t("Mỗi lần chạy, Vertex tạo véc-tơ mới cho truy vấn về chuột, cùng nội dung với tìm kiếm từ khóa.",
-            "Each run asks Vertex to embed the same mouse query used for keyword search.")}</p>
+          <p>{t("Mỗi lần chạy, Vertex tạo véc-tơ mới từ cùng nhãn dùng để tìm kiếm từ khóa.",
+            "Each run embeds the same label used for keyword search.")}</p>
         </div>
-        <form action={search} onSubmit={event => { if (searching) event.preventDefault(); }}>
+      </div>
+      <form action={search} className="market-search" onSubmit={event => { if (searching) event.preventDefault(); }}>
+          <div>
+            <label htmlFor="market-search-example">{t("Ví dụ", "Example")}</label>
+            <select id="market-search-example" defaultValue="" onChange={event => {
+              if (event.target.value === "mouse") { setCategory("mouse"); setLabel("graphite claw grip"); }
+              if (event.target.value === "lamp") { setCategory("lamp"); setLabel("orange dome"); }
+            }}>
+              <option value="">{t("Chọn ví dụ", "Choose an example")}</option>
+              <option value="mouse">{t("Chuột than chì · cầm kiểu vuốt", "Graphite claw grip mouse")}</option>
+              <option value="lamp">{t("Đèn cam · dạng vòm", "Orange dome lamp")}</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="market-search-category">{t("Loại sản phẩm", "Product category")}</label>
+            <select id="market-search-category" name="category" value={category} onChange={event => setCategory(event.target.value as Category)}>
+              {categories.map(item => <option key={item} value={item}>{labels[item][en ? 1 : 0]}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="market-search-label">{t("Nhãn tìm kiếm", "Search label")}</label>
+            <input id="market-search-label" name="label" required maxLength={120} value={label} onChange={event => setLabel(event.target.value)} />
+          </div>
           <button className="dir-g-button" aria-disabled={searching}>
             {searching ? t("Đang so sánh…", "Comparing…") : t("So sánh trực tiếp", "Compare live")}
           </button>
-        </form>
-      </div>
+      </form>
       <div aria-live="polite">
         {comparison === null && <p>{fallback}</p>}
         {comparison && !searching && <>
           <p>“{comparison.query}” · {localTime(comparison.observedAt, en)}</p>
+          {comparison.fallback && <p>{comparison.keywords?.length
+            ? t("Không có kết quả kết hợp. Dùng kết quả từ khóa.", "Fusion fallback. Using keyword results.")
+            : t("Chưa nhận được kết quả từ khóa hoặc kết hợp.", "Neither search returned results.")}</p>}
           <div className="market-rankings">
             {(["keywords", "hybrid"] as const).map(method => {
               const hits = comparison[method];

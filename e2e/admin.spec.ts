@@ -54,9 +54,29 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     const sku = (await race.innerText()).match(/race-\d{13}-[a-f0-9-]{36}/)?.[0];
     expect(sku).toBeTruthy();
     expect(await client.db("goc").collection<{ _id: string }>("inventory").findOne({ _id: sku })).toBeNull();
+    await page.getByRole("button", { name: "Run check" }).click();
+    await expect(page.locator(".market-readout")).toContainText("Source SKU · G4");
+    await expect(page.locator(".market-readout")).toContainText("Winning SKU");
+    await page.getByLabel("Example", { exact: true }).selectOption("lamp");
+    await expect(page.getByLabel("Search label")).toHaveValue("orange dome");
+    await page.getByLabel("Search label").fill("white dome");
     await page.getByRole("button", { name: "Compare live" }).click();
+    await expect(page.getByText("“white dome Lamp”", { exact: false })).toBeVisible();
     await expect(page.locator(".market-rankings li")).toHaveCount(6, { timeout: 30000 });
     await expect(page.locator(".market-rankings")).toContainText(/Vector \d+/);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      for (const theme of ["light", "dark"]) {
+        await page.goto("/admin?lang=en&end=2000-03-01&exclude=1&theme=" + theme);
+        await expect(page.locator("main")).toHaveAttribute("data-theme", theme);
+        await expect(page.getByLabel("Search label")).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        await page.mouse.move(0, 0);
+        await page.evaluate(() => document.fonts.ready);
+        const { violations } = await new AxeBuilder({ page }).include(".market-proof").analyze();
+        expect(violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
+      }
+    }
     await page.getByRole("link", { name: "VI", exact: true }).click();
     await expect(page.getByLabel("Loại đơn Stripe thử nghiệm khỏi doanh thu")).toBeChecked();
     await expect(page.getByText(/Hoàn tiền ngoài hệ thống/)).toBeVisible();
@@ -69,6 +89,8 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await page.getByRole("button", { name: "Chạy kiểm tra" }).press("Enter");
       const evidence = page.locator(".market-readout");
       await expect(evidence).toContainText("lines.seller_1_created_-1", { timeout: 15000 });
+      await expect(evidence).toContainText("Mã nguồn · G4");
+      await expect(evidence).toContainText("Mã đứng đầu");
       await expect(evidence).toContainText("Đã hoàn tác");
       await expect(page.getByRole("button", { name: "Chạy lại" })).toBeFocused();
       await expect(evidence).toContainText("Trước → trong giao dịch → sau hoàn tác");
