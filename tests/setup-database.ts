@@ -1,3 +1,4 @@
+import { fixtureMongoUri } from "../e2e/fixture-network.mjs";
 import { setTimeout } from "node:timers/promises";
 import { BSON, MongoClient, type Db } from "mongodb";
 import { catalogueIndexes, ensureCatalogueIndexes } from "../lib/catalogue-indexes.ts";
@@ -47,7 +48,9 @@ export default async function setupDatabase() {
     throw Error("Expected an isolated test database");
   }
 
-  await using client = await new MongoClient(process.env.MONGODB_URI!, { serverSelectionTimeoutMS: 5000 }).connect();
+  const uri = process.env.ZEN_E2E_FIXTURE_HAIKU === "1"
+    ? fixtureMongoUri(process.env.MONGODB_URI) : process.env.MONGODB_URI!;
+  await using client = await new MongoClient(uri, { serverSelectionTimeoutMS: 5000 }).connect();
   const source = client.db("goc");
   const target = client.db(name);
   const products = target.collection<Product>("products");

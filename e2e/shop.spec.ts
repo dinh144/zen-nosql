@@ -180,7 +180,7 @@ for (const [user, selector, password] of [
 }
 test("live photo to hybrid set and stock reservation", async ({ page, email }) => {
   test.skip(
-    process.env.LIVE_PHOTO !== "1",
+    process.env.LIVE_PHOTO !== "1" || process.env.ZEN_E2E_FIXTURE_HAIKU === "1",
     "Requires external vision and embedding calls",
   );
   test.setTimeout(100000);

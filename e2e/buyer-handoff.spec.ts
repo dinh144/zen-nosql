@@ -5,7 +5,7 @@ import { carts, orders, products, sellers, users } from "../lib/db.ts";
 import { attribute } from "../app/catalogue/display";
 import { features } from "../lib/model.ts";
 
-test.skip(!process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_") || process.env.ZEN_E2E_FIXTURE_HAIKU !== "1" ||
+test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1" ||
   process.env.ZEN_TEXT_EDITS !== "1" || process.env.ZEN_CATALOGUE_QA !== "1", "Requires fixture planner, catalogue and Stripe test mode");
 
 for (const lang of ["vi", "en"] as const) {

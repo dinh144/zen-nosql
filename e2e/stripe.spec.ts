@@ -5,6 +5,7 @@ import { inventory, orders, users } from "../lib/db";
 import { holdDuration } from "../lib/checkout";
 import { expireHold } from "../lib/expire-holds";
 
+test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU === "1", "Live Stripe is disabled in fixture mode");
 test.skip(!process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_"), "Stripe test credentials unavailable");
 test.use({ baseURL: "http://127.0.0.1:4419", trace: "off", video: "off", screenshot: "off" });
 

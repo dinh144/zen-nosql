@@ -4,7 +4,7 @@ import { chromium, expect } from "@playwright/test";
 import sharp from "sharp";
 import { createHash, randomUUID } from "node:crypto";
 import childProcess from "node:child_process";
-import { syncBuiltinESMExports } from "node:module";
+import { fixtureBrowserProxy, fixtureMongoUri } from "../e2e/fixture-network.mjs";
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -14,31 +14,22 @@ const instant = "2026-12-14T05:00:00Z";
 const base = "http://127.0.0.1:4487";
 const [, , out, reference] = process.argv;
 const studioOnly = process.env.BASELINE_STUDIO === "1";
+process.env.MONGODB_URI = fixtureMongoUri(process.env.MONGODB_URI);
 // Authenticated local replicas share the same explicit loopback and database checks.
 const localUri = process.env.MONGODB_URI?.replace(/^mongodb:\/\/[^/\s@]+@/, "mongodb://");
 if (db.databaseName !== "goc_e2e" || process.env.ZEN_TEST_DB !== "goc_e2e" ||
     !/^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\/goc_e2e(\?|$)/.test(localUri))
   throw Error("Explicit local goc_e2e URI, MONGODB_DB and ZEN_TEST_DB required");
 
-// Preload only in this run's local server. Use a known catalogue vector for Vertex.
-if (!import.meta.main) {
-  const { execFile } = childProcess;
-  childProcess.execFile = (file, ...args) => file === "gcloud"
-    ? args.at(-1)(null, { stdout: "fixture" }) : execFile(file, ...args);
-  syncBuiltinESMExports();
-  const original = globalThis.fetch;
-  globalThis.fetch = (input, options) => String(input).includes("aiplatform.googleapis.com")
-    ? Promise.resolve(Response.json({ predictions: [{ embeddings: { values: JSON.parse(process.env.BASELINE_VECTOR) } }] }))
-    : original(input, options);
-} else {
+if (import.meta.main) {
   if (!out || (reference && resolve(out) === resolve(reference))) throw Error("Use a new output directory");
   await mkdir(out, { recursive: true });
   await writeFile(out + "/index.md", "", { flag: "wx" });
   const vector = (await products.findOne({ _id: "P4" }))?.embedding;
   if (vector?.length !== 256) throw Error("Seed products and search indexes first");
   const server = childProcess.spawn(process.execPath, ["--import=./e2e/haiku-fixture.mjs",
-    "--import=" + import.meta.url, "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "4487"], {
-    stdio: "inherit", env: { ...process.env, APP_URL: base, BASELINE_VECTOR: JSON.stringify(vector),
+    "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "4487"], {
+    stdio: "inherit", env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", APP_URL: base, BASELINE_VECTOR: JSON.stringify(vector),
       STRIPE_SECRET_KEY: "sk_test_fixture", STRIPE_WEBHOOK_SECRET: "whsec_fixture", ANTHROPIC_API_KEY: "fixture",
       ZEN_CATALOGUE_QA: "1", ZEN_TEXT_EDITS: "1", ZEN_INLINE_EDITS: "1" },
   });
@@ -47,7 +38,7 @@ if (!import.meta.main) {
     for (let i = 0; i < 60; i++) {
       await delay(250);
       if (server.exitCode !== null) throw Error("Server exited");
-      if (await fetch(base).then(r => r.ok).catch(() => false)) break;
+      if (await fetch(base, { redirect: "error" }).then(r => r.ok).catch(() => false)) break;
     }
 
     await writeFile(out + "/index.md", "# Studio migration baseline\n\n" +
@@ -64,9 +55,9 @@ if (!import.meta.main) {
     for (const lang of ["vi", "en"]) for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
       const height = width === 390 ? 844 : 900;
       // Native pickers position themselves against the physical screen.
-      browser = await chromium.launch({ args: ["--screen-info={" + width + "x" + height + "}",
+      browser = await chromium.launch({ proxy: fixtureBrowserProxy, args: ["--screen-info={" + width + "x" + height + "}",
         "--disable-partial-raster", "--disable-gpu", "--run-all-compositor-stages-before-draw"] });
-      const page = await browser.newPage({ viewport: { width, height },
+      const page = await browser.newPage({ serviceWorkers: "block", viewport: { width, height },
         locale: lang === "en" ? "en-GB" : "vi-VN", timezoneId: "Asia/Ho_Chi_Minh", colorScheme: theme, reducedMotion: "reduce" });
       await page.clock.setFixedTime(new Date(instant));
       page.setDefaultTimeout(12000);
