@@ -1,19 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowDownRight, ArrowUpRight, Search, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useState, type FormEvent } from "react";
 import { catalogueCopy, type Citation } from "../../lib/assistant/qa-contract";
-import { categories, features, labels, type Category } from "../../lib/model";
+import { features, labels, type Category } from "../../lib/model";
 import { ZenMark } from "../zen-mark";
 
 import { attributeLabels, attribute, priceFormatter } from "./display";
 type Result = { answer: string; citations: Citation[]; hybrid: boolean; grid?: boolean };
 
 export default function CatalogueQuestion({ locale, category, theme }: { theme: string; locale: "vi" | "en"; category: Category }) {
-  const router = useRouter();
   const language = locale === "en" ? 1 : 0;
   const money = priceFormatter(locale === "en");
   const t = (vi: string, en: string) => language ? en : vi;
@@ -33,7 +31,7 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const { category, question } = Object.fromEntries(new FormData(event.currentTarget));
+    const question = new FormData(event.currentTarget).get("question");
     setPriceQuestion(/(?:^|[^\p{L}])(?:giá|prices?|costs?)(?!\p{L})/iu.test(String(question)));
     setPending(true);
     setResult(null);
@@ -57,18 +55,16 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
       <form className="catalogue-query dir-g-panel" onSubmit={ask}>
         <fieldset className="dir-g-question" disabled={pending}>
           <h2><Search aria-hidden="true" /> {t("Tra cứu sản phẩm", "Find products")}</h2>
-          <label>{t("Danh mục", "Category")} <select key={category} name="category" value={category} onChange={event => {
-            router.replace("/catalogue?" + new URLSearchParams({ lang: locale, theme, category: event.target.value }), { scroll: false });
-          }}>
-            {categories.map((category) => <option key={category} value={category}>{labels[category][language]}</option>)}
-          </select></label>
+          <p className="catalogue-question-category">{t("Danh mục", "Category")} · {labels[category][language]}
+            {" · "}<a href="#catalogue-categories">{t("Đổi loại sản phẩm", "Change category")}</a>
+          </p>
           <label>{t("Câu hỏi", "Question")} <textarea name="question" maxLength={400} rows={3}
             placeholder={t("Ví dụ: Chuột nào còn hàng?", "Example: Which mice are in stock?")} required /></label>
           <button type="submit" className="dir-g-button">{t("Gửi câu hỏi", "Ask question")}</button>
         </fieldset>
       </form>
       <div className="dir-g-evidence" aria-busy={pending}>
-        <section className="dir-g-panel dir-g-answer">
+        {(pending || result) && <section className="dir-g-panel dir-g-answer">
           <h2><Sparkles aria-hidden="true" /> {t("Câu trả lời", "Answer")}</h2>
           <p role="status" className="zen-status">
             {(pending || result) && <ZenMark state={pending ? "reading" : result?.citations.length ? "success" : "idle"} />}
@@ -123,7 +119,7 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
               </details>
             </>
           )}
-        </section>
+        </section>}
         {pending && <div className="dir-g-records catalogue-loading" aria-hidden="true"><span /><span /><span /></div>}
         {citations.length > 0 && (
           <div className="dir-g-records">

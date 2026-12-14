@@ -66,9 +66,11 @@ for (const lang of ["vi", "en"]) test("buyer asks a catalogue question and follo
   await page.getByRole("link", { name: "Danh mục" }).click();
   const en = lang === "en";
   if (en) await page.getByRole("link", { name: "EN", exact: true }).click();
-  const form = page.getByRole("region", { name: en ? "Ask about products" : "Hỏi về sản phẩm" }).locator("form");
-  await form.getByRole("combobox", { name: en ? "Category" : "Danh mục", exact: true }).selectOption("mouse");
+  await page.getByRole("navigation", { name: en ? "Product categories" : "Loại sản phẩm" })
+    .getByRole("link", { name: en ? "Mouse" : "Chuột", exact: true }).click();
   await expect(page).toHaveURL(/category=mouse/);
+  const form = page.getByRole("region", { name: en ? "Ask about products" : "Hỏi về sản phẩm" }).locator("form");
+  await expect(form.locator(".catalogue-question-category")).toContainText(en ? "Mouse" : "Chuột");
   const visible = await page.locator(".browse-card .browse-price small").allTextContents();
   const question = form.getByLabel(en ? "Question" : "Câu hỏi", { exact: true });
   const ask = form.getByRole("button", { name: en ? "Ask question" : "Gửi câu hỏi" });

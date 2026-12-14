@@ -277,7 +277,7 @@
   .dir-g *::after { transition: none !important; scroll-behavior: auto !important; }
 }
 
-.catalogue-query :is(select, textarea) {
+.catalogue-query textarea {
   min-height: 44px;
   background: var(--paper);
 }
