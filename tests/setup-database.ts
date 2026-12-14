@@ -7,7 +7,9 @@ const collections = ["aiUsage", "carts", "inventory", "orders", "products", "sce
 
 export default async function setupDatabase() {
   const name = process.env.MONGODB_DB;
-  if (name !== "goc_e2e" && name !== "goc_unit") throw Error("Expected an isolated test database");
+  if ((name !== "goc_e2e" && name !== "goc_unit") || name !== process.env.ZEN_TEST_DB) {
+    throw Error("Expected an isolated test database");
+  }
 
   await using client = await new MongoClient(process.env.MONGODB_URI!, { serverSelectionTimeoutMS: 5000 }).connect();
   const source = client.db("goc");

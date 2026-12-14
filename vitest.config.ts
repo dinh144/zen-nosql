@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 
 process.env.MONGODB_DB = "goc_unit";
+process.env.ZEN_TEST_DB = "goc_unit";
 
 export default defineConfig({
   test: {

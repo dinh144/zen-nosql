@@ -3,7 +3,8 @@ import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 
 process.env.MONGODB_DB = "goc_e2e";
-const database = { MONGODB_DB: process.env.MONGODB_DB };
+process.env.ZEN_TEST_DB = "goc_e2e";
+const database = { MONGODB_DB: "goc_e2e", ZEN_TEST_DB: "goc_e2e" };
 
 const forwarded = process.env.STRIPE_FORWARD === "1";
 const stripe = process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_");
@@ -15,6 +16,7 @@ const fixture: Record<string, string> = process.env.ZEN_E2E_FIXTURE_HAIKU === "1
 
 export default defineConfig({
   testDir: "e2e",
+  globalSetup: "./e2e/assert-test-database.ts",
   workers: 1,
   use: { baseURL: local },
   webServer: [
