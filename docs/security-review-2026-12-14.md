@@ -2,7 +2,29 @@
 
 **Controlled local demo checks passed. Hold public sign-off pending broader coverage and HTTPS verification.**
 
-Tested the Next.js production build on HTTP localhost at port 4417. Repeated the checks after rebasing from `93e9e6c` onto `178efe4`. On the final base, TypeScript and the production build passed, Vitest passed 55 tests in 22 files and Playwright passed seven selected tests in 34 seconds. Unit, build and browser runs used the shared heavy lock and nice level 10. No failing P1 or P2 case was observed in this subset. No application code changed.
+Tested the Next.js production build on HTTP localhost at port 4417. Repeated the checks after rebasing from `93e9e6c` onto `178efe4`. On that earlier base, TypeScript and the production build passed, Vitest passed 55 tests in 22 files and Playwright passed seven selected tests in 34 seconds. Unit, build and browser runs used the shared heavy lock and nice level 10. No failing P1 or P2 case was observed in this subset. No application code changed.
+
+## Verification after merging `11b8e9f`
+
+The locked production build passed at `ca92b0f`. All 55 unit tests in 22 files passed. All twelve selected Playwright cases passed in 52.4 seconds on localhost with cleanup fixtures and the local planner fixture. Evidence is in `/tmp/zen-build/security-review/{unit3,build3,browser3}`. The earlier bundle and log scan below applies only to the earlier build.
+
+| Action or read | Result on merged build | Scope |
+| --- | --- | --- |
+| Register, log in, log out | Pass | Normal buyer role and cookie lifecycle, including removal of server session fields |
+| Read Studio cart history | Pass | Legacy portrait displayed without rewriting the quote |
+| Read and edit cart | Pass | Guest redirect, quantity changes, removal, stale revision conflict |
+| Add set, confirm and release | Pass | Local reservation and cancellation with Stripe disabled |
+| List orders and read receipt | Pass | Owned orders visible and foreign receipt rendered a 404 page |
+| List scenes and read photo | Pass | Owned scene reopened, foreign scene rendered a 404 page and foreign photo returned HTTP 404 |
+| Read inventory and save stock | Pass | Owner change preserved held count |
+| Read seller orders | Pass | Shop subtotal and private-field omission |
+| Read admin report and run inspection | Pass | Role-based navigation and rollback evidence |
+| Inline edit | Pass | Sample swap and undo |
+| Text plan and preview | Pass | Phone preview, editing and undo in Vietnamese and English |
+| Upload, correct, catalogue Q&A, seller report pagination, paid return and webhook | Not run through live HTTP in this selection | No action-level HTTP status claimed |
+| Four-account and anonymous replay across every action, live operator injection, role manipulation | Not run | Outside this defensive regression run. No result inferred from ordinary account flows. |
+
+No regression appeared in the executed checks. No application fix or additional failure-specific test was warranted by these results.
 
 ## P1 · Executed account and session checks
 
