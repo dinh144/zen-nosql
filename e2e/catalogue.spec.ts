@@ -13,10 +13,10 @@ test("English and the selected theme travel between Studio and catalogue", async
   test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
   await page.goto("/");
   await page.getByRole("button", { name: "EN", exact: true }).click();
-  await page.getByRole("link", { name: "Ask about products" }).click();
+  await page.getByRole("link", { name: "Catalogue", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Browse products" })).toBeVisible();
   await expect(page.getByRole("main")).toHaveAttribute("lang", "en");
-  await expect(page.getByText("Sign in with a buyer account to ask about products.")).toBeVisible();
+  await expect(page.getByText("Browse freely. Sign in as a buyer to ask a question.")).toBeVisible();
   await page.getByRole("link", { name: "Dark theme" }).click();
   await expect(page.getByRole("main")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("main")).toHaveAttribute("lang", "en");
@@ -31,7 +31,7 @@ test("English and the selected theme travel between Studio and catalogue", async
 test("catalogue flag hides the page and API when disabled", async ({ page, request }) => {
   test.skip(process.env.ZEN_CATALOGUE_QA === "1", "Requires the catalogue flag off");
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Hỏi về sản phẩm" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Danh mục" })).toHaveCount(0);
   await page.goto("/catalogue");
   await expect(page.getByRole("heading", { name: "Hỏi về sản phẩm" })).toHaveCount(0);
   await page.goto("/products/G0");

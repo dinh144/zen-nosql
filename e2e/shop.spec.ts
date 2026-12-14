@@ -109,6 +109,10 @@ test("buy pinned set, reserve and release without Stripe", async ({ page }) => {
   await expect(emptyCart).toContainText("Tổng tiền các món đã chọn");
   await emptyCart.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
   await expect(page.getByText(/Giữ hàng trong 45 phút với giá này/)).toBeVisible();
+  const openCart = emptyCart.getByRole("link", { name: "Mở giỏ hàng" });
+  await expect(openCart).toBeInViewport();
+  await expect(openCart).toHaveCSS("color", "rgb(255, 244, 204)");
+  await expect(emptyCart.getByText("Bạn có thể sửa số lượng hoặc bỏ món trong giỏ.")).toBeVisible();
   await page.getByRole("button", { name: "Giữ hàng ngay" }).click();
   await expect(
     page.getByRole("heading", { name: "Đã giữ hàng" }),
