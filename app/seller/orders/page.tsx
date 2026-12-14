@@ -1,3 +1,4 @@
+import { sellerReceiptInput } from "../../../lib/forms/queries";
 import { pageTitle } from "../../page-title";
 import { stateNames } from "../../order-states";
 import Link from "next/link";
@@ -6,7 +7,7 @@ import { ChevronDown, Search } from "lucide-react";
 import { sellers } from "../../../lib/db";
 import { totalPrice } from "../../../lib/match";
 import { labels } from "../../../lib/model";
-import { parseOrderCursor, sellerOrderPage, sellerReceipt } from "../../../lib/seller-orders";
+import { sellerOrderPage, sellerReceipt } from "../../../lib/seller-orders";
 import { Shop, shopContext, type Params } from "../shop";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
@@ -18,10 +19,9 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
   const context = await shopContext(params);
   const { id, lang, t, money, query } = context;
   const pathname = "/seller/orders";
-  if ((params.receipt !== undefined && typeof params.receipt !== "string") ||
-      (params.after !== undefined && (typeof params.after !== "string" || !parseOrderCursor(params.after)))) notFound();
-  const receipt = params.receipt?.trim().replace(/^#/, "");
-  if (receipt && receipt.length > 128) notFound();
+  const parsed = sellerReceiptInput(lang === "en" ? "en" : "vi").safeParse(params);
+  if (!parsed.success) notFound();
+  const { receipt } = parsed.data;
   const [seller, result] = await Promise.all([
     sellers.findOne({ _id: id }),
     receipt ? sellerReceipt(id, receipt).toArray().then(rows => ({ rows, next: undefined }))

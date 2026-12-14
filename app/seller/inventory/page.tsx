@@ -1,9 +1,10 @@
+import { sellerInventoryInput, sellerSkuInput } from "../../../lib/forms/queries";
 import { pageTitle } from "../../page-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, ChevronDown, Search } from "lucide-react";
 import { sellerInventory } from "../../../lib/reports";
-import { labels, validSku } from "../../../lib/model";
+import { labels } from "../../../lib/model";
 import { Shop, shopContext, type Params } from "../shop";
 import { Edit } from "./edit";
 
@@ -15,12 +16,10 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const context = await shopContext(params);
   const { t, id, query, lang, money } = context;
-  if ((params.sku !== undefined && typeof params.sku !== "string") ||
-      (params.page !== undefined && (typeof params.page !== "string" || !/^[1-9]\d{0,2}$/.test(params.page)))) notFound();
-  const sku = params.sku?.trim() || undefined;
-  const page = sku ? 0 : Number(params.page ?? 1) - 1;
-  if (page > 500) notFound();
-  const invalid = sku !== undefined && !validSku(sku);
+  const parsed = sellerInventoryInput(lang === "en" ? "en" : "vi").safeParse(params);
+  if (!parsed.success) notFound();
+  const { sku, page } = parsed.data;
+  const invalid = sku !== undefined && !sellerSkuInput(lang === "en" ? "en" : "vi").safeParse(sku).success;
   const data = invalid ? null : await sellerInventory(id, page, sku);
   const pathname = "/seller/inventory";
   return (

@@ -1,5 +1,6 @@
 import { carts, orders, sellers, inventory, products } from "./db.ts";
-import { validSku, type Line, type Order } from "./model.ts";
+import type { Line, Order } from "./model.ts";
+import { buyerReceiptInput, requoteInput } from "./forms/commerce.ts";
 import { seedPortrait } from "./portraits.ts";
 
 export async function portraitThumbnails<T extends Pick<Line, "sku" | "category" | "image">>(lines: T[]) {
@@ -28,7 +29,7 @@ export async function cartFor(buyer: string) {
 }
 
 export async function receiptFor(buyer: string, id: string) {
-  if (!/^(?:O\d{1,12}|[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12})$/.test(id)) return null;
+  if (!buyerReceiptInput().safeParse(id).success) return null;
   const order = await orders.findOne<Pick<Order, "_id" | "state" | "created" | "lines" | "total" | "stripeStarted"> & { hasSession: boolean }>({ _id: id, buyer }, {
     projection: { _id: 1, state: 1, created: 1, lines: 1, total: 1, stripeStarted: 1, hasSession: { $eq: [{ $type: "$stripeSession" }, "string"] } },
   });
@@ -64,8 +65,7 @@ export async function cartStock(lines: Line[]) {
 
 // A Studio replacement or checkout invalidates every outstanding line edit.
 export async function requote(buyer: string, revision: string, sku: string, quantity: string) {
-  if (typeof revision !== "string" || !validSku(sku) || typeof quantity !== "string" ||
-      !/^(0|[1-9]\d{0,9})$/.test(quantity) || Number(quantity) > 2147483647) return false;
+  if (!requoteInput().safeParse({ revision, sku, quantity }).success) return false;
   const filter = { _id: buyer, revision };
   const cart = await carts.findOne(filter);
   if (!cart?.lines.some((line) => line.sku === sku)) return false;

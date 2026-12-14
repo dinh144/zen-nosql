@@ -1,3 +1,5 @@
+import { catalogueQuestionInput } from "../forms/queries.ts";
+import type { FormLocale } from "../forms/fields.ts";
 import { categories, features, labels, type Category, type Product } from "../model.ts";
 
 export const qaEnabled = () => process.env.ZEN_CATALOGUE_QA === "1";
@@ -27,14 +29,9 @@ export type Citation = Pick<Product, "_id" | "name" | "category" | "attributes">
   variants: { sku: string; price: number; available: number | null }[];
 };
 
-export function parseQuestion(value: unknown) {
-  if (!value || typeof value !== "object" || !("question" in value) || !("category" in value))
-    return null;
-  const { question, category } = value;
-  if (Object.keys(value).length !== 2 || typeof question !== "string" ||
-      !question.trim() || question.length > 400 || !categories.includes(category as Category))
-    return null;
-  return { question: question.trim(), category: category as Category };
+export function parseQuestion(value: unknown, locale: FormLocale = "vi") {
+  const parsed = catalogueQuestionInput(locale).safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 const words = (text: string) => text.toLowerCase().normalize("NFD")

@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       }
       chunks.push(value);
     }
-    question = parseQuestion(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+    question = parseQuestion(JSON.parse(Buffer.concat(chunks).toString("utf8")), locale);
   } catch {
     question = null;
   }

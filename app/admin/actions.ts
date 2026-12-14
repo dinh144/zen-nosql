@@ -1,6 +1,7 @@
 "use server";
 
-import { validCategory } from "../../lib/catalogue";
+import { adminComparisonInput } from "../../lib/forms/queries";
+import { formFields } from "../../lib/forms/fields";
 import { current } from "../../lib/auth";
 import { compareSearch, lastUnitRace, mongoEvidence } from "../../lib/evidence";
 
@@ -12,11 +13,9 @@ export async function inspect() {
 export async function compare(_previous: unknown, form: FormData) {
   const admin = await current("admin");
   if (!admin) return null;
-  const category = form.get("category");
-  const label = form.get("label");
-  if (typeof category !== "string" || !validCategory(category) ||
-      typeof label !== "string" || !label.trim() || label.length > 120) return null;
-  return compareSearch(admin._id, label.trim(), category).catch(() => null);
+  const parsed = adminComparisonInput().safeParse(formFields(form, ["category", "label"]));
+  if (!parsed.success) return null;
+  return compareSearch(admin._id, parsed.data.label, parsed.data.category).catch(() => null);
 }
 
 export async function race() {

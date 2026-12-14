@@ -1,3 +1,5 @@
+import { authInput } from "./forms/commerce.ts";
+import { formFields } from "./forms/fields.ts";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { users } from "./db.ts";
@@ -17,16 +19,9 @@ export async function current(role?: Role): Promise<Account | null> {
   return user ? { _id: user._id, email: user.email, role: user.role } : null;
 }
 export async function authenticate(data: FormData) {
-  const email = String(data.get("email")).trim().toLowerCase(),
-    password = data.get("password");
-  if (
-    !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
-    email.length > 254 ||
-    typeof password !== "string" ||
-    password.length < 10 ||
-    password.length > 128
-  )
-    return null;
+  const parsed = authInput().safeParse(formFields(data, ["email", "password", "mode"]));
+  if (!parsed.success) return null;
+  const { email, password, mode } = parsed.data;
   const user = await users.findOne({ email });
   const hash = await passwordHash(password, user?.hash?.split(".")[0]);
   const token = randomBytes(32).toString("hex"),
@@ -35,7 +30,7 @@ export async function authenticate(data: FormData) {
     session: digest(token),
     expires: new Date(Date.now() + maxAge * 1000),
   };
-  if (data.get("mode") === "register" && !user) {
+  if (mode === "register" && !user) {
     try {
       await users.insertOne({
         _id: crypto.randomUUID(),
@@ -49,7 +44,7 @@ export async function authenticate(data: FormData) {
       throw e;
     }
   } else if (
-    data.get("mode") === "login" &&
+    mode === "login" &&
     user?.hash &&
     timingSafeEqual(Buffer.from(hash), Buffer.from(user.hash))
   ) {
