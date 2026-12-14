@@ -7,6 +7,7 @@ vi.mock(import("../app/navigation"), async original => ({
   ...await original(), Navigation: vi.fn(), requireRole: vi.fn(),
 }));
 vi.mock("../app/admin/evidence", () => ({ default: () => null }));
+vi.mock("../app/seller/role-shell", () => ({ RoleShell: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("../lib/reports", () => ({
   adminReport: vi.fn().mockRejectedValue(new Error("MaxTimeMSExpired")),
 }));
