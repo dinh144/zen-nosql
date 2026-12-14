@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "vitest";
 import { client, products, inventory } from "../lib/db.ts";
+import { holdUnits } from "../lib/checkout";
 import { changeAvailable } from "../lib/stock.ts";
 import { sellerInventory } from "../lib/reports.ts";
 
@@ -37,5 +38,18 @@ test("only the owning seller can change available units without overwriting hold
   } finally {
     await inventory.deleteOne({ _id: sku });
     await products.deleteOne({ _id: sku });
+  }
+});
+
+
+test("zero-unit inventory adjustment writes int32 counts even with negative zero", async () => {
+  const sku = crypto.randomUUID();
+  try {
+    await inventory.insertOne({ _id: sku, available: 4, held: 0 });
+    await client.withSession(session => holdUnits(sku, -0, session));
+    expect(await inventory.findOne({ _id: sku, available: { $type: "int" }, held: { $type: "int" } }))
+      .toEqual({ _id: sku, available: 4, held: 0 });
+  } finally {
+    await inventory.deleteOne({ _id: sku });
   }
 });

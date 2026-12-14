@@ -1,5 +1,6 @@
 import { products, inventory } from "./db.ts";
-import { validSku } from "./model.ts";
+import type { ClientSession, Filter } from "mongodb";
+import { validSku, type Stock } from "./model.ts";
 
 export async function changeAvailable(seller: string, form: FormData) {
   const sku = form.get("sku");
@@ -17,4 +18,12 @@ export async function changeAvailable(seller: string, form: FormData) {
     { $set: { available: next } },
   );
   return result.modifiedCount === 1 ? "saved" : "conflict";
+}
+
+
+export function adjustStock(filter: Filter<Stock>, available: number, held: number, session: ClientSession) {
+  // BSON encodes negative zero as a double; inventory counters require int32.
+  return inventory.updateOne(filter, {
+    $inc: { available: available === 0 ? 0 : available, held: held === 0 ? 0 : held },
+  }, { session });
 }
