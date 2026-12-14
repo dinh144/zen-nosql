@@ -1,0 +1,65 @@
+import { test, expect, type Page } from "@playwright/test";
+import { AxeBuilder } from "@axe-core/playwright";
+
+test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
+
+async function checkViews(page: Page, path: string, name: string) {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const theme of ["light", "dark"]) {
+      const url = new URL(path, page.url());
+      url.searchParams.set("theme", theme);
+      await page.goto(url.href);
+      await expect(page.locator("main.dir-g")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      if (name === "compare") {
+        const prices = page.locator(".offer-grid article strong");
+        await expect(prices).toHaveCount(2);
+        await expect(prices.last()).toBeInViewport();
+      }
+      const violations = (await new AxeBuilder({ page }).analyze()).violations;
+      expect(violations.map((v) => [v.id, v.nodes[0]?.target])).toEqual([]);
+      if (process.env.ZEN_DISCOVERY_SHOTS) {
+        await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/" + name + "-" + width + "-" + theme + ".png" });
+      }
+    }
+  }
+}
+
+test("guest can browse indexed categories and retain language and theme", async ({ page }) => {
+  await page.goto("/catalogue?lang=en&theme=dark");
+  const categories = page.getByRole("navigation", { name: "Product categories" });
+  await categories.getByRole("link", { name: "Mouse" }).press("Enter");
+  await expect(page.locator(".browse-card")).toHaveCount(12);
+  await expect(categories.getByRole("link", { name: "Mouse" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("main.dir-g")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/catalogue?category=bogus");
+  await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  await expect(page.locator(".browse-card")).toHaveCount(0);
+  await checkViews(page, "/catalogue", "catalogue");
+});
+
+test("product details compare exact SKUs and distinguish a price change from a specification change", async ({ page }) => {
+  await page.goto("/catalogue?lang=en&theme=dark");
+  const card = page.locator(".browse-card").first();
+  const sku = await card.locator("small").innerText();
+  await card.click();
+  await expect(page.locator("article h2")).toContainText(sku);
+  await expect(page.locator("main.dir-g")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Compare" }).press("Enter");
+  await expect(page.locator(".offer-grid article")).toHaveCount(2);
+  await page.getByRole("link", { name: "Light theme" }).click();
+  await expect(page.locator(".offer-grid article")).toHaveCount(2);
+  await page.goto("/products/G50?with=G50-L");
+  await expect(page.getByText("Không có khác biệt về thông số được ghi nhận.")).toBeVisible();
+  await expect(page.getByText("Hai mã dùng chung ảnh minh họa.")).toBeVisible();
+  await expect(page.locator(".offer-delta")).toContainText("50.000");
+  for (const path of ["/products/G0?with=G1", "/products/G0?with=G0", "/products/G0?with=G4&with=G8"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+    await expect(page.locator(".offer-grid")).toHaveCount(0);
+  }
+  await checkViews(page, "/products/G0", "product");
+  await checkViews(page, "/products/G0?with=G4", "compare");
+});

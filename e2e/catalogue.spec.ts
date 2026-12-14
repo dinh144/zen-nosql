@@ -34,6 +34,9 @@ test("catalogue flag hides the page and API when disabled", async ({ page, reque
   await expect(page.getByRole("link", { name: "Hỏi về sản phẩm" })).toHaveCount(0);
   await page.goto("/catalogue");
   await expect(page.getByRole("heading", { name: "Hỏi về sản phẩm" })).toHaveCount(0);
+  await page.goto("/products/G0");
+  await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  await expect(page.locator(".offer-grid")).toHaveCount(0);
   expect((await request.post("/api/assistant/qa", { data: {} })).status()).toBe(404);
 });
 
@@ -66,6 +69,7 @@ test("buyer asks a catalogue question and follows a grounded citation", async ({
   await expect(link).toBeVisible();
   await link.click();
   await expect(page.locator("article:target")).toContainText(/SKU .+₫/);
+  await expect(page.locator("article:target .citation-link").first()).toHaveAttribute("href", /\/products\//);
   await expect(page.locator(".dir-g-evidence img").first()).toHaveAttribute("loading", "lazy");
   await page.getByLabel("Câu hỏi").fill("Chuột có chịu được tải trọng 300 kg không?");
   await page.getByRole("button", { name: "Gửi câu hỏi" }).click();

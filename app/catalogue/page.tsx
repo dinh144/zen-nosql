@@ -1,42 +1,72 @@
-import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowUpRight } from "lucide-react";
 import { qaEnabled } from "../../lib/assistant/qa-contract";
 import { current } from "../../lib/auth";
-import Link from "next/link";
-import { Moon, Sun } from "lucide-react";
+import { categoryProducts, cheapest, validCategory } from "../../lib/catalogue";
+import { categories, features, labels } from "../../lib/model";
 import CatalogueQuestion from "./question";
+import { CatalogueHeader, type Filters } from "./header";
+import { attribute, money } from "./display";
 import "../dir-g.css";
+import "./browse.css";
 
-export default async function Catalogue({ searchParams }: { searchParams: Promise<{ theme?: string; lang?: string }> }) {
+export default async function Catalogue({ searchParams }: { searchParams: Promise<Partial<Filters>> }) {
   await connection();
   if (!qaEnabled()) notFound();
-  const buyer = await current("buyer");
-  const { theme, lang } = await searchParams;
-  const dark = theme === "dark";
-  const locale = lang === "en" ? "en" : "vi";
-  const t = (vi: string, en: string) => locale === "en" ? en : vi;
-  const query = { lang: locale, ...(dark && { theme: "dark" }) };
+  const { theme, lang, category = "lamp" } = await searchParams;
+  if (!validCategory(category)) notFound();
+  const [buyer, products] = await Promise.all([
+    current("buyer"), categoryProducts(category).toArray(),
+  ]);
+  const vi = lang !== "en";
+  const t = (viText: string, enText: string) => vi ? viText : enText;
+  const query: Filters = { lang: vi ? "vi" : "en", theme: theme === "dark" ? "dark" : "light", category };
+  const feature = features[category];
   return (
-    <main className="dir-g" lang={locale} data-theme={dark ? "dark" : "light"} data-view="catalogue">
-      <header className="dir-g-header">
-        <Link href={{ pathname: "/", query }} className="dir-g-brand" aria-label="zen Studio">
-          <img src="/brand/mark.svg" alt="" /><span>zen</span>
-        </Link>
-        <nav aria-label={t("Điều hướng Studio", "Studio navigation")}>
-          <Link href={{ pathname: "/", query }}>{t("Về Studio", "Back to Studio")}</Link>
-          <Link href={{ pathname: "/catalogue", query }} aria-current="page">{t("Danh mục", "Catalogue")}</Link>
-        </nav>
-        <Link href={{ pathname: "/catalogue", query: { lang: locale, ...(!dark && { theme: "dark" }) } }}
-          className="dir-g-icon" aria-label={dark ? t("Giao diện sáng", "Light theme") : t("Giao diện tối", "Dark theme")}
-          scroll={false}>{dark ? <Sun /> : <Moon />}</Link>
-      </header>
+    <main className="dir-g" lang={query.lang} data-theme={query.theme} data-view="catalogue">
+      <CatalogueHeader query={query} />
       <div className="dir-g-shell">
         <div className="dir-g-page-title">
           <h1>{t("Hỏi về sản phẩm", "Ask about products")}</h1>
           <p>{t("Tra cứu giá, mã sản phẩm và thông số trong danh mục của zen.", "Look up prices, SKUs and specifications in the zen catalogue.")}</p>
         </div>
-        {buyer ? <CatalogueQuestion locale={locale} /> :
-          <p className="dir-g-panel dir-g-question">{t("Đăng nhập bằng tài khoản người mua để hỏi về sản phẩm.", "Sign in with a buyer account to ask about products.")}</p>}
+        {buyer ? <CatalogueQuestion theme={query.theme} key={category} category={category} locale={query.lang} />
+          : <p className="browse-signin">{t("Đăng nhập bằng tài khoản người mua để hỏi về sản phẩm.", "Sign in with a buyer account to ask about products.")}</p>}
+        <section className="browse" id="browse" aria-labelledby="browse-title">
+          <div className="browse-heading">
+            <h2 id="browse-title">{t("Khám phá sản phẩm", "Browse products")}</h2>
+            <span>{t("Giá từ thấp đến cao", "Price, low to high")}</span>
+          </div>
+          <nav aria-label={t("Loại sản phẩm", "Product categories")}>
+            {categories.map((item) => (
+              <Link key={item} prefetch={false} aria-current={item === category ? "page" : undefined}
+                href={{ pathname: "/catalogue", query: { ...query, category: item }, hash: "browse" }}>
+                {labels[item][vi ? 0 : 1]}
+              </Link>
+            ))}
+          </nav>
+          {!products.length && <p>{t("Chưa có sản phẩm. Hãy chọn loại khác.", "No products yet. Try a different category.")}</p>}
+          <div className="browse-grid">
+            {products.map((product) => {
+              const offer = cheapest(product);
+              return (
+                <Link className="dir-g-panel browse-card" key={offer.sku} prefetch={false}
+                  href={{ pathname: "/products/" + encodeURIComponent(offer.sku), query }}>
+                  <img src={product.images[0]} alt="" />
+                  <span className="browse-heading"><strong>{product.name}</strong><ArrowUpRight aria-hidden="true" /></span>
+                  <span>{attribute(query.lang, "finish", product.attributes.finish)} · {attribute(query.lang, feature, product.attributes[feature])}</span>
+                  <span className="browse-price"><b>{product.variants.length > 1 && t("Từ ", "From ")}{money(offer.price)}</b><small>{offer.sku}</small></span>
+                </Link>
+              );
+            })}
+          </div>
+          <p className="browse-note">{t(
+            "MongoDB · Tối đa 12 sản phẩm theo chỉ mục loại và giá. Xem từng mã để kiểm tra số lượng còn lại.",
+            "MongoDB · Up to 12 products using the category and price index. Open a SKU to check current stock.",
+          )}</p>
+        </section>
       </div>
     </main>
   );
