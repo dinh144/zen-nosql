@@ -375,3 +375,55 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     expect(await pin.getAttribute("data-plays")).toBe(reducedMotion === "reduce" ? null : "1");
   });
 }
+
+test("trusted Vietnamese IME input submits only on plain Enter", async ({ page, email, browserName }) => {
+  test.skip(browserName !== "chromium", "IME composition requires Chromium CDP");
+  test.skip(process.env.ZEN_TEXT_EDITS !== "1" || process.env.ZEN_E2E_FIXTURE_HAIKU !== "1",
+    "Requires Studio text edits and the local planner fixture");
+  await page.goto("/?lang=vi");
+  await page.getByRole("button", { name: "Đăng nhập để nhờ zen chỉnh bộ sản phẩm" }).click();
+  await page.locator("[name=email]").fill(email);
+  await page.locator("[name=password]").fill(crypto.randomUUID());
+  await page.locator("[value=register]").click();
+  const prompt = page.locator("#set-edit-text");
+  await prompt.focus();
+  const cdp = await page.context().newCDPSession(page);
+  let requests = 0;
+  page.on("request", request => {
+    if (request.headers()["next-action"]) requests++;
+  });
+  // Also count synchronous submissions so a delayed network request cannot mask an early Enter.
+  const observed = await prompt.evaluateHandle(input => {
+    const events = { keys: [] as [number, boolean, boolean, boolean][], submits: 0 };
+    input.addEventListener("keydown", event => {
+      const key = event as KeyboardEvent;
+      if (key.key === "Enter") events.keys.push([key.keyCode, key.isComposing, key.shiftKey, key.isTrusted]);
+    });
+    input.closest("form")!.addEventListener("submit", () => events.submits++);
+    return events;
+  });
+  const confirm = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 229 };
+  const text = "Thêm cây xanh";
+  for (let i = 1; i <= text.length; i++) {
+    await cdp.send("Input.imeSetComposition", { text: text.slice(0, i), selectionStart: i, selectionEnd: i });
+  }
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...confirm });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...confirm });
+  await cdp.send("Input.insertText", { text });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...confirm });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...confirm });
+  await page.keyboard.press("Shift+Enter");
+  await expect(prompt).toHaveValue(text + "\n");
+  expect(await observed.jsonValue()).toEqual({
+    keys: [[229, true, false, true], [229, false, false, true], [13, false, true, true]], submits: 0,
+  });
+  expect(requests).toBe(0);
+
+  const response = page.waitForResponse(r => !!r.request().headers()["next-action"]);
+  await page.keyboard.press("Enter");
+  await (await response).finished();
+  expect(await observed.evaluate(events => events.keys.at(-1))).toEqual([13, false, false, true]);
+  expect(await observed.evaluate(events => events.submits)).toBe(1);
+  expect(requests).toBe(1);
+  await cdp.detach();
+});
