@@ -13,7 +13,9 @@ import { client, db, users, orders, carts, scenes, products, sellers, inventory,
 const instant = "2026-12-14T05:00:00Z";
 const base = "http://127.0.0.1:4487";
 const [, , out, reference] = process.argv;
-const studioOnly = process.env.BASELINE_STUDIO === "1";
+const contrast = import.meta.main && process.env.BASELINE_CONTRAST === "1"
+  ? await import("./photo-contrast.mjs") : null;
+const studioOnly = !!contrast || process.env.BASELINE_STUDIO === "1";
 // Authenticated local replicas share the same explicit loopback and database checks.
 const localUri = process.env.MONGODB_URI?.replace(/^mongodb:\/\/[^/\s@]+@/, "mongodb://");
 if (db.databaseName !== "goc_e2e" || process.env.ZEN_TEST_DB !== "goc_e2e" ||
@@ -66,8 +68,9 @@ if (!import.meta.main) {
       // Native pickers position themselves against the physical screen.
       browser = await chromium.launch({ args: ["--screen-info={" + width + "x" + height + "}",
         "--disable-partial-raster", "--disable-gpu", "--run-all-compositor-stages-before-draw"] });
-      const page = await browser.newPage({ viewport: { width, height },
+      const context = await browser.newContext({ viewport: { width, height },
         locale: lang === "en" ? "en-GB" : "vi-VN", timezoneId: "Asia/Ho_Chi_Minh", colorScheme: theme, reducedMotion: "reduce" });
+      const page = await context.newPage();
       await page.clock.setFixedTime(new Date(instant));
       page.setDefaultTimeout(12000);
       await capture(page, lang, width, theme, changes);
@@ -139,6 +142,7 @@ async function capture(page, lang, width, theme, changes) {
     await delay(200);
     const png = await page.screenshot({ path: out + "/" + file, fullPage: stem === "admin-full-report",
       animations: "disabled", caret: "hide" });
+    if (contrast) await contrast.measure(page, out, file);
     const count = reference ? await compare(file, png) : 0;
     changes.push({ file, count });
     console.log(file, count);
@@ -233,17 +237,21 @@ async function capture(page, lang, width, theme, changes) {
       await find(".purchase-total [data-slot=collapsible-trigger]").click();
       await shot("buyer-receipt-expanded", "Full receipt ID");
     }
-    await visit("/");
-    await find("[data-zen-photo-ready=true]").waitFor({ state: "attached" });
-    await find("input[type=file]").setInputFiles("public/desk.webp");
-    await find(".studio-g-review textarea").first().waitFor();
-    // The upload replaces the desk in place. Lay out labels again with loaded fonts.
-    await settleForm(".studio-g-review");
-    await shot("buyer-upload", "Photo label review");
-    await find(".studio-g-review textarea").first().fill("fixture search outage");
-    await page.getByRole("button", { name: en ? "Save and match" : "Lưu và phối", exact: true }).click();
-    await find(".studio-g-review [role=alert]").waitFor();
-    await shot("buyer-upload-recovery", "Search failure and retry", ".studio-g-review");
+    const uploads = [["", "public/desk.webp"]];
+    if (contrast) uploads.push(...await contrast.photos());
+    for (const [suffix, photo] of uploads) {
+      await visit("/");
+      await find("[data-zen-photo-ready=true]").waitFor({ state: "attached" });
+      await find("input[type=file]").setInputFiles(photo);
+      await find(".studio-g-review textarea").first().waitFor();
+      // The upload replaces the desk in place. Lay out labels again with loaded fonts.
+      await settleForm(".studio-g-review");
+      await shot("buyer-upload" + suffix, "Photo label review");
+      await find(".studio-g-review textarea").first().fill("fixture search outage");
+      await page.getByRole("button", { name: en ? "Save and match" : "Lưu và phối", exact: true }).click();
+      await find(".studio-g-review [role=alert]").waitFor();
+      await shot("buyer-upload-recovery" + suffix, "Search failure and retry", ".studio-g-review");
+    }
 
     if (studioOnly) return;
     await login("seller", "U3");
