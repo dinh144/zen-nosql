@@ -21,6 +21,7 @@
   :where(h3, h4, h5, h6, ul, ol, dl, figure, blockquote, pre, hr) { margin-block: revert; }
   :is(ul, ol) { padding-inline-start: revert; list-style: revert; }
   dd { margin-inline-start: revert; }
+  legend { padding-inline: revert; }
   small { font-size: revert; }
   :is(pre, code) { font-family: revert; font-size: revert; }
   :is(input, textarea, select, fieldset) {
@@ -40,7 +41,7 @@
   dialog { margin: auto; color: revert; background-color: revert; }
   dialog::backdrop { background-color: revert; }
   table { border-collapse: revert; }
-  :where(td, th) { padding: revert; }
+  :is(td, th) { padding: revert; }
 }
 
 body {
