@@ -210,6 +210,11 @@ for (const role of ["seller", "admin"] as const) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(route);
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        if (theme === "dark") {
+          await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+          expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+          await page.emulateMedia({ forcedColors: "none", colorScheme: "light" });
+        }
         if (role === "seller") {
           await page.getByRole("textbox", { name: "SKU" }).press("Control+b");
           await expect(toggle).toHaveAttribute("aria-expanded", "true");

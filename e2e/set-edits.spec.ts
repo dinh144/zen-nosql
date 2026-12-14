@@ -386,7 +386,9 @@ test("trusted Vietnamese IME input submits only on plain Enter", async ({ page, 
   await page.locator("[name=password]").fill(crypto.randomUUID());
   await page.locator("[value=register]").click();
   const prompt = page.locator("#set-edit-text");
+  await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeFocused();
   await prompt.focus();
+  await expect(prompt).toBeFocused();
   const cdp = await page.context().newCDPSession(page);
   let requests = 0;
   page.on("request", request => {

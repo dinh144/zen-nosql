@@ -2051,6 +2051,7 @@ body:has(.live dialog[open]) {
     --primary: ButtonFace;
     --primary-foreground: ButtonText;
   }
+  .zen-role-shell a { color: LinkText; }
   :is(button, input, select, textarea, dialog[open], [role="dialog"], [role="slider"]) {
     outline: 1px solid ButtonText;
     outline-offset: -1px;
