@@ -181,12 +181,16 @@ for (const [user, selector, password] of [
       const targetTheme = (await theme.getAttribute("aria-label")) === "Dark theme" ? "dark" : "light";
       await theme.click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", targetTheme);
+      await expect(page).toHaveURL(new RegExp("[?&]theme=" + targetTheme + "(?:&|$)"));
       await page.setViewportSize({ width: 390, height: 844 });
-      // Axe should measure the chosen palette after the theme transition.
-      await page.locator(selector).evaluate(async report => {
-        const transitions = report.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSTransition);
-        await Promise.allSettled(transitions.map(transition => transition.finished));
-      });
+      // Load the chosen palette directly so axe does not sample interpolated colors.
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", targetTheme);
+      await expect(page.locator(selector)).toBeVisible();
+      if (user === "u0") {
+        await page.getByText("View daily figures", { exact: true }).click();
+        await expect(page.getByRole("table", { name: "Paid orders by day" })).toBeVisible();
+      }
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(390);
