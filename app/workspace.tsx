@@ -329,6 +329,15 @@ export default function Workspace({
         candidates: slots.map(({ offers }) => offers.map(({ sku }) => sku)),
       }, revision);
       if (version !== editVersion.current) return;
+      if (result?.sizeConflict) {
+        const { slot, actual, required, pinned } = result.sizeConflict;
+        setPreview(null);
+        setTrayHeight(undefined);
+        setEditStatus(t(
+          `Món ${slot} không đúng kích thước yêu cầu ${required} (hiện tại: ${actual ?? "chưa rõ"}). ${pinned ? "Bỏ ghim món này" : "Bỏ yêu cầu giữ nguyên món này"} rồi thử lại.`,
+          `Item ${slot} does not match the requested ${required} (current: ${actual ?? "unknown"}). ${pinned ? "Unpin this item" : "Remove the keep instruction"} and try again.`));
+        return;
+      }
       if (result) {
         setBrief(result.targets);
         setPreviewMarker(null);
@@ -806,7 +815,13 @@ export default function Workspace({
                   <Sparkles size={16} />
                 </button>
               )}
-              <button onClick={() => { setLang(1 - lang); react("language"); }}>{t("EN", "VI")}</button>
+              <button onClick={() => {
+                const url = new URL(window.location.href);
+                url.searchParams.set("lang", lang ? "vi" : "en");
+                window.history.replaceState(null, "", url);
+                setLang(1 - lang);
+                react("language");
+              }}>{t("EN", "VI")}</button>
               <button
                 className="icon theme"
                 aria-label={

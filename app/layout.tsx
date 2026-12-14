@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { Suspense } from "react";
 import RouteFocus from "./route-focus";
 import "@fontsource-variable/lora";
@@ -7,7 +8,6 @@ import "./globals.css";
 export const metadata = {
   metadataBase: new URL(process.env.APP_URL ?? "http://localhost:3000"),
   title: "zen · Studio",
-  description: "Phối góc làm việc theo ngân sách của bạn.",
   icons: {
     icon: [
       { url: "/brand/icon-16.png", sizes: "16x16", type: "image/png" },
@@ -15,18 +15,12 @@ export const metadata = {
     ],
     apple: { url: "/brand/icon-180.png", sizes: "180x180", type: "image/png" },
   },
-  openGraph: {
-    title: "zen · Studio",
-    description: "Phối góc làm việc theo ngân sách của bạn.",
-    locale: "vi_VN",
-    alternateLocale: "en",
-    type: "website",
-  },
 };
 
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  const lang = (await headers()).get("x-zen-language") === "en" ? "en" : "vi";
   return (
-    <html lang="vi">
+    <html lang={lang}>
       <body>{children}<Suspense><RouteFocus /></Suspense></body>
     </html>
   );

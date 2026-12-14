@@ -8,8 +8,8 @@ export function validCategory(input: unknown): input is Category {
 }
 
 export function categoryProducts(category: Category) {
-  return products.find<Card & { seller: string }>({ category }, {
-    projection: { _id: 0, seller: 1, name: 1, category: 1, images: 1, attributes: 1, variants: 1 },
+  return products.find<Card & { _id: string; seller: string }>({ category }, {
+    projection: { _id: 1, seller: 1, name: 1, category: 1, images: 1, attributes: 1, variants: 1 },
   }).sort({ "variants.price": 1 }).limit(12);
 }
 
@@ -31,8 +31,9 @@ export async function shopCards(category: Category) {
     const available = card.variants.filter(({ sku }) => (quantities.get(sku) ?? 0) > 0);
     const availability: keyof typeof order = available.length ? "in-stock"
       : card.variants.every(({ sku }) => quantities.get(sku) === 0) ? "out-of-stock" : "unknown";
+    const offer = cheapest(available.length ? available : card.variants);
     return {
-      ...card, availability, offer: cheapest(available.length ? available : card.variants),
+      ...card, availability, offer, quantity: quantities.get(offer.sku) ?? null,
       fromPrice: available.length > 1, shop: names.get(seller),
     };
   }).sort((a, b) => order[a.availability] - order[b.availability] || a.offer.price - b.offer.price);

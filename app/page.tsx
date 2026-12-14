@@ -8,6 +8,12 @@ import { validSku } from "../lib/model";
 import { current } from "../lib/auth";
 import { qaEnabled } from "../lib/assistant/qa-contract";
 import Workspace from "./workspace";
+import { pageTitle } from "./page-title";
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+  return { ...pageTitle(await searchParams, "Studio", "Studio"), title: "zen · Studio" };
+}
+
 export default async function Home({ searchParams }: { searchParams: Promise<{ scene?: string; offer?: string; signIn?: string; payment?: string | string[]; theme?: string; lang?: string }> }) {
   const account = await current();
   const { payment, theme, lang, scene, offer, signIn } = await searchParams;

@@ -83,7 +83,7 @@ export async function finishPalettes(requested: Category[]) {
   return new Map(rows.map(row => [row._id, row.finishes]));
 }
 
-async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvidence = false): Promise<SetSlot> {
+async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvidence = false, size?: string): Promise<SetSlot> {
   const skus = rows.flatMap((p) => p.variants.map((v) => v.sku));
   const stock = new Map(
     (
@@ -117,6 +117,9 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
   }
   const stockEvidence = soldOut.size ? { soldOut: [...soldOut] } : {};
   const all = [...unique.values()];
+  // Put the requested dimension ahead of the shortlist cap without losing
+  // mismatches that the proposal can explain.
+  if (size) all.sort((a, b) => Number(b.evidence?.featureValue === size) - Number(a.evidence?.featureValue === size));
   // Prefer the first ranked representative of each appearance, while retaining
   // the original ranks and cheap offers for the solver and same-look swaps.
   const seenLooks = new Set<string>();
@@ -128,7 +131,7 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
   });
   if (finish) {
     const matching = all.filter(item => item.evidence?.finish === finish);
-    const cheapest = [...matching].sort((a, b) => a.price - b.price)[0];
+    const cheapest = matching.filter(item => !size || item.evidence?.featureValue === size).sort((a, b) => a.price - b.price)[0];
     const distinct = [...new Map(all.filter(item => item.evidence?.finish !== finish)
       .map(item => [item.evidence?.finish, item] as const).reverse()).values()].reverse();
     const cheap = [...all].sort((a, b) => a.price - b.price).slice(0, 2);
@@ -141,8 +144,9 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
     seenFinishes.add(color);
     return true;
   });
-  const offers = [...new Set([...finishes, ...representatives, ...all])].slice(0, 6);
-  for (const item of all.sort((a, b) => a.price - b.price))
+  const sized = size ? all.filter(item => item.evidence?.featureValue === size) : [];
+  const offers = [...new Set([...sized, ...finishes, ...representatives, ...all])].slice(0, 6);
+  for (const item of (sized.length ? sized : all).sort((a, b) => a.price - b.price))
     if (!offers.includes(item) && offers.length < 8) offers.push(item);
   return { ...slot, ...stockEvidence, offers };
 }
@@ -172,7 +176,7 @@ const sceneVectors = new Map<string, Promise<number[]>>();
 
 export class SearchUnavailable extends Error {}
 
-export async function retrieve(slots: Slot[], sceneId?: string, options?: { finishes: (string | undefined)[]; plannerBuyer?: string; token?: Promise<string | null> }) {
+export async function retrieve(slots: Slot[], sceneId?: string, options?: { sizes?: (string | undefined)[]; finishes: (string | undefined)[]; plannerBuyer?: string; token?: Promise<string | null> }) {
   const token = await (options?.token ?? adc().catch(() => null));
   let hybrid = !!token;
   const groups = await Promise.all(
@@ -201,8 +205,9 @@ export async function retrieve(slots: Slot[], sceneId?: string, options?: { fini
           })
           .toArray();
       const finish = options?.finishes[index];
+      const size = options?.sizes?.[index];
       const backfill = (exact?: string) => products
-        .find({ category: slot.category, ...(exact && { "attributes.finish": exact }) }, { projection: { embedding: 0 }, maxTimeMS: 4000 })
+        .find({ category: slot.category, ...(size && { ["attributes." + features[slot.category]]: size }), ...(exact && { "attributes.finish": exact }) }, { projection: { embedding: 0 }, maxTimeMS: 4000 })
         .sort({ "variants.price": 1 })
         .limit(12)
         .toArray();
@@ -222,7 +227,7 @@ export async function retrieve(slots: Slot[], sceneId?: string, options?: { fini
       ]);
       const extra: SearchRow[] = options ? [...exact, ...cheap].map(row => ({ ...row, source: "backfill" })) : cheap;
       const migrated = rows.concat(extra).some(row => row.images[0]?.startsWith("/portraits/v1/"));
-      const initial = await stocked(slot, rows.concat(extra), finish, !!options || migrated);
+      const initial = await stocked(slot, rows.concat(extra), finish, !!options || migrated, size);
       if (finish || !initial.offers.some(item => item.image.startsWith("/portraits/v1/")) ||
           new Set(initial.offers.map(item => item.evidence?.finish).filter(Boolean)).size >= 3) return initial;
 
@@ -241,7 +246,7 @@ export async function retrieve(slots: Slot[], sceneId?: string, options?: { fini
       if (!alternatives.length) return initial;
       const more = alternatives.filter(row => portrait(row) === row.images[0])
         .map(row => ({ ...row, source: "backfill" as const }));
-      return stocked(slot, rows.concat(extra, more), undefined, true);
+      return stocked(slot, rows.concat(extra, more), undefined, true, size);
     }),
   );
   return { groups, hybrid };

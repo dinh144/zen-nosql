@@ -1,6 +1,7 @@
 import { test, expect, afterAll, vi } from "vitest";
 import { products, inventory, client, carts, orders } from "../lib/db";
 import { addSet, reserve, settle, holdDuration, Conflict } from "../lib/checkout";
+import { removeStaleRaces } from "../lib/stock";
 import { lastUnitRace } from "../lib/evidence";
 import { expireHold } from "../lib/expire-holds";
 afterAll(() => client.close());
@@ -116,5 +117,23 @@ test("automatic expiry preserves order history and returns all stock only once",
   } finally {
     await orders.deleteOne({ _id: id });
     await inventory.deleteMany({ _id: { $in: skus } });
+  }
+});
+
+test("recovery removes only expired timestamped race records", async () => {
+  const now = Date.now();
+  const suffix = crypto.randomUUID();
+  const ids = ["race-" + (now - 86400000) + "-" + suffix, "race-" + now + "-" + suffix,
+    "race-" + suffix, "race-" + (now - 86400000) + "-custom", "race-" + (now - 7200000) + "-" + suffix];
+  try {
+    await inventory.insertMany(ids.map(_id => ({ _id, available: 0, held: 1 })));
+    await products.insertOne({ _id: suffix, variants: [{ sku: ids[4], price: 1000 }], category: "lamp",
+      attributes: { finish: "oak", shade: "cone" }, seller: "U1", name: "fixture", description: "fixture", images: ["/item-0.webp"] });
+    await removeStaleRaces(now);
+    expect(await inventory.findOne({ _id: ids[0] })).toBeNull();
+    expect(await inventory.countDocuments({ _id: { $in: ids } })).toBe(4);
+  } finally {
+    await products.deleteOne({ _id: suffix });
+    await inventory.deleteMany({ _id: { $in: ids } });
   }
 });

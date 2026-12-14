@@ -5,10 +5,10 @@ import { ZenMark, type ZenState } from "./zen-mark";
 import { add, confirm, release, historyForBuyer } from "./actions";
 import { labels, type Cart, type Variant, type Order } from "../lib/model";
 import { totalPrice } from "../lib/match";
-import { holdDuration } from "../lib/hold-duration";
+import { checkoutMode, holdDuration } from "../lib/hold-duration";
 import { priceFormatter } from "./catalogue/display";
 import Link from "next/link";
-import { holdNotice, localTime, orderPaid, stateNames, stripeNotice } from "./order-states";
+import { holdNotice, localTime, orderPaid, stateNames, stripeNotice, stripeWait, stripeReopen } from "./order-states";
 export { stateNames };
 export default function Bag({
   lang,
@@ -42,7 +42,7 @@ export default function Bag({
   const [history, setHistory] = useState<Order[]>([]);
   const [estimate, setEstimate] = useState<Date | null>(null);
   useEffect(() => {
-    if (!ready || !data || !("revision" in data)) return;
+    if (!ready || !data) return;
     const refresh = () => setEstimate(new Date(Date.now() + holdDuration));
     refresh();
     const timer = setInterval(refresh, 30000);
@@ -92,6 +92,8 @@ export default function Bag({
     });
   }
   function paymentButton(id: string, primary = true) {
+    const mode = data && "state" in data ? checkoutMode(data.created, !!data.stripeSession) : "create";
+    if (mode === "wait") return <p className="studio-g-payment-note">{stripeWait[lang]}</p>;
     return <>
       <p className="studio-g-payment-note">
         {stripeNotice[lang]}
@@ -101,7 +103,7 @@ export default function Bag({
         )}
       </p>
       <button className={primary ? "buy" : "link"} disabled={pending} onClick={() => checkout(id)}>
-        {t("Thanh toán thử", "Test checkout")}
+        {mode === "reopen" ? stripeReopen[lang] : t("Thanh toán thử", "Test checkout")}
       </button>
     </>;
   }

@@ -2,13 +2,13 @@ import { pageTitle } from "../../page-title";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { availability, receiptFor } from "../../../lib/purchases";
-import { holdDuration } from "../../../lib/hold-duration";
+import { checkoutMode, holdDuration } from "../../../lib/hold-duration";
 import { stripeReady } from "../../../lib/stripe";
 import { release, confirm } from "../../actions";
 import { priceFormatter } from "../../catalogue/display";
 import { preferences, requireRole, type Preferences } from "../../navigation";
 import { BuyerPage, PurchaseLines } from "../../purchase";
-import { holdNotice, localTime, orderPaid, stateNames, stripeNotice } from "../../order-states";
+import { holdNotice, localTime, orderPaid, stateNames, stripeNotice, stripeWait, stripeReopen } from "../../order-states";
 
 export async function generateMetadata({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string }>;
@@ -31,6 +31,7 @@ export default async function Receipt({ params, searchParams }: {
   const t = (vi: string, english: string) => en ? english : vi;
   const deadline = new Date(order.created.getTime() + holdDuration);
   const held = order.state === "held";
+  const mode = checkoutMode(order.created, order.hasSession);
   const pending = held && deadline.getTime() <= Date.now();
   const path = "/orders/" + id;
   const self = path + "?" + new URLSearchParams(query);
@@ -61,12 +62,12 @@ export default async function Receipt({ params, searchParams }: {
           <strong>{money(order.total)}</strong>
 
           {pending && <p>{t("Đang kiểm tra trạng thái sau thời hạn giữ hàng.", "Awaiting confirmation after the hold deadline.")}</p>}
-          {held && !pending && stripeReady && <p>{stripeNotice[en ? 1 : 0]}</p>}
+          {held && !pending && stripeReady && <p>{(mode === "wait" ? stripeWait : stripeNotice)[en ? 1 : 0]}</p>}
           {held && !pending && !stripeReady && <p>{t(
             "Đơn này chưa hỗ trợ thanh toán trực tuyến.",
             "Online payment is unavailable for this order.")}</p>}
-          {held && !pending && (stripeReady || !order.stripeStarted) && <form action={act}>
-            <button className={stripeReady ? "dir-g-button" : "purchase-cancel"}>{stripeReady ? t("Thanh toán thử", "Test checkout") : t("Hủy giữ hàng", "Cancel reservation")}</button>
+          {held && !pending && (stripeReady ? mode !== "wait" : !order.stripeStarted) && <form action={act}>
+            <button className={stripeReady ? "dir-g-button" : "purchase-cancel"}>{!stripeReady ? t("Hủy giữ hàng", "Cancel reservation") : mode === "reopen" ? stripeReopen[en ? 1 : 0] : t("Thanh toán thử", "Test checkout")}</button>
           </form>}
           <a className="purchase-link" href={self}>{t("Kiểm tra lại tình trạng hàng", "Recheck stock")}</a>
           <Link className="purchase-link" href={{ pathname: "/orders", query }}>{t("Về danh sách đơn hàng", "Back to orders")}</Link>

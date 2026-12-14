@@ -43,11 +43,21 @@ test("rejections check the whole proposed set, including shared stock and the ex
     { slot: 2, sku: "high", reason: "budget", excess: 1 },
     { slot: 2, sku: "fits", reason: "alternative" },
   ]);
-  expect(requestedSize("stand", "Oak, width 60 cm")).toBe("60 cm");
-  expect(requestedSize("desk", "Gỗ sồi, sâu 80 cm")).toBe("80 cm");
+  expect(requestedSize("stand", "Oak monitor shelf, width 60 cm")).toBe("60 cm");
+  expect(requestedSize("desk", "Bàn gỗ sồi, sâu 80 cm")).toBe("80 cm");
   expect(requestedSize("desk", "width 60 cm")).toBeUndefined();
   expect(requestedSize("stand", "width 60 cm or 80 cm")).toBeUndefined();
   expect(requestedSize("stand", "under 60 cm")).toBeUndefined();
+});
+
+test("measurements stay on the named item and ambiguous alternatives are declined", () => {
+  expect(requestedSize("stand", "Replace the desk, width 60 cm.")).toBeUndefined();
+  expect(requestedSize("stand", "Replace my shelf, width 60 cm, or 80 cm.")).toBeUndefined();
+  expect(requestedSize("stand", "Kệ màn hình, rộng 60 cm, hoặc 80 cm")).toBeUndefined();
+  expect(requestedSize("stand", "Đổi kệ màn hình, rộng 60 cm")).toBe("60 cm");
+  expect(requestedSize("desk", "Đèn bàn, sâu 80 cm")).toBeUndefined();
+  expect(requestedSize("desk", "Desk, depth 70 cm")).toBe("70 cm");
+  expect(requestedSize("stand", "Width 60 cm")).toBeUndefined();
 });
 
 test("swaps only the chosen item, rechecks duplicates, and reports no fit", () => {
@@ -84,7 +94,7 @@ test("off switch and pin protection avoid querying, and returned facts come from
     })) });
     findStock.mockReturnValue({ toArray: async () => evidence.map(({ sku, available }) => ({ _id: sku, available })) });
     const response = await editSetInline(input);
-    expect(response?.next.map(({ sku, price }) => ({ sku, price }))).toEqual([{ sku: "real", price: 300000 }]);
+    expect(response?.next?.map(({ sku, price }) => ({ sku, price }))).toEqual([{ sku: "real", price: 300000 }]);
     expect(JSON.stringify(response)).not.toContain("invented");
     expect(await editSetInline({ ...input, candidates: ["invented"] })).toBeNull();
   } finally {
@@ -125,7 +135,7 @@ test("text preview checks its flag, preserves pins and emits only retrieved figu
     expect(await editSetText(input)).toBeNull();
     planner.mockResolvedValue([{ tool: "swap", slot: 2, mode: "cheaper" }]);
     const response = await editSetText(input);
-    expect(response?.next.map(({ sku, price }) => ({ sku, price }))).toEqual([
+    expect(response?.next?.map(({ sku, price }) => ({ sku, price }))).toEqual([
       { sku: "fixed", price: 600000 }, { sku: "real", price: 300000 },
     ]);
     expect(JSON.stringify(response)).not.toMatch(/FAKE|999123/);
@@ -149,11 +159,11 @@ test("text replacement skips an over-budget new look and keeps an affordable alt
     const input = { request: "Replace the lamp", sceneId: null, budget: 1000000,
       selected: ["G20"], pinned: [false], candidates: [["G20", "G80", "G90"]] };
     const result = await editSetText(input);
-    expect(result?.next[0].sku).toBe("G80");
-    expect(result?.decision.method).toBe("swap");
-    expect(result?.decision.rejections).toContainEqual({ slot: 1, sku: "G90", reason: "budget", excess: 100000 });
+    expect(result?.next?.[0].sku).toBe("G80");
+    expect(result?.decision?.method).toBe("swap");
+    expect(result?.decision?.rejections).toContainEqual({ slot: 1, sku: "G90", reason: "budget", excess: 100000 });
     planner.mockResolvedValue([swap, { tool: "set_budget", budget: 1100000 }]);
-    expect((await editSetText(input))?.next[0].sku).toBe("G90");
+    expect((await editSetText(input))?.next?.[0].sku).toBe("G90");
   } finally {
     vi.unstubAllEnvs();
   }
@@ -172,10 +182,55 @@ test("an explicit shelf width only admits the right size and reports the exclude
     planner.mockResolvedValue([{ tool: "swap", slot: 1, mode: "replace" }]);
     const result = await editSetText({ request: "Replace my shelf, width 60 cm.", sceneId: null, budget: 1000000,
       selected: ["old"], pinned: [false], candidates: [["old", "wide", "fits"]] });
-    expect(result?.next[0].sku).toBe("fits");
-    expect(result?.decision.rejections).toContainEqual({
+    expect(result?.next?.[0].sku).toBe("fits");
+    expect(result?.decision?.rejections).toContainEqual({
       slot: 1, sku: "wide", reason: "size", actual: "80 cm", required: "60 cm",
     });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test("a pinned shelf returns a conflict even if the planner declines to edit it", async () => {
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    current.mockResolvedValue({ _id: "buyer" });
+    findProducts.mockReturnValue({ toArray: async () => [{ category: "stand", images: ["i"], seller: "U1", name: "shelf",
+      variants: [{ sku: "pinned", price: 240000 }], attributes: { finish: "oak", width: "80 cm" } }] });
+    findStock.mockReturnValue({ toArray: async () => [{ _id: "pinned", available: 1 }] });
+    planner.mockResolvedValue([]);
+    const input = { request: "Đổi kệ màn hình, rộng 60 cm", sceneId: null, budget: 1000000,
+      selected: ["pinned"], pinned: [true], candidates: [["pinned"]] };
+    expect(await editSetText(input)).toMatchObject({ sizeConflict: { slot: 1, actual: "80 cm", required: "60 cm" } });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test("size precedes finish dominance and the eight-offer cap, and locks surface a conflict", async () => {
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    current.mockResolvedValue({ _id: "buyer" });
+    const base = { ...offer("old", 300000), category: "stand" as const,
+      evidence: { finish: "Gỗ sồi", feature: "width", featureValue: "80 cm" } };
+    const fits = { ...base, sku: "fits", price: 350000, evidence: { ...base.evidence, featureValue: "60 cm" } };
+    findProducts.mockReturnValue({ toArray: async () => [{ ...base, images: [base.image],
+      variants: [{ sku: base.sku, price: base.price }], attributes: { width: "80 cm", finish: "Gỗ sồi" } }] });
+    findStock.mockReturnValue({ toArray: async () => [{ _id: base.sku, available: 1 }] });
+    const input = { request: "Use oak on my shelf, width 60 cm.", sceneId: null, budget: 1000000,
+      selected: ["old"], pinned: [false], candidates: [["old"]] };
+    planner.mockResolvedValue([{ tool: "finish", slot: 1, finish: 2, required: true }]);
+    retrieve.mockResolvedValue({ groups: [{ offers: [
+      ...Array.from({ length: 8 }, (_, i) => ({ ...base, sku: "wide" + i, price: 200000 })), fits,
+    ] }] });
+    const result = await editSetText(input);
+    expect(result?.next?.[0].sku).toBe("fits");
+    expect(await editSetText({ ...input, request: "Shelf, width 60 cm, or 80 cm." })).toBeNull();
+    expect(result?.decision?.rejections).toContainEqual({ slot: 1, sku: "old", reason: "size", actual: "80 cm", required: "60 cm" });
+    planner.mockResolvedValue([{ tool: "keep", slot: 1 }]);
+    expect(await editSetText(input)).toMatchObject({ sizeConflict: { slot: 1, required: "60 cm", actual: "80 cm" } });
+    planner.mockResolvedValue([]);
+    expect(await editSetText({ ...input, pinned: [true] })).toMatchObject({ sizeConflict: { slot: 1, required: "60 cm" } });
   } finally {
     vi.unstubAllEnvs();
   }
@@ -206,8 +261,8 @@ test("combined command adds a stocked category and observes the lower budget", a
     const result = await editSetText(input);
     expect(result?.budget).toBe(1200000);
     expect(result?.previous).toHaveLength(2);
-    expect(result?.next[2].evidence?.finish).toBeUndefined();
-    expect(result?.next.map(({ sku, price }) => ({ sku, price }))).toEqual([
+    expect(result?.next?.[2].evidence?.finish).toBeUndefined();
+    expect(result?.next?.map(({ sku, price }) => ({ sku, price }))).toEqual([
       { sku: "fixed", price: 600000 }, { sku: "warmer", price: 350000 }, { sku: "plant", price: 200000 },
     ]);
     retrieve.mockImplementation(async (slots: SetSlot[]) => ({
@@ -265,12 +320,12 @@ test("whole-desk targets are batched, preserve pins and reject wrong-finish back
       { projection: { name: 1 }, limit: 1, maxTimeMS: 2000 });
     expect(result?.shops).toEqual({ seller: "Mơ" });
     expect(retrieve).toHaveBeenCalledTimes(1);
-    expect(result?.next.map(item => item.sku)).toEqual(["white", "oak", "pin"]);
-    expect(result?.next[0].evidence).toMatchObject({ words: 2, visual: 1 });
-    expect(result?.groups[0].offers.map(item => item.sku)).not.toContain("cheap");
-    expect(result?.decision.method).toBe("exact");
-    expect(result?.decision.rejections).toContainEqual({ slot: 1, sku: "cheap", reason: "finish" });
-    expect(result?.decision.rejections).toContainEqual({ slot: 1, sku: "sold", reason: "stock" });
+    expect(result?.next?.map(item => item.sku)).toEqual(["white", "oak", "pin"]);
+    expect(result?.next?.[0].evidence).toMatchObject({ words: 2, visual: 1 });
+    expect(result?.groups?.[0].offers.map(item => item.sku)).not.toContain("cheap");
+    expect(result?.decision?.method).toBe("exact");
+    expect(result?.decision?.rejections).toContainEqual({ slot: 1, sku: "cheap", reason: "finish" });
+    expect(result?.decision?.rejections).toContainEqual({ slot: 1, sku: "sold", reason: "stock" });
     const update = { targets: [{ slot: 1, finish: null, required: false },
       { slot: 2, finish: "Gỗ sồi", required: true }], budget: 2500000, otherCommands: [] };
     quota.mockResolvedValueOnce(false);
@@ -279,9 +334,9 @@ test("whole-desk targets are batched, preserve pins and reject wrong-finish back
     expect(retrieve).toHaveBeenCalledTimes(1);
     const revised = await editSetText(input, update);
     expect(retrieve.mock.calls.at(-1)?.[2]).toMatchObject({ plannerBuyer: "buyer" });
-    expect(revised?.next.map(item => item.sku)).toEqual(["lamp", "oak", "pin"]);
+    expect(revised?.next?.map(item => item.sku)).toEqual(["lamp", "oak", "pin"]);
 
-    const apply = { ...input, next: result!.next, limit: 2500000 };
+    const apply = { ...input, next: result!.next!, limit: 2500000 };
     expect(await checkTextPreview(apply)).toBe(true);
     records = records.map(item => item.sku === "white" ? { ...item, price: 350000 } : item);
     expect(await checkTextPreview(apply)).toBe(false);

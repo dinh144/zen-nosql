@@ -57,3 +57,13 @@ test("Stripe return redirects only verified paid sessions to their owned receipt
     await orders.deleteOne({ _id: id });
   }
 });
+
+test("a late checkout may reopen a saved session but cannot create another", async () => {
+  const { checkoutMode } = await import("../lib/hold-duration.ts");
+  const created = new Date("2026-12-10T00:00:00Z");
+  const at = (minutes: number) => created.getTime() + minutes * 60000;
+  expect(checkoutMode(created, false, at(14))).toBe("create");
+  expect(checkoutMode(created, false, at(16))).toBe("wait");
+  expect(checkoutMode(created, true, at(16))).toBe("reopen");
+  expect(checkoutMode(created, true, at(45))).toBe("wait");
+});

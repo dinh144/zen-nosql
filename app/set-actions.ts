@@ -2,7 +2,7 @@
 
 import { inventory, products, scenes, sellers } from "../lib/db";
 import { available, solvePlan, totalPrice, type SetSlot, type Offer } from "../lib/match";
-import { alternativesFor, requestedSize, swapOffer, type Decision, type Rejection } from "../lib/set-edits";
+import { alternativesFor, ambiguousSize, requestedSize, swapOffer, type Decision, type Rejection } from "../lib/set-edits";
 import { current } from "../lib/auth";
 import { aiUsageAllowed } from "../lib/ai-usage";
 import { planSetEdit } from "../lib/set-intent-provider";
@@ -100,7 +100,7 @@ type TextEditInput = SetInput & { request: string; sceneId: string | null; candi
 export async function editSetText(input: TextEditInput, revised?: { targets: DeskTarget[]; budget: number; otherCommands: SetCommand[] }) {
   const maxBudget = input?.sceneId ? 12000000 : 5000000;
   if (process.env.ZEN_TEXT_EDITS !== "1" || !validSet(input, maxBudget) ||
-      typeof input.request !== "string" || !input.request.trim() || input.request.length > 300 ||
+      typeof input.request !== "string" || !input.request.trim() || input.request.length > 300 || ambiguousSize(input.request) ||
       (input.sceneId !== null && (typeof input.sceneId !== "string" || !/^[a-f0-9-]{36}$/.test(input.sceneId))) ||
       !Array.isArray(input.candidates) || input.candidates.length !== input.selected.length ||
       !input.candidates.every((group) => skus(group, 8))) return null;
@@ -127,6 +127,19 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   }));
   if (scene && (groups.length < scene.slots.length ||
       scene.slots.some(({ category }, i) => category !== groups[i]?.category))) return null;
+  const sizeFor = (category: Offer["category"]) =>
+    groups.filter(group => group.category === category).length === 1 ? requestedSize(category, input.request) : undefined;
+  const conflict = (index: number) => {
+    const item = previous[index];
+    if (!item) return;
+    const required = sizeFor(item.category);
+    if (required && item.evidence?.featureValue !== required)
+      return { slot: index + 1, actual: item.evidence?.featureValue, required, pinned: input.pinned[index] };
+  };
+  for (const [i, pinned] of input.pinned.entries()) {
+    const sizeConflict = pinned && conflict(i);
+    if (sizeConflict) return { sizeConflict };
+  }
   const palettes = await finishPalettes(groups.map(({ category }) => category));
   const planningSlots = groups.map(({ category }, i) => ({
     category, pinned: input.pinned[i], cue: scene?.slots[i]?.attributes ?? "",
@@ -196,17 +209,35 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   }
   targets.sort((a, b) => a.slot - b.slot);
   const rejections: Rejection[] = [];
+  function sized(offers: Offer[], index: number) {
+    const required = sizeFor(groups[index].category);
+    if (!required) return offers;
+    return offers.filter(item => {
+      const actual = item.evidence?.featureValue;
+      if (actual === required) return true;
+      rejections.push({ slot: index + 1, sku: item.sku, reason: "size", actual, required });
+      return false;
+    });
+  }
+  for (const [index, group] of groups.entries()) {
+    if (locks[index]) {
+      const sizeConflict = conflict(index);
+      if (sizeConflict) return { sizeConflict };
+    } else if (!searches.some(search => search.index === index)) group.offers = sized(group.offers, index);
+  }
   if (searches.length) {
     const matched = await retrieve(searches.map(({ index, query }) => ({ ...groups[index], attributes: query })),
-      scene?._id, { plannerBuyer: buyer._id, finishes: searches.map(({ finish }) => finish), token });
+      scene?._id, { plannerBuyer: buyer._id, sizes: searches.map(({ index }) => sizeFor(groups[index].category)), finishes: searches.map(({ finish }) => finish), token });
     for (const [i, { index, finish, required }] of searches.entries()) {
       const current = previous[index];
       for (const sku of matched.groups[i].soldOut ?? [])
         rejections.push({ slot: index + 1, sku, reason: "stock" });
-      let alternatives = matched.groups[i].offers;
+      let alternatives = sized(matched.groups[i].offers, index);
       if (current && finish) {
-        alternatives = [current, ...alternatives.filter(item => item.sku !== current.sku)];
-        if (current.evidence?.finish === finish && current.available > 0) {
+        const keepCurrent = sized([current], index).length > 0;
+        alternatives = alternatives.filter(item => item.sku !== current.sku);
+        if (keepCurrent) alternatives.unshift(current);
+        if (keepCurrent && current.evidence?.finish === finish && current.available > 0) {
           alternatives = alternatives.filter(item => item.sku === current.sku ||
             item.evidence?.finish !== finish || item.price < current.price);
         }
@@ -227,20 +258,13 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
         alternatives = alternatives.filter(item => item.sku !== current.sku);
       }
       if (!alternatives.length) return null;
-      groups[index] = { ...groups[index], offers: alternatives.slice(0, 8) };
+      const offers = alternatives.slice(0, 8);
+      if (alternatives.length > 8 && sizeFor(groups[index].category)) {
+        const cheapest = alternatives.reduce((best, item) => item.price < best.price ? item : best);
+        if (!offers.includes(cheapest)) offers[7] = cheapest;
+      }
+      groups[index] = { ...groups[index], offers };
     }
-  }
-
-  for (const [index, group] of groups.entries()) {
-    if (locks[index] || groups.some((other, i) => i !== index && other.category === group.category)) continue;
-    const required = requestedSize(group.category, input.request);
-    if (!required) continue;
-    group.offers = group.offers.filter(item => {
-      const actual = item.evidence?.featureValue;
-      if (actual === required) return true;
-      rejections.push({ slot: index + 1, sku: item.sku, reason: "size", actual, required });
-      return false;
-    });
   }
 
   for (const command of swaps) {
