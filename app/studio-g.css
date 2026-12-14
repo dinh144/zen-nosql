@@ -402,7 +402,7 @@
     --photo-actions-height: 52px;
     min-height: calc(clamp(280px, 72vw, 480px) + var(--photo-actions-height));
   }
-  .app.studio-g .studio:not(:has(.source)) .intro { position: relative; align-self: stretch; }
+  .app.studio-g .studio:not(:has(.source)) .intro { position: relative; place-self: stretch; width: auto; }
   .studio-g .studio:not(:has(.source)) .studio-g-photo-actions {
     position: absolute;
     left: var(--g-edge);
