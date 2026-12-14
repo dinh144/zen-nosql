@@ -6,7 +6,7 @@
   --muted: var(--g-muted);
   --line: var(--g-rule);
   --accent: var(--g-accent);
-  --btn: #443716;
+  --btn: var(--g-accent);
   --zen-brand: var(--g-accent);
   --companion-rail: 0px;
   position: relative;
@@ -14,7 +14,7 @@
   background: #2d241b;
   padding-inline-end: 0;
 }
-.app.studio-g.dark { --btn: #655121; }
+
 
 .studio-g > header {
   position: absolute;
@@ -590,8 +590,6 @@
 .studio-g .set-edit-ledger dd { margin: 0; color: var(--g-ink); font-size: 14px; font-weight: 700; }
 .studio-g .desk-plan summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 650; }
 .studio-g .desk-plan-fields { display: grid; gap: 8px; }
-@media (max-width: 900px) {
-}
 
 .app.studio-g > header .nav {
   grid-template: "brand links tools" auto / 1fr auto 1fr;
@@ -640,3 +638,9 @@
 .studio-g .studio-review-jump { display: inline-grid; place-items: center; min-height: 44px; text-decoration: underline; color: #fffaf0; }
 #photo-review { scroll-margin-top: 12px; }
 .studio-g .desk-plan-evidence .desk-plan-source { color: var(--g-muted); font-weight: 500; }
+
+.app.studio-g :is(.dir-g-proposal, .account-dialog, .cart-sheet) .buy {
+  min-height: 44px; background: var(--g-accent); color: var(--g-on-accent);
+}
+.app.studio-g > header .tools button { min-width: 44px; min-height: 44px; }
+.studio-g .desk-plan select, .studio-g .desk-plan .link { min-height: 44px; }

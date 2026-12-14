@@ -56,6 +56,7 @@ test("buyer cart is private, priced by shop and stable on refresh", async ({ pag
   await login(page);
   await page.goto("/cart");
   await expect(page.getByText("Giỏ hàng đang trống")).toBeVisible();
+  await capture(page, "/cart", "cart-empty");
   const products = await db.collection<Product>("products").find({ _id: { $in: ["P0", "P1", "P2", "P3"] } }).toArray();
   const lines = products.map((p) => ({ ...p.variants[0], qty: 1, name: p.name, category: p.category, seller: p.seller, image: p.images[0] }));
   const revision = crypto.randomUUID();
@@ -151,6 +152,7 @@ test("a buyer can reopen an older photo privately and return to the sample", asy
   await login(page);
   await page.goto("/scenes");
   await expect(page.getByText(/Bạn chưa có ảnh nào/)).toBeVisible();
+  await capture(page, "/scenes", "scenes-empty");
   try {
     await mkdir(".photos", { recursive: true });
     const image = await sharp("public/desk.webp").resize(720).jpeg().toBuffer();
