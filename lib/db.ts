@@ -1,4 +1,4 @@
-import { MongoClient } from "mongodb";
+import { Collection, Db, MongoClient } from "mongodb";
 import type {
   User,
   Product,
@@ -17,10 +17,11 @@ if ((testDatabase !== undefined || process.env.NODE_ENV === "test") &&
   throw Error("Test database must be selected explicitly before opening a MongoDB client");
 }
 
-function lazy<T extends object>(create: () => T): T {
+function lazy<T extends object>(prototype: object, create: () => T): T {
   let instance: T | undefined;
-  return new Proxy({} as T, {
-    get(_target, key) {
+  return new Proxy(Object.create(prototype) as T, {
+    get(target, key) {
+      if (Object.hasOwn(target, key)) return Reflect.get(target, key);
       const value = instance ??= create();
       const member = Reflect.get(value, key);
       return typeof member === "function" ? member.bind(value) : member;
@@ -28,17 +29,17 @@ function lazy<T extends object>(create: () => T): T {
   });
 }
 
-export const client = lazy(() => {
+export const client = lazy(MongoClient.prototype, () => {
   const uri = process.env.MONGODB_URI;
   if (!uri) throw Error("MONGODB_URI is required for database access");
   return new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
 });
-export const db = lazy(() => client.db(name ?? "goc"));
-export const users = lazy(() => db.collection<User>("users"));
-export const sellers = lazy(() => db.collection<{ _id: string; name: string }>("sellers"));
-export const products = lazy(() => db.collection<Product>("products"));
-export const inventory = lazy(() => db.collection<Stock>("inventory"));
-export const carts = lazy(() => db.collection<Cart>("carts"));
-export const orders = lazy(() => db.collection<Order>("orders"));
-export const scenes = lazy(() => db.collection<Scene>("scenes"));
-export const usage = lazy(() => db.collection<Usage>("aiUsage"));
+export const db = lazy(Db.prototype, () => client.db(name ?? "goc"));
+export const users = lazy(Collection.prototype, () => db.collection<User>("users"));
+export const sellers = lazy(Collection.prototype, () => db.collection<{ _id: string; name: string }>("sellers"));
+export const products = lazy(Collection.prototype, () => db.collection<Product>("products"));
+export const inventory = lazy(Collection.prototype, () => db.collection<Stock>("inventory"));
+export const carts = lazy(Collection.prototype, () => db.collection<Cart>("carts"));
+export const orders = lazy(Collection.prototype, () => db.collection<Order>("orders"));
+export const scenes = lazy(Collection.prototype, () => db.collection<Scene>("scenes"));
+export const usage = lazy(Collection.prototype, () => db.collection<Usage>("aiUsage"));
