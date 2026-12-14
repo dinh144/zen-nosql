@@ -1,3 +1,4 @@
+import { Button } from "../../../components/ui/button";
 import { preferences } from "../../navigation";
 import { Scene } from "../../theme";
 import { pageTitle } from "../../page-title";
@@ -122,7 +123,7 @@ export default async function ProductPage({ params, searchParams }: {
             <datalist id="peers">
               {[...choices].map(([code, name]) => <option key={code} value={code}>{name}</option>)}
             </datalist>
-            <button className="dir-g-button">{t("So sánh", "Compare")}</button>
+            <Button variant="zen" type="submit" className="dir-g-button">{t("So sánh", "Compare")}</Button>
           </Form>}
         </div>
         {second && first.image === second.image && <p className="browse-note">{t("Hai mã dùng chung ảnh minh họa.", "Both offers use the same sample image.")}</p>}

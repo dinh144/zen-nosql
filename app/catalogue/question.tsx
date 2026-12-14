@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "../../components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Search, Sparkles } from "lucide-react";
@@ -61,7 +62,7 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
           </p>
           <label>{t("Câu hỏi", "Question")} <textarea name="question" maxLength={400} rows={3}
             placeholder={t("Ví dụ: Chuột nào còn hàng?", "Example: Which mice are in stock?")} required /></label>
-          <button type="submit" className="dir-g-button">{t("Gửi câu hỏi", "Ask question")}</button>
+          <Button variant="zen" type="submit" className="dir-g-button">{t("Gửi câu hỏi", "Ask question")}</Button>
         </fieldset>
       </form>
       <div className="dir-g-evidence" aria-busy={pending}>

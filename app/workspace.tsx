@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "../components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toast";
 import { useAppearance } from "./theme";
@@ -488,10 +489,10 @@ export default function Workspace({
             <span className="studio-g-swap-arrow" aria-hidden="true">→</span>
           </>}
           <div>{item.image !== previous?.image && <img src={item.image} alt="" loading="lazy" />}<strong>{item.name}</strong><b>{money(item.price)}</b></div>
-          {preview?.quick && index < markerCount && <button type="button" className="link desk-marker-link"
+          {preview?.quick && index < markerCount && <Button variant="zen" type="button" className="link desk-marker-link"
             aria-pressed={previewMarker === index} onClick={event => showChange(index, event.currentTarget)}>
             {t(`Xem món ${index + 1} trên ảnh`, `Show item ${index + 1} on photo`)}
-          </button>}
+          </Button>}
           {preview?.targets && (
             <div className="desk-plan-evidence" data-slot={index + 1}>
               <p>{previous ? t(`Đổi ${previous.name} sang ${item.name}`, `Swap ${previous.name} for ${item.name}`) :
@@ -536,11 +537,11 @@ export default function Workspace({
   const proposedBudget = proposal?.budget ?? budget;
   const previewActions = preview && (
     <div className="set-edit-controls">
-      <button className="buy" ref={applyButton} disabled={editBusy || briefDirty || noDeskChange} onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
-      <button className="link" onClick={() => {
+      <Button variant="zen" type="button" className="buy" ref={applyButton} disabled={editBusy || briefDirty || noDeskChange} onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</Button>
+      <Button variant="zen" type="button" className="link" onClick={() => {
         proposalFocus.current = "heading";
         invalidatePreview();
-      }}>{t("Bỏ đề xuất", "Dismiss proposal")}</button>
+      }}>{t("Bỏ đề xuất", "Dismiss proposal")}</Button>
     </div>
   );
 
@@ -552,10 +553,10 @@ export default function Workspace({
           <small>{t("Đề xuất trên ảnh tham chiếu", "Proposal on the reference photo")}</small>
           <strong>{selectedChange.index + 1} · {selectedChange.item.name} · {delta(selectedChange.item, selectedChange.previous)}</strong>
         </div>
-        <button key={selectedChange.index} autoFocus type="button" aria-label={t("Đóng xem trước", "Close item preview")} onClick={() => {
+        <Button variant="zen" type="button" key={selectedChange.index} autoFocus aria-label={t("Đóng xem trước", "Close item preview")} onClick={() => {
           previewTrigger.current?.focus();
           setPreviewMarker(null);
-        }}><X size={18} /></button>
+        }}><X size={18} /></Button>
       </div>}
       {scene && (
         <div className="source">
@@ -565,7 +566,7 @@ export default function Workspace({
           />
           {labels &&
             scene.slots.map(({ category, box }, i) => (
-              <button
+              <Button variant="zen" type="button"
                 className="tag dir-g-marker"
                 key={i}
                 data-selected={activeSlot === i}
@@ -592,7 +593,7 @@ export default function Workspace({
                 <Badge variant="inline" className="tag-index">{i + 1}</Badge>{" "}
                 <span className="tag-name">{names[category][lang]}</span>
                 {markerChange(i) && <span className="studio-marker-cue">{proposalCue}<span className="visually-hidden"> · {markerChange(i)?.item.name}</span></span>}
-              </button>
+              </Button>
             ))}
         </div>
       )}
@@ -607,7 +608,7 @@ export default function Workspace({
           onClick={() => document.getElementById("photo-review")?.focus()}>
           {t("Kiểm tra nhãn", "Review labels")}
         </a>}
-        <button
+        <Button variant="zen" type="button"
           className="icon"
           aria-label={
             labels ? t("Ẩn nhãn", "Hide labels") : t("Hiện nhãn", "Show labels")
@@ -615,7 +616,7 @@ export default function Workspace({
           onClick={() => setLabels(!labels)}
         >
           {labels ? <Eye size={18} /> : <EyeOff size={18} />}
-        </button>
+        </Button>
       </div>
       {!scene && (
         <div className="studio-g-sample-photo" ref={samplePhoto}>
@@ -633,7 +634,7 @@ export default function Workspace({
             )}
           />
           {labels && samplePins.slice(0, slots.length).map(([x, y], i) => (
-            <button
+            <Button variant="zen" type="button"
               key={i}
               className="tag dir-g-marker"
               style={{ "--marker-x": (x - 50) / 100, "--marker-bottom": (100 - y) / 100 } as CSSProperties}
@@ -646,7 +647,7 @@ export default function Workspace({
             >
               <span>{i + 1}</span>
               {markerChange(i) && <span className="studio-marker-cue">{proposalCue}<span className="visually-hidden"> · {markerChange(i)?.item.name}</span></span>}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -715,15 +716,15 @@ export default function Workspace({
         </div>
         {inlineEdits && !pins[i] && (
           <div className="set-edit-controls">
-            <button className="link" disabled={editBusy} onClick={() => requestSwap(i, "cheaper")}>
+            <Button variant="zen" type="button" className="link" disabled={editBusy} onClick={() => requestSwap(i, "cheaper")}>
               {t("Tìm món rẻ hơn", "Find a cheaper item")}
-            </button>
-            <button className="link" disabled={editBusy} onClick={() => requestSwap(i, "replace")} data-secondary>
+            </Button>
+            <Button variant="zen" type="button" className="link" disabled={editBusy} onClick={() => requestSwap(i, "replace")} data-secondary>
               {t("Tìm món khác", "Find another item")}
-            </button>
+            </Button>
           </div>
         )}
-        <button
+        <Button variant="zen" type="button"
           className="icon pin"
           aria-pressed={!!pins[i]}
           aria-label={pinText(i)}
@@ -731,7 +732,7 @@ export default function Workspace({
           onClick={() => toggle(i)}
         >
           <Pin size={17} fill={pins[i] ? "currentColor" : "none"} />
-        </button>
+        </Button>
       </div>
     );
   });
@@ -740,11 +741,11 @@ export default function Workspace({
       <div className="total" aria-live="polite">
         <span>{t("Tổng cộng", "Set total")}</span>
         <strong>{money(total)}</strong>
-        {items.length > 0 && <button type="button" className="link studio-g-details-link" onClick={() => setDetails.current?.showModal()}>
+        {items.length > 0 && <Button variant="zen" type="button" className="link studio-g-details-link" onClick={() => setDetails.current?.showModal()}>
           {t(`Xem đủ ${items.length} món`, `View selection (${items.length})`)}
-        </button>}
+        </Button>}
       </div>
-      <button
+      <Button variant="zen" type="button"
         className="buy"
         data-zen-buy-set
         disabled={!items.length || total > budget}
@@ -760,7 +761,7 @@ export default function Workspace({
             {t("Thêm cả bộ vào giỏ", "Add set to cart")}
           </>
         )}
-      </button>
+      </Button>
     </div>
   );
   return (
@@ -804,15 +805,15 @@ export default function Workspace({
             ) : null}
             <div className="tools">
               {(!user || user.role === "buyer") && (
-                <button
+                <Button variant="zen" type="button"
                   aria-label={t("Giỏ hàng", "Cart")}
                   className="icon"
                   onClick={() => openBag(false)}
                 >
                   <ShoppingBag />
-                </button>
+                </Button>
               )}
-              <button
+              <Button variant="zen" type="button"
                 className="icon"
                 aria-label={
                   user ? t("Tài khoản", "Account") : t("Đăng nhập", "Sign in")
@@ -823,23 +824,23 @@ export default function Workspace({
                 }}
               >
                 <UserRound />
-              </button>
+              </Button>
               {textEdits && !user && !report && (
-                <button className="studio-g-guest-edit" onClick={() => {
+                <Button variant="zen" type="button" className="studio-g-guest-edit" onClick={() => {
                   setAfterLogin(null);
                   login.current?.showModal();
                 }} aria-label={t("Đăng nhập để nhờ zen chỉnh bộ sản phẩm", "Sign in to ask zen to adjust your set")}>
                   <Sparkles size={16} />
-                </button>
+                </Button>
               )}
-              <button onClick={() => {
+              <Button variant="zen" type="button" onClick={() => {
                 const url = new URL(window.location.href);
                 url.searchParams.set("lang", lang ? "vi" : "en");
                 window.history.replaceState(null, "", url);
                 setLang(1 - lang);
                 react("language");
-              }}>{t("EN", "VI")}</button>
-              <button
+              }}>{t("EN", "VI")}</Button>
+              <Button variant="zen" type="button"
                 className="icon theme"
                 aria-label={
                   dark
@@ -855,7 +856,7 @@ export default function Workspace({
                 }}
               >
                 {dark ? <Sun /> : <Moon />}
-              </button>
+              </Button>
             </div>
             {!report && <PrimaryLinks role={user?.role} path="/" catalogue={catalogueQa}
               query={{ lang: lang ? "en" : "vi", theme: dark ? "dark" : "light" }} />}
@@ -896,10 +897,10 @@ export default function Workspace({
                 }}
               />
               {!scene && <Badge variant="inline" className="studio-sample-label">{t("Ảnh mẫu", "Sample")}</Badge>}
-              <button disabled={busy} onClick={() => picker.current?.click()}>
+              <Button variant="zen" type="button" disabled={busy} onClick={() => picker.current?.click()}>
                 {busy ? <ZenMark state="reading" /> : <ScanLine />}
                 {busy ? t("Đang xem ảnh…", "Checking photo…") : t("Tải ảnh của bạn", "Upload your photo")}
-              </button>
+              </Button>
               </div>
               <p className="studio-g-photo-note" aria-live="polite">
                 {failed
@@ -915,12 +916,12 @@ export default function Workspace({
                     : null}
               </p>
               {scene && (
-                <button
+                <Button variant="zen" type="button"
                   className="link"
                   onClick={useSample}
                 >
                   {t("Xem ảnh mẫu", "Use sample photo")}
-                </button>
+                </Button>
               )}
             </div>
             <p className="visually-hidden" role="status" aria-atomic="true">
@@ -962,9 +963,9 @@ export default function Workspace({
                         <div className="boardTitle dir-g-panel-head">
                           <h2 id="studio-set-title">{t("Bộ sản phẩm", "Your set")}</h2>
                           {scene && (
-                            <button className="link" onClick={() => { invalidatePreview(); setEditing(true); }}>
+                            <Button variant="zen" type="button" className="link" onClick={() => { invalidatePreview(); setEditing(true); }}>
                               {t("Sửa nhãn", "Edit labels")}
-                            </button>
+                            </Button>
                           )}
                           <span>
                             <Pin size={14} />
@@ -973,10 +974,10 @@ export default function Workspace({
                     {railRange.last > 0 && (railRange.first > 1 || railRange.last < items.length) && (
                       <div className="studio-g-rail-nav">
                         <span aria-live="polite">{railRange.first}–{railRange.last} / {items.length}</span>
-                        <button type="button" aria-label={t("Món trước", "Previous items")} disabled={railRange.first <= 1}
-                          onClick={() => pageRail(false)}><ChevronLeft /></button>
-                        <button type="button" aria-label={t("Món tiếp theo", "Next items")} disabled={railRange.last >= items.length}
-                          onClick={() => pageRail(true)}><ChevronRight /></button>
+                        <Button variant="zen" type="button" aria-label={t("Món trước", "Previous items")} disabled={railRange.first <= 1}
+                          onClick={() => pageRail(false)}><ChevronLeft /></Button>
+                        <Button variant="zen" type="button" aria-label={t("Món tiếp theo", "Next items")} disabled={railRange.last >= items.length}
+                          onClick={() => pageRail(true)}><ChevronRight /></Button>
                       </div>
                     )}
                         </div>
@@ -984,9 +985,9 @@ export default function Workspace({
                       </div>
                       {slider}
                     </div>
-                    {suggested && <button className="link studio-g-review-swap" aria-disabled={editBusy} onClick={(event) => {
+                    {suggested && <Button variant="zen" type="button" className="link studio-g-review-swap" aria-disabled={editBusy} onClick={(event) => {
                       if (!editBusy) void requestSwap(0, "cheaper", event.currentTarget);
-                    }}>{t("Xem phương án tiết kiệm", "Preview savings")}</button>}
+                    }}>{t("Xem phương án tiết kiệm", "Preview savings")}</Button>}
                     {preview?.quick && compared && (
                       <section className="studio-g-quick-swap" aria-label={t("Phương án tiết kiệm", "Lower-cost option")}>
                         {comparison}
@@ -1009,7 +1010,7 @@ export default function Workspace({
                             : t("Đã cập nhật bộ sản phẩm", "Set updated")}
                           {appliedSaving > 0 && <strong>{t(" · Giảm ", " · Saved ")}{money(appliedSaving)}</strong>}
                         </p>
-                        <button type="button" className="studio-g-undo" ref={undoButton} onClick={() => {
+                        <Button variant="zen" type="button" className="studio-g-undo" ref={undoButton} onClick={() => {
                           const previous = edited.undo;
                           if (!previous) return;
                           proposalFocus.current = "heading";
@@ -1019,7 +1020,7 @@ export default function Workspace({
                           setEdited({ ...previous, undo: null });
                           invalidatePreview();
                           toast.add({ type: "success", title: t("Đã hoàn tác.", "Change undone.") });
-                        }}>{t("Hoàn tác", "Undo")}</button>
+                        }}>{t("Hoàn tác", "Undo")}</Button>
                       </div>
                     )}
                     <div className="products dir-g-rail" data-assistant={inlineEdits} ref={rail} onScroll={readRail}>{products}</div>
@@ -1055,16 +1056,16 @@ export default function Workspace({
                             const name = previous ? previous.name + " → " + item.name : t(`Thêm ${item.name}`, `Add ${item.name}`);
                             const change = <><span>{index + 1} · {name}</span><b>{delta(item, previous)}</b></>;
                             return <li key={index} data-slot={index + 1}>{index < markerCount
-                              ? <button type="button" aria-label={index + 1 + " · " + name + " " + delta(item, previous) + " · " + t(`Xem món ${index + 1} trên ảnh`, `Show item ${index + 1} on photo`)}
-                                  aria-pressed={previewMarker === index} onClick={event => showChange(index, event.currentTarget)}>{change}</button>
+                              ? <Button variant="zen" type="button" aria-label={index + 1 + " · " + name + " " + delta(item, previous) + " · " + t(`Xem món ${index + 1} trên ảnh`, `Show item ${index + 1} on photo`)}
+                                  aria-pressed={previewMarker === index} onClick={event => showChange(index, event.currentTarget)}>{change}</Button>
                               : change}</li>;
                           })}
                         </ul>}
                         {previewActions}
-                        <button type="button" className="link studio-reasons" aria-haspopup="dialog"
+                        <Button variant="zen" type="button" className="link studio-reasons" aria-haspopup="dialog"
                           onClick={() => reasons.current?.showModal()}>
                           {t("Các phương án khác", "Other options")} · {proposal.decision.rejections.length}
-                        </button>
+                        </Button>
                       </div>}
                       <div className="studio-g-assistant-content">
                       {textEdits && !proposal && (user ? (
@@ -1079,21 +1080,21 @@ export default function Workspace({
                               invalidatePreview();
                               setEditRequest(event.target.value);
                             }} />
-                          <button className="buy studio-g-submit-edit" disabled={editBusy || !editRequest.trim() || !items.length}>
+                          <Button variant="zen" type="submit" className="buy studio-g-submit-edit" disabled={editBusy || !editRequest.trim() || !items.length}>
                             {editBusy ? t("Đang tìm…", "Searching…") : t("Xem đề xuất", "Preview edit")}
-                          </button>
+                          </Button>
                         </form>
                       ) : null)}
                       {proposal && !editBusy && !planFailed && !briefDirty && !noDeskChange
                         ? <p className="zen-status" role="status">{t("Bộ hiện tại chưa đổi.", "Current set is unchanged.")}</p>
                         : editStatus && <p className="zen-status" role="status">{editStatus}</p>}
                       {planFailed && <div className="set-edit-controls">
-                        <button type="button" className="link" disabled={editBusy} onClick={() => void requestTextEdit(!!preview)}>
+                        <Button variant="zen" type="button" className="link" disabled={editBusy} onClick={() => void requestTextEdit(!!preview)}>
                           {t("Thử lại", "Try again")}
-                        </button>
-                        {scene && <button type="button" className="link" onClick={useSample}>
+                        </Button>
+                        {scene && <Button variant="zen" type="button" className="link" onClick={useSample}>
                           {t("Phối với ảnh mẫu", "Build with the sample photo")}
-                        </button>}
+                        </Button>}
                         {!scene && <small>{t("Bạn vẫn có thể phối các món trong ảnh mẫu ở đây.", "You can still build with the sample photo here.")}</small>}
                       </div>}
                       {preview?.planningSlots && brief.length > 0 && (
@@ -1124,9 +1125,9 @@ export default function Workspace({
                               {!briefDirty && target.finish && !matched && <small>{t("Chưa có món đúng màu hoặc kiểu này trong đề xuất.", "This option doesn’t match your preferred finish.")}</small>}
                             </div>;
                           })}
-                          <button type="button" className="link" disabled={!briefDirty || editBusy} onClick={() => requestTextEdit(true)}>
+                          <Button variant="zen" type="button" className="link" disabled={!briefDirty || editBusy} onClick={() => requestTextEdit(true)}>
                             {t("Cập nhật theo lựa chọn", "Update preview")}
-                          </button>
+                          </Button>
                           </div>
                         </details>
                       )}
@@ -1148,13 +1149,13 @@ export default function Workspace({
             <h2 id="account"><ZenMark state={error ? "blocked" : "idle"} />
               {user ? t("Tài khoản", "Account") : t("Đăng nhập", "Sign in")}
             </h2>
-            <button
+            <Button variant="zen" type="button"
               className="icon"
               aria-label={t("Đóng", "Close")}
               onClick={() => login.current?.close()}
             >
               <X />
-            </button>
+            </Button>
           </div>
           {user ? (
             <>
@@ -1162,7 +1163,7 @@ export default function Workspace({
               {user.role === "buyer" && <Link className="link" href={{ pathname: "/scenes", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Ảnh của tôi", "My photos")}</Link>}
               {user.role === "buyer" && <Link className="link" href={{ pathname: "/cart", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Mở giỏ hàng", "Open cart")}</Link>}
               {user.role === "buyer" && <Link className="link" href={{ pathname: "/orders", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Đơn hàng", "Orders")}</Link>}
-              <button
+              <Button variant="zen" type="button"
                 className="buy"
                 onClick={async () => {
                   await signOut();
@@ -1170,7 +1171,7 @@ export default function Workspace({
                 }}
               >
                 {t("Đăng xuất", "Sign out")}
-              </button>
+              </Button>
             </>
           ) : (
             <form
@@ -1231,19 +1232,19 @@ export default function Workspace({
                   )}
                 </p>
               )}
-              <button className="buy" name="mode" value="login">
+              <Button variant="zen" type="submit" className="buy" name="mode" value="login">
                 {t("Đăng nhập", "Sign in")}
-              </button>
-              <button name="mode" value="register">
+              </Button>
+              <Button variant="zen" type="submit" name="mode" value="register">
                 {t("Tạo tài khoản", "Create account")}
-              </button>
+              </Button>
             </form>
           )}
         </dialog>
         {proposal && <dialog ref={reasons} className="cart-dialog studio-reasons-dialog" aria-labelledby="studio-reasons-title">
           <div className="split">
             <h2 id="studio-reasons-title">{t("Các phương án khác", "Other options")} · {proposal.decision.rejections.length}</h2>
-            <button className="icon" aria-label={t("Đóng", "Close")} onClick={() => reasons.current?.close()}><X /></button>
+            <Button variant="zen" type="button" className="icon" aria-label={t("Đóng", "Close")} onClick={() => reasons.current?.close()}><X /></Button>
           </div>
           <div className="studio-solver">
             <strong>{proposal.decision.method === "swap"
@@ -1275,7 +1276,7 @@ export default function Workspace({
         <dialog ref={setDetails} aria-labelledby="studio-breakdown-title" className="cart-dialog studio-g-breakdown">
           <div className="split">
             <h2 id="studio-breakdown-title">{t(`Bộ sản phẩm · ${items.length} món`, `Your set (${items.length})`)}</h2>
-            <button className="icon" aria-label={t("Đóng", "Close")} onClick={() => setDetails.current?.close()}><X /></button>
+            <Button variant="zen" type="button" className="icon" aria-label={t("Đóng", "Close")} onClick={() => setDetails.current?.close()}><X /></Button>
           </div>
           <ul>
             {items.map((item, index) => <li className="split" key={index}>
