@@ -83,14 +83,15 @@ test("private recent orders include seeded receipts and support live reservation
   const foreign = crypto.randomUUID();
   const seedId = "O" + Date.now().toString().slice(-11);
   const product = (await products.findOne({ _id: "P0" }))!;
-  const line = { sku: id, name: product.name, category: product.category, seller: product.seller,
+  const sku = "G" + Date.now();
+  const line = { sku, name: product.name, category: product.category, seller: product.seller,
     image: product.images[0], price: product.variants[0].price, qty: 2 };
   try {
     await login(page);
     await page.goto("/orders");
     await expect(page.getByText("Bạn chưa có đơn hàng.")).toBeVisible();
-    await products.insertOne({ ...product, _id: id, variants: [{ sku: id, price: line.price }] });
-    await stock.insertOne({ _id: id, available: 5, held: 0 });
+    await products.insertOne({ ...product, _id: id, variants: [{ sku, price: line.price }] });
+    await stock.insertOne({ _id: sku, available: 5, held: 0 });
     await orders.insertMany([seedId, foreign].map((_id, index) => ({
       _id, buyer: index ? foreign : buyer, state: "shipped", created: new Date(Date.now() - 86400000),
       lines: [line], total: line.price * 2, stripeSession: "privateSession",
@@ -110,15 +111,18 @@ test("private recent orders include seeded receipts and support live reservation
     await page.getByRole("link", { name: "Về danh sách đơn hàng" }).click();
     await page.locator(".purchase-order").first().click();
     await expect(page.getByText(/Giữ đến/)).toBeVisible();
+    await expect(page.locator(".purchase-line")).toContainText("Đèn bàn · " + sku);
+    await expect(page.locator(".purchase-line")).not.toContainText(id);
+    await expect(page.getByText(/Thanh toán thử chưa/)).toBeVisible();
     await capture(page, "/orders/" + id, "receipt");
     await page.getByRole("button", { name: "Hủy giữ hàng" }).click();
     await expect(page.getByRole("status")).toContainText("Đã hủy");
     await page.getByRole("link", { name: "Kiểm tra lại tình trạng hàng" }).click();
     await expect(page.getByText("Hiện còn · 5")).toBeVisible();
-    expect(await stock.findOne({ _id: id })).toMatchObject({ available: 5, held: 0 });
+    expect(await stock.findOne({ _id: sku })).toMatchObject({ available: 5, held: 0 });
   } finally {
     await orders.deleteMany({ _id: { $in: [id, seedId, foreign] } });
-    await stock.deleteOne({ _id: id });
+    await stock.deleteOne({ _id: sku });
     await products.deleteOne({ _id: id });
   }
 });

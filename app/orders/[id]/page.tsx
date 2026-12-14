@@ -50,8 +50,11 @@ export default async function Receipt({ params, searchParams }: {
           <strong>{money(order.total)}</strong>
           {held && <p>{t("Giữ đến", "Held until")} · {localTime(deadline, en)}</p>}
           {pending && <p>{t("Đang kiểm tra trạng thái sau thời hạn giữ hàng.", "Awaiting confirmation after the hold deadline.")}</p>}
+          {held && !pending && !stripeReady && <p>{t(
+            "Thanh toán thử chưa được bật. Khi cửa hàng bật Stripe, bạn có thể thanh toán tại đây trước khi hết hạn giữ hàng.",
+            "Test checkout is off. If Stripe is enabled before the hold expires, you can pay here.")}</p>}
           {held && !pending && (stripeReady || !order.stripeStarted) && <form action={act}>
-            <button className="dir-g-button">{stripeReady ? t("Tiếp tục thanh toán thử", "Continue test checkout") : t("Hủy giữ hàng", "Cancel reservation")}</button>
+            <button className="dir-g-button">{stripeReady ? t("Thanh toán thử", "Test checkout") : t("Hủy giữ hàng", "Cancel reservation")}</button>
           </form>}
           <a className="purchase-link" href={self}>{t("Kiểm tra lại tình trạng hàng", "Recheck stock")}</a>
           <Link className="purchase-link" href={{ pathname: "/orders", query }}>{t("Về danh sách đơn hàng", "Back to orders")}</Link>
