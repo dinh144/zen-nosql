@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "../components/ui/button";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ThemeProvider, useTheme } from "next-themes";
@@ -34,9 +35,9 @@ export function ThemeLink({ path, query }: { path: string; query: Record<string,
   const { dark, next, setTheme } = useAppearance();
   const label = query.lang === "en" ? (dark ? "Light theme" : "Dark theme") : (dark ? "Giao diện sáng" : "Giao diện tối");
   return (
-    <Link className="dir-g-icon" scroll={false} aria-label={label} onNavigate={() => setTheme(next)}
-      href={{ pathname: path, query: { ...query, theme: next } }}>
+    <Button variant="zen" nativeButton={false} render={<Link role="link" className="dir-g-icon" scroll={false} aria-label={label} onNavigate={() => setTheme(next)}
+      href={{ pathname: path, query: { ...query, theme: next } }} />}>
       {dark ? <Sun /> : <Moon />}
-    </Link>
+    </Button>
   );
 }

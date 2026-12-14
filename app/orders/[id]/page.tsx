@@ -1,3 +1,4 @@
+import { Button } from "../../../components/ui/button";
 import CopyReceipt from "../copy-receipt";
 import { pageTitle } from "../../page-title";
 import Link from "next/link";
@@ -75,7 +76,7 @@ export default async function Receipt({ params, searchParams }: {
             "Đơn này chưa hỗ trợ thanh toán trực tuyến.",
             "Online payment is unavailable for this order.")}</p>}
           {held && !pending && (stripeReady ? mode !== "wait" : !order.stripeStarted) && <form action={act}>
-            <button className={stripeReady ? "dir-g-button" : "purchase-cancel"}>{!stripeReady ? t("Hủy giữ hàng", "Cancel reservation") : mode === "reopen" ? stripeReopen[en ? 1 : 0] : t("Thanh toán thử", "Test checkout")}</button>
+            <Button variant="zen" type="submit" className={stripeReady ? "dir-g-button" : "purchase-cancel"}>{!stripeReady ? t("Hủy giữ hàng", "Cancel reservation") : mode === "reopen" ? stripeReopen[en ? 1 : 0] : t("Thanh toán thử", "Test checkout")}</Button>
           </form>}
           <a className="purchase-link" href={self}>{t("Kiểm tra lại tình trạng hàng", "Recheck stock")}</a>
           <Link className="purchase-link" href={{ pathname: "/orders", query }}>{t("Về danh sách đơn hàng", "Back to orders")}</Link>

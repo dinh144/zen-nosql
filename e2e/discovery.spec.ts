@@ -99,6 +99,8 @@ test("product details compare exact SKUs and distinguish a price change from a s
   await expect(page.getByRole("heading", { name: "Compare offers" })).toBeFocused();
   await expect(page).toHaveTitle("Compare offers " + sku + " · zen");
   await page.getByRole("link", { name: "Light theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("main")).toHaveAttribute("data-theme", "light");
   await expect(page.locator(".offer-grid article")).toHaveCount(2);
   await page.goto("/products/G0?lang=en&theme=dark");
   await expect(page.locator('#peers option[value="G100"]')).toHaveCount(0);

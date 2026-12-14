@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "../../components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { useState } from "react";
 
@@ -15,9 +16,9 @@ export default function CopyReceipt({ id, en }: { id: string; en: boolean }) {
     }
   }
   return <>
-    <button className="purchase-link" type="button" onClick={copy}>
+    <Button variant="zen" type="button" className="purchase-link" onClick={copy}>
       {en ? "Copy receipt ID" : "Sao chép mã đơn"}
-    </button>
+    </Button>
     {status && <span className="purchase-copy-status" role="alert">{status}</span>}
   </>;
 }

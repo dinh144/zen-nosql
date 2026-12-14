@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "../components/ui/button";
 import { useSearchParams } from "next/navigation";
 import { ZenMark } from "./zen-mark";
 
@@ -9,7 +10,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
     <main className="zen-fallback" lang={en ? "en" : "vi"}>
       <ZenMark state="error" />
       <h1>{en ? "Couldn’t load zen" : "Không thể tải zen"}</h1>
-      <button onClick={reset}>{en ? "Try again" : "Thử lại"}</button>
+      <Button variant="zen" type="button" onClick={reset}>{en ? "Try again" : "Thử lại"}</Button>
     </main>
   );
 }

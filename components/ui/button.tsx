@@ -2,7 +2,7 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
-const buttonVariants = cva(
+const styledButton = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
@@ -39,16 +39,30 @@ const buttonVariants = cva(
   }
 )
 
+type ButtonStyle = VariantProps<typeof styledButton>
+type ButtonOptions = Omit<ButtonStyle, "variant"> & {
+  variant?: ButtonStyle["variant"] | "zen"
+}
+
+// Direction G owns the geometry of existing actions, including photo markers.
+function buttonVariants({ variant, size, className }: ButtonOptions & { className?: string } = {}) {
+  return variant === "zen"
+    ? cn("group/button focus-visible:outline-ring", className)
+    : styledButton({ variant, size, className })
+}
+
 function Button({
   className,
   variant = "default",
   size = "default",
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonPrimitive.Props & ButtonOptions) {
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={typeof className === "function"
+        ? state => cn(buttonVariants({ variant, size }), className(state))
+        : buttonVariants({ variant, size, className })}
       {...props}
     />
   )

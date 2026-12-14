@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../components/ui/button";
 import { useState, useTransition, useEffect } from "react";
 import { X } from "lucide-react";
 import { ZenMark, type ZenState } from "./zen-mark";
@@ -102,9 +103,9 @@ export default function Bag({
           `Start checkout now to reserve your items for ${holdDuration / 60000} minutes, until about ${localTime(estimate, true)}.`,
         )}
       </p>
-      <button className="buy" disabled={pending} onClick={() => checkout(id)}>
+      <Button variant="zen" type="button" className="buy" disabled={pending} onClick={() => checkout(id)}>
         {mode === "reopen" ? stripeReopen[lang] : t("Thanh toán thử", "Test checkout")}
-      </button>
+      </Button>
     </>;
   }
   return (
@@ -125,13 +126,13 @@ export default function Bag({
             ? (data.state === "paid" ? orderPaid : stateNames[data.state])[lang]
             : t("Giỏ hàng", "Cart")}
         </h2>
-        <button
+        <Button variant="zen" type="button"
           className="icon"
           aria-label={t("Đóng", "Close")}
           onClick={close}
         >
           <X />
-        </button>
+        </Button>
       </div>
       {data && "state" in data && data.state === "held" && (
         <div className="order-banner">
@@ -173,9 +174,9 @@ export default function Bag({
           {"revision" in data ? (
             <>
               {ready ? paymentButton(data.revision) : (
-                <button className="buy" disabled={pending} onClick={() => checkout(data.revision)}>
+                <Button variant="zen" type="button" className="buy" disabled={pending} onClick={() => checkout(data.revision)}>
                   {t("Giữ hàng ngay", "Reserve this set")}
-                </button>
+                </Button>
               )}
               <Link className="link" prefetch={false} href={{ pathname: "/cart", query }}>{t("Mở giỏ hàng", "Open cart")}</Link>
               <p>{t("Bạn có thể sửa số lượng hoặc bỏ món trong giỏ.", "Change quantities or remove items in the cart.")}</p>
@@ -184,8 +185,8 @@ export default function Bag({
             data.state === "held" &&
             (ready ? paymentButton(data._id) : (
               <>
-                <button className="buy" onClick={close}>{t("Tiếp tục phối", "Back to Studio")}</button>
-                <button
+                <Button variant="zen" type="button" className="buy" onClick={close}>{t("Tiếp tục phối", "Back to Studio")}</Button>
+                <Button variant="zen" type="button"
                   className="link"
                   disabled={pending}
                   onClick={() =>
@@ -197,7 +198,7 @@ export default function Bag({
                   }
                 >
                   {t("Hủy đơn", "Cancel order")}
-                </button>
+                </Button>
               </>
             ))
           )}
@@ -219,10 +220,10 @@ export default function Bag({
           {canAdd ? <>
             <div className="cart-current-set"><p>{t("Tổng tiền các món đã chọn", "Current set total")}</p>
               <p>{t(`${currentCount} món`, `${currentCount} ${currentCount === 1 ? "item" : "items"}`)} · <strong>{money(currentTotal)}</strong></p></div>
-            <button className="buy" onClick={addSet}>{t("Thêm cả bộ vào giỏ", "Add set to cart")}</button>
+            <Button variant="zen" type="button" className="buy" onClick={addSet}>{t("Thêm cả bộ vào giỏ", "Add set to cart")}</Button>
           </> : <>
             <p>{t("Chọn các món vừa ngân sách rồi thêm cả bộ vào giỏ.", "Choose a set within your budget, then add it to your cart.")}</p>
-            <button className="buy" onClick={close}>{t("Tiếp tục phối", "Back to Studio")}</button>
+            <Button variant="zen" type="button" className="buy" onClick={close}>{t("Tiếp tục phối", "Back to Studio")}</Button>
           </>}
         </div>
       )}
@@ -234,7 +235,7 @@ export default function Bag({
         <>
           <h3>{t("Đơn gần đây", "Recent orders")}</h3>
           {history.map((o) => (
-            <button
+            <Button variant="zen" type="button"
               key={o._id}
               className="split line"
               onClick={() => {
@@ -244,7 +245,7 @@ export default function Bag({
             >
               {o._id.slice(0, 8)} · {stateNames[o.state][lang]}{" "}
               <b>{money(o.total)}</b>
-            </button>
+            </Button>
           ))}
         </>
       )}
