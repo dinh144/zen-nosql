@@ -181,6 +181,7 @@ for (const role of ["seller", "admin"] as const) {
         const route = (role === "seller" ? "/seller/inventory" : "/admin") + "?lang=en&theme=" + theme;
         const toggle = page.getByRole("button", { name: "Toggle navigation" });
         async function checkSidebar(view: string) {
+          await expect(page.getByRole("group", { name: "Preferences", exact: true })).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => window.innerWidth));
           const menu = page.getByRole("navigation", { name: "Main navigation" });

@@ -116,7 +116,7 @@ export default function Editor({
         </Button>
       </div>}
 
-      <div className="review-objects" aria-label={t("Món trong ảnh", "Items in your photo")}>
+      <div className="review-objects" role="group" aria-label={t("Món trong ảnh", "Items in your photo")}>
         {scene.slots.map((slot, index) => (
           <div key={index} style={{ display: "flex", gap: 4 }}>
             <Button variant="zen" type="button" aria-pressed={active === index} style={{ flex: 1 }}

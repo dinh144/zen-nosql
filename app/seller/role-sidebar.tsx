@@ -92,7 +92,7 @@ function RoleSidebarBody({ role, path, query, filters, children, signOut }: Prop
         </nav>
       </SidebarContent>
       <SidebarFooter>
-        <div className="zen-role-preferences" aria-label={t("Tùy chọn", "Preferences")}>
+        <div className="zen-role-preferences" role="group" aria-label={t("Tùy chọn", "Preferences")}>
           <Link className={buttonVariants({ variant: "ghost", className: "zen-role-control" })}
             scroll={false} onNavigate={() => { if (isMobile) setOpenMobile(false); }}
             href={localeHref}>

@@ -321,6 +321,7 @@ test("a buyer can remove a mistaken label and rematch with one keyboard action",
     await login(page);
     await page.goto("/?scene=" + id + "&theme=light");
     const editor = page.locator(".studio-g-review");
+    await expect(editor.getByRole("group", { name: "Món trong ảnh", exact: true })).toBeVisible();
     const remove = editor.getByRole("button", { name: "Bỏ món 2 · Kệ màn hình" });
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
