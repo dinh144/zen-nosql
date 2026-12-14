@@ -1,5 +1,7 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
+import { toast } from "@/components/ui/toast";
 import { useAppearance } from "./theme";
 import Link from "next/link";
 import Image from "next/image";
@@ -587,7 +589,7 @@ export default function Workspace({
                   if (!editing) document.getElementById("offer-" + i)?.focus();
                 }}
               >
-                <span className="tag-index">{i + 1}</span>{" "}
+                <Badge variant="inline" className="tag-index">{i + 1}</Badge>{" "}
                 <span className="tag-name">{names[category][lang]}</span>
                 {markerChange(i) && <span className="studio-marker-cue">{proposalCue}<span className="visually-hidden"> · {markerChange(i)?.item.name}</span></span>}
               </button>
@@ -893,7 +895,7 @@ export default function Workspace({
                   }
                 }}
               />
-              {!scene && <span className="studio-sample-label">{t("Ảnh mẫu", "Sample")}</span>}
+              {!scene && <Badge variant="inline" className="studio-sample-label">{t("Ảnh mẫu", "Sample")}</Badge>}
               <button disabled={busy} onClick={() => picker.current?.click()}>
                 {busy ? <ZenMark state="reading" /> : <ScanLine />}
                 {busy ? t("Đang xem ảnh…", "Checking photo…") : t("Tải ảnh của bạn", "Upload your photo")}
@@ -1016,7 +1018,7 @@ export default function Workspace({
                           setBudget(previous.budget);
                           setEdited({ ...previous, undo: null });
                           invalidatePreview();
-                          setEditStatus(t("Đã hoàn tác.", "Change undone."));
+                          toast.add({ type: "success", title: t("Đã hoàn tác.", "Change undone.") });
                         }}>{t("Hoàn tác", "Undo")}</button>
                       </div>
                     )}
@@ -1035,7 +1037,7 @@ export default function Workspace({
                     )}
                   </section>
                   {(inlineEdits || textEdits) && (
-                    <section className="set-edit-status dir-g-proposal studio-g-assistant" data-empty={!user && !preview && !editStatus} aria-labelledby="studio-proposal-title">
+                    <section className="set-edit-status dir-g-proposal studio-g-assistant" data-empty={!user && !preview && !editStatus && edited?.undo !== null} aria-labelledby="studio-proposal-title">
                       <div className="dir-g-panel-head"><h2 id="studio-proposal-title" ref={proposalHeading} tabIndex={-1}>
                         {t("Đề xuất của zen", "Suggestions from zen")}
                       </h2></div>

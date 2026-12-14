@@ -26,17 +26,26 @@ const badgeVariants = cva(
   }
 )
 
+const zenBadge = cva("group/badge", {
+  variants: {
+    variant: {
+      inline: "",
+      order: "inline-block w-fit rounded-md border border-solid border-input bg-card px-2 py-1 text-[13px] leading-[1.35] font-[650] text-foreground data-[state=paid]:bg-success data-[state=paid]:text-success-foreground data-[state=shipped]:bg-success data-[state=shipped]:text-success-foreground data-[state=cancelled]:bg-destructive-subtle data-[state=cancelled]:text-destructive data-[state=expired]:bg-destructive-subtle data-[state=expired]:text-destructive",
+    },
+  },
+})
+
 function Badge({
   className,
   variant = "default",
   render,
   ...props
-}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+}: useRender.ComponentProps<"span"> & (VariantProps<typeof badgeVariants> | VariantProps<typeof zenBadge>)) {
   return useRender({
     defaultTagName: "span",
     props: mergeProps<"span">(
       {
-        className: cn(badgeVariants({ variant }), className),
+        className: cn(variant === "order" || variant === "inline" ? zenBadge({ variant }) : badgeVariants({ variant }), className),
       },
       props
     ),

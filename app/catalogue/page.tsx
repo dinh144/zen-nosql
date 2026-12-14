@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { preferences } from "../navigation";
 import { Scene } from "../theme";
 import { pageTitle } from "../page-title";
@@ -84,8 +85,8 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
                   <small className="browse-shop">{t("Cửa hàng", "Shop")} · {product.shop ?? t("Chưa rõ", "Unknown")}</small>
                   <span className="browse-spec">{product.finish} · {product.specification}</span>
                   <span className="browse-price"><b>{product.fromPrice && t("Từ ", "From ")}{money(offer.price)}</b><small>{offer.sku}</small></span>
-                  {product.availability === "out-of-stock" && <span className="browse-stock">{t("Hết hàng", "Out of stock")}</span>}
-                  {product.availability === "unknown" && <span className="browse-stock" data-unknown>{t("Chưa rõ tồn kho", "Stock unknown")}</span>}
+                  {product.availability === "out-of-stock" && <Badge variant="inline" className="browse-stock">{t("Hết hàng", "Out of stock")}</Badge>}
+                  {product.availability === "unknown" && <Badge variant="inline" className="browse-stock" data-unknown>{t("Chưa rõ tồn kho", "Stock unknown")}</Badge>}
                 </Link>
               );
             })}

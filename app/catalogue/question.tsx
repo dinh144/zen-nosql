@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Search, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
@@ -99,7 +100,7 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
                         return <li key={variant.sku}>
                           <a href={"#nguon-" + index}>
                             <span>{variant.sku}<small>{difference}</small></span>
-                            <small className="catalogue-stock">{variant.available === null ? t("Chưa rõ tồn kho", "Stock unknown") : t(`Còn ${variant.available}`, `${variant.available.toLocaleString("en-GB")} in stock`)}</small>
+                            <Badge variant="inline" render={<small />} className="catalogue-stock">{variant.available === null ? t("Chưa rõ tồn kho", "Stock unknown") : t(`Còn ${variant.available}`, `${variant.available.toLocaleString("en-GB")} in stock`)}</Badge>
                             <b>{money(variant.price)}</b><ArrowDownRight aria-hidden="true" />
                           </a>
                         </li>;
@@ -134,7 +135,7 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
                   <li key={v.sku} className="catalogue-variant">
                     <Link href={{ pathname: "/products/" + encodeURIComponent(v.sku), query: { lang: locale, theme } }}
                       className="citation-link" prefetch={false}>SKU {v.sku} <ArrowUpRight /></Link><strong>{money(v.price)}</strong>
-                    <small>{v.available === null ? t("Chưa rõ số lượng", "Stock unknown") : t("Còn " + v.available, v.available.toLocaleString("en-GB") + " in stock")}</small>
+                    <Badge variant="inline" render={<small />}>{v.available === null ? t("Chưa rõ số lượng", "Stock unknown") : t("Còn " + v.available, v.available.toLocaleString("en-GB") + " in stock")}</Badge>
                   </li>
                 ))}</ul>
                 <details>

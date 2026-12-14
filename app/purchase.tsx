@@ -1,3 +1,4 @@
+import { Separator } from "@/components/ui/separator";
 import { Scene } from "./theme";
 import Link from "next/link";
 import Image from "next/image";
@@ -35,13 +36,14 @@ export async function PurchaseLines({ lines, en, stock, edit, held }: {
   const money = priceFormatter(en);
   return <div className="purchase-groups">
     {groups.map(({ name, items }) => (
-      <section className="dir-g-panel" data-single-shop-line={items.length === 1} key={items[0].seller}>
+      <section className="dir-g-panel" key={items[0].seller}>
         <div className="purchase-row">
           <h2>{en ? "Shop" : "Cửa hàng"}{name && " · " + name}</h2>
           {items.length > 1 && <strong>{money(totalPrice(items))}</strong>}
         </div>
         {items.map((line, index) => (
           <div className="purchase-item" key={edit ? line.sku : index}>
+          <Separator aria-hidden="true" className={items.length === 1 ? "my-2" : "my-[15px]"} />
           <div className="purchase-line">
             <Image src={line.image} alt="" width={68} height={68} sizes="(max-width: 820px) 48px, 68px" />
             <div><b>{line.name}</b><small>{labels[line.category][en ? 1 : 0]} · {line.sku}</small>
