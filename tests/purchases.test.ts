@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "vitest";
-import { carts, client, products, inventory } from "../lib/db.ts";
-import { cartFor, linesByShop, requote } from "../lib/purchases.ts";
+import { carts, client, products, inventory, orders } from "../lib/db.ts";
+import { cartFor, linesByShop, requote, recentOrders, receiptFor } from "../lib/purchases.ts";
 import { totalPrice } from "../lib/match.ts";
 
 afterAll(() => client.close());
@@ -47,5 +47,26 @@ test("cart edits reprice, enforce stock, reject stale revisions and remove the l
     await carts.deleteOne({ _id: buyer });
     await inventory.deleteOne({ _id: sku });
     await products.deleteOne({ _id: sku });
+  }
+});
+
+test("recent orders use buyer index, project summed units and protect receipt ownership", async () => {
+  const buyer = crypto.randomUUID();
+  const id = crypto.randomUUID();
+  const line = { seller: "U1", name: "Lamp", category: "lamp" as const, sku: "A", qty: 2, price: 10, image: "/item-0.webp" };
+  try {
+    await orders.insertOne({ _id: id, buyer, created: new Date(), state: "paid", lines: [line], total: 20, stripeSession: "private" });
+    const [summary] = await recentOrders(buyer).toArray();
+    expect(summary).toMatchObject({ _id: id, quantity: 2, total: 20 });
+    for (const key of ["lines", "buyer", "stripeSession"]) expect(summary).not.toHaveProperty(key);
+    expect(await receiptFor(buyer, id)).not.toHaveProperty("stripeSession");
+    expect(await receiptFor(crypto.randomUUID(), id)).toBeNull();
+    expect(await receiptFor(buyer, "../orders")).toBeNull();
+    const { queryPlanner, executionStats } = await recentOrders("U21").explain("executionStats");
+    expect(JSON.stringify(queryPlanner.winningPlan)).toContain("buyer_1_created_-1");
+    expect(executionStats.totalDocsExamined).toBe(executionStats.nReturned);
+    expect(executionStats.nReturned).toBeLessThanOrEqual(10);
+  } finally {
+    await orders.deleteOne({ _id: id });
   }
 });

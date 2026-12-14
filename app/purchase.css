@@ -32,3 +32,20 @@
 }
 .purchase-edit { min-height: 42px; padding: 6px 12px; font-size: 13px; border-radius: 12px; background: var(--g-raised); }
 .purchase-edit[value=remove] { background: none; text-decoration: underline; text-underline-offset: 4px; }
+.purchase-order {
+  display: grid; align-items: center; gap: 14px; padding: 14px 0;
+  grid-template-columns: 66px minmax(0,1fr) 23% 22% 20px;
+}
+.purchase-order + .purchase-order { border-top: 1px solid var(--g-rule); }
+.purchase-order img { width: 64px; height: 64px; padding: 4px; border-radius: 12px; background: #f3f0e8; object-fit: contain; }
+.purchase-order:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.purchase-order strong { font-size: 16px; }
+.purchase-order > span:nth-of-type(3) { text-align: right; }
+@media (max-width: 690px) {
+  .purchase-order { grid-template-columns: 50px 1fr 20px; gap: 5px 12px; }
+  .purchase-order img { width: 50px; height: 50px; grid-row: 1 / 3; }
+  .purchase-order > span { grid-column: 2; }
+  .purchase-order > span:nth-of-type(3) { text-align: left; }
+  .purchase-order > svg { grid-column: 3; grid-row: 1; }
+  .purchase-order strong + small { display: inline; margin-left: 8px; }
+}

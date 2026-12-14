@@ -1,5 +1,5 @@
 import { carts, orders, sellers, inventory, products } from "./db.ts";
-import type { Line } from "./model.ts";
+import type { Line, Order } from "./model.ts";
 
 export async function cartFor(buyer: string) {
   return carts.findOne({ _id: buyer }, { projection: { revision: 1, lines: 1, _id: 0 } });
@@ -55,4 +55,12 @@ export async function requote(buyer: string, revision: string, sku: string, quan
   }
   const result = await carts.updateOne(filter, { $set: { revision: crypto.randomUUID(), lines } });
   return result.modifiedCount === 1;
+}
+
+export function recentOrders(buyer: string) {
+  return orders.find<{
+    _id: string; state: Order["state"]; created: Date; total: number; quantity: number; image: string;
+  }>({ buyer }, {
+    projection: { _id: 1, state: 1, created: 1, total: 1, quantity: { $sum: "$lines.qty" }, image: { $first: "$lines.image" } },
+  }).sort({ created: -1 }).limit(10);
 }
