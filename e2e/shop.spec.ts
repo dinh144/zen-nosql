@@ -188,9 +188,8 @@ for (const [user, selector, password] of [
       await page.getByRole("link", { name: "EN", exact: true }).click();
       await page.getByLabel(/Dark theme|Light theme/).filter({ visible: true }).click();
       await page.setViewportSize({ width: 390, height: 844 });
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBe(390);
+      await expect(page.locator(".zen-role-toggle")).toHaveAttribute("aria-haspopup", "dialog");
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
       expect(
         (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
       ).toEqual([]);
