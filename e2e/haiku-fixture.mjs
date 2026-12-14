@@ -1,4 +1,22 @@
+import childProcess from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
+import { promisify } from "node:util";
 import { Collection } from "mongodb";
+
+// This fixture exercises real keyword search and stock without depending on
+// workstation ADC or live Vertex latency. Live photo and hybrid tests run
+// without the fixture.
+const execFile = childProcess.execFile;
+const execFileAsync = promisify(execFile);
+const fixtureExecFile = (...args) => execFile(...args);
+fixtureExecFile[promisify.custom] = (file, args, ...options) => {
+  if (file === "gcloud" && Array.isArray(args) && args.join(" ") === "auth application-default print-access-token") {
+    return Promise.reject(new Error("Vertex credentials unavailable in the Haiku fixture"));
+  }
+  return execFileAsync(file, args, ...options);
+};
+childProcess.execFile = fixtureExecFile;
+syncBuiltinESMExports();
 
 const aggregate = Collection.prototype.aggregate;
 Collection.prototype.aggregate = function (pipeline, options) {
