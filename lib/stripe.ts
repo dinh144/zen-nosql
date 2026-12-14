@@ -67,6 +67,7 @@ export async function stripeSession(order: Order) {
   if (!mark.matchedCount) return null;
   const body = new URLSearchParams({
     mode: "payment",
+    locale: "en",
     client_reference_id: order._id,
     success_url: origin + "/paid?id={CHECKOUT_SESSION_ID}",
     cancel_url: origin + "/paid?cancel=" + encodeURIComponent(order._id),

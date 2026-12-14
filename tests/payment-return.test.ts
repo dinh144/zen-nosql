@@ -31,6 +31,7 @@ test("Stripe return redirects only verified paid sessions to their owned receipt
     vi.stubGlobal("fetch", create);
     await stripeSession(held);
     const [, init] = create.mock.calls[0];
+    expect((init.body as URLSearchParams).get("locale")).toBe("en");
     const cancel = (init.body as URLSearchParams).get("cancel_url")!;
     expect(new URL(cancel).pathname).toBe("/paid");
     await expect(GET(new Request(cancel))).rejects.toThrow("/orders/" + id + "?lang=en&theme=dark");
