@@ -46,7 +46,9 @@ Stripe sessions expire at the same deadline. The app requires at least 31 minute
 
 ## Seller and administrator
 
-The server reads the authenticated role from MongoDB. A seller query filters by the signed-in ID and removes other sellers' lines and buyer identities before serialization. The admin pipeline matches paid, shipped and held orders created across seven Vietnam calendar days. The daily branch of `$facet` counts orders before unwinding and separates reserved amounts from paid and shipped sales. The other branches exclude holds, unwind the lines and rank the top five SKUs by units and shops by gross VND. A separate `$group` on `aiUsage` sums estimated costs by day, model and operation. Date-first indexes support both reporting windows.
+The server reads the authenticated role from MongoDB. A seller query filters by the signed-in ID and removes other sellers' lines and buyer identities before serialization. The admin pipeline matches paid, shipped and held orders created across seven Vietnam calendar days. The week ends on the latest qualifying order date by default. Choose a different end date in the dashboard or use `/admin?end=2026-12-13`. Sales and AI costs share that interval. Today's window stops at the report time. The daily branch of `$facet` counts orders before unwinding and separates reserved amounts from paid and shipped sales. The other branches exclude holds, unwind the lines and rank the top five SKUs by units and shops by gross VND. A separate `$group` on `aiUsage` sums estimated costs by day, model and operation. Date-first indexes support both reporting windows.
+
+In MongoDB evidence, **Run check** reuses G4’s document vector to check index execution and tests a stock rollback. **Compare live** asks Vertex for a fresh query embedding and shows the top three keyword and `$rankFusion` results side by side. The hybrid column includes both input ranks. A dash means no rank was reported for that input. If embedding or fusion fails the panel marks that column unavailable. A single comparison cannot establish overall relevance.
 
 ### Seller query evidence
 
