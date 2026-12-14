@@ -49,13 +49,25 @@ function matches(data: StripeSession, order: Order, requested = data.id) {
   );
 }
 
+// Recover the mode for legacy sessions and callbacks that beat the creation write.
+async function verifySession(data: StripeSession, order: Order, requested = data.id) {
+  if (!matches(data, order, requested)) return false;
+  if (order.stripeTest === undefined) {
+    await orders.updateOne(
+      { _id: order._id, buyer: order.buyer, stripeTest: { $exists: false } },
+      { $set: { stripeTest: !data.livemode } },
+    );
+  }
+  return true;
+}
+
 export async function stripeSession(order: Order) {
   if (!stripeReady || order.state !== "held") return null;
   const expiry = Math.floor((order.created.getTime() + holdDuration) / 1000);
   if (checkoutMode(order.created, !!order.stripeSession) === "wait") return null;
   if (order.stripeSession) {
     const data = await stripe<StripeSession>("/" + order.stripeSession);
-    return matches(data, order) && data.status === "open" ? checkoutUrl(data) : null;
+    return await verifySession(data, order) && data.status === "open" ? checkoutUrl(data) : null;
   }
 
   const mark = await orders.updateOne(
@@ -87,7 +99,7 @@ export async function stripeSession(order: Order) {
   if (!matches(data, order) || data.status !== "open") return null;
   await orders.updateOne(
     { _id: order._id, buyer: order.buyer, state: "held" },
-    { $set: { stripeSession: data.id }, $unset: { stripeRecoveryAfter: "" } },
+    { $set: { stripeSession: data.id, stripeTest: !data.livemode }, $unset: { stripeRecoveryAfter: "" } },
   );
   return checkoutUrl(data);
 }
@@ -97,7 +109,7 @@ export async function verifyPayment(buyer: string, id: string) {
   const data = await stripe<StripeSession>("/" + id);
   if (data.payment_status !== "paid") return null;
   const order = await orders.findOne({ _id: data.client_reference_id, buyer });
-  return order && matches(data, order, id) ? settle(buyer, order._id, "paid") : null;
+  return order && await verifySession(data, order, id) ? settle(buyer, order._id, "paid") : null;
 }
 
 export type RecoveryBudget = { remaining: number };
@@ -116,7 +128,7 @@ export async function expiredStripeState(
     return stripe<T>(suffix, init);
   }
   async function resolve(session: StripeSession) {
-    if (!matches(session, order)) return null;
+    if (!await verifySession(session, order)) return null;
     if (session.payment_status === "paid") return "paid";
     if (session.status === "open") {
       const closed = await request<StripeSession>("/" + session.id + "/expire", { method: "POST" });
@@ -173,7 +185,7 @@ export async function reconcileStripeEvent(type: string, id: string) {
   if (!stripeReady) throw new Error("Stripe reconciliation is unavailable");
   const data = await stripe<StripeSession>("/" + id);
   const order = await orders.findOne({ _id: data.client_reference_id });
-  if (!order || !matches(data, order, id))
+  if (!order || !await verifySession(data, order, id))
     return;
   if (type === "checkout.session.completed" && data.payment_status === "paid") {
     await settle(order.buyer, order._id, "paid");

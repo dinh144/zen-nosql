@@ -34,7 +34,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
           <details key={sale._id} open={i === 0}>
             <summary>
               <img src={sale.lines[0].image} alt="" />
-              <span><strong>#{sale._id.slice(0, 8)}</strong><small>{date.format(sale.created)} (UTC+7)</small></span>
+              <span><strong>#{sale._id.slice(0, 8)}</strong><small>{date.format(sale.created)} (UTC+7)</small>{sale.stripeTest && <small>{t("Stripe thử nghiệm", "Stripe test")}</small>}</span>
               <span className="zen-order-status" data-state={sale.state}>{stateNames[sale.state][lang === "en" ? 1 : 0]}</span>
               <strong><small>{t("Tạm tính", "Shop subtotal")}</small>{money(totalPrice(sale.lines))}</strong>
               <ChevronDown />

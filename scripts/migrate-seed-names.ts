@@ -93,7 +93,7 @@ async function migrate(args: string[]) {
       refreshed = Date.now();
     }
     await Promise.all(inputs.slice(i, i + 4).map(async text => {
-      vectors.set(text, await embed(text, token, "RETRIEVAL_DOCUMENT"));
+      vectors.set(text, await embed(text, token, "RETRIEVAL_DOCUMENT", "system:index", "index"));
     }));
   }
   const writes = changes.map(({ filter, name, description }) => ({

@@ -30,6 +30,7 @@ test("Stripe return redirects only verified paid sessions to their owned receipt
       url: "https://checkout.stripe.com/test" }));
     vi.stubGlobal("fetch", create);
     await stripeSession(held);
+    expect((await orders.findOne({ _id: id }))?.stripeTest).toBe(true);
     const [, init] = create.mock.calls[0];
     expect((init.body as URLSearchParams).get("locale")).toBe("en");
     const cancel = (init.body as URLSearchParams).get("cancel_url")!;
@@ -46,9 +47,10 @@ test("Stripe return redirects only verified paid sessions to their owned receipt
       expect((await orders.findOne({ _id: id }))?.state).toBe("held");
     }
     session.id = "cs_test_demo";
-    await orders.updateOne({ _id: id }, { $unset: { stripeSession: "" } });
+    await orders.updateOne({ _id: id }, { $unset: { stripeSession: "", stripeTest: "" } });
     await expect(GET(request)).rejects.toThrow("/orders/" + id + "?lang=en&theme=dark");
     expect((await orders.findOne({ _id: id }))?.state).toBe("paid");
+    expect((await orders.findOne({ _id: id }))?.stripeTest).toBe(true);
     expect((await inventory.findOne({ _id: id }))?.held).toBe(0);
   } finally {
     vi.unstubAllGlobals();

@@ -35,6 +35,12 @@ test("Vietnam midnight window separates held amounts from paid sales and AI call
       expect(latest.end).toBe("2000-02-07");
       expect(latest.days[6].count).toBe(2);
     }
+    await orders.insertOne({ buyer: id, _id: id + "-new", lines: [line], total: 20, created: later, state: "held" });
+    expect((await adminReport(later)).end).toBe("2000-02-07");
+    expect((await adminReport(later, "2000-03-10")).days[6].reserved).toBe(20);
+    await orders.updateOne({ _id: id + "-new" }, { $set: { state: "cancelled" } });
+    expect((await adminReport(later)).end).toBe("2000-02-07");
+    expect((await adminReport(later, "2000-03-10")).days[6].reserved).toBe(0);
     const previous = await adminReport(later, "2000-01-31");
     expect(previous.days[6]).toMatchObject({ date: "2000-01-31", count: 1 });
     expect(previous.costs).toHaveLength(0);
@@ -65,10 +71,10 @@ test("each ranking comparison embeds fresh text and never substitutes a stored v
   const token = vi.spyOn(embeddings, "adc").mockResolvedValue("test");
   const embed = vi.spyOn(embeddings, "embed").mockRejectedValue(new Error("offline"));
   try {
-    const first = await compareSearch();
-    const second = await compareSearch();
+    const first = await compareSearch("admin");
+    const second = await compareSearch("admin");
     expect(embed).toHaveBeenCalledTimes(2);
-    expect(embed).toHaveBeenCalledWith(first.query, "test", "RETRIEVAL_QUERY");
+    expect(embed).toHaveBeenCalledWith(first.query, "test", "RETRIEVAL_QUERY", "admin", "comparison");
     expect(first.hybrid).toBeNull();
     expect(second.hybrid).toBeNull();
   } finally {
@@ -83,4 +89,46 @@ test("admin evidence exposes only counters and ranks from the live query", async
   expect(result.plan?.returned).toBe(10);
   expect(result).not.toHaveProperty("seller");
   if (result.retrieval && !result.retrieval.hybrid) expect(result.retrieval.visual).toBeNull();
+});
+
+test("the epoch week counts provider calls but never quota reservations", async () => {
+  const buyer = crypto.randomUUID();
+  const call = { buyer, input: 0, output: 0, created: new Date(0), costUSD: 0 };
+  try {
+    await usage.insertMany([
+      { ...call, _id: buyer, model: "quota", admissions: [] },
+      { ...call, _id: buyer + "-call", model: buyer },
+    ]);
+    const report = await adminReport(new Date(), "1970-01-01");
+    expect(report.costs.some(row => row._id.model === "quota")).toBe(false);
+    expect(report.costs.find(row => row._id.model === buyer)?.count).toBe(1);
+  } finally {
+    await usage.deleteMany({ buyer });
+  }
+});
+
+test("the selected week uses current state and excludes only recorded Stripe tests", async () => {
+  const buyer = crypto.randomUUID();
+  const created = new Date("1996-03-01T18:00:00Z");
+  const line = { seller: buyer, sku: buyer, price: 5000, qty: 1, category: "lamp" as const, name: "Lamp", image: "/item-0.webp" };
+  const order = { buyer, created, lines: [line], total: line.price, state: "paid" as const };
+  try {
+    await orders.insertMany([
+      { ...order, _id: buyer, stripeTest: true },
+      { ...order, _id: buyer + "-legacy", stripeSession: "cs_test_unclassified" },
+      { ...order, _id: buyer + "-held", state: "held" },
+    ]);
+    const read = (exclude = false) => adminReport(new Date(), "1996-03-02", exclude);
+    const all = await read();
+    expect(all.days[6]).toMatchObject({ count: 2, amount: 10000, held: 1 });
+    expect(all.tests).toMatchObject({ count: 1, amount: 5000 });
+    const filtered = await read(true);
+    expect(filtered.days[6]).toMatchObject({ count: 1, amount: 5000, held: 1 });
+    expect(filtered.top[0].count).toBe(1);
+    expect(filtered.shops[0].amount).toBe(5000);
+    await orders.updateOne({ _id: buyer + "-held" }, { $set: { state: "cancelled" } });
+    expect((await read()).days[6]).toMatchObject({ count: 2, held: 0, reserved: 0 });
+  } finally {
+    await orders.deleteMany({ buyer });
+  }
 });

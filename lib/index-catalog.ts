@@ -24,7 +24,7 @@ try {
   if (groups.size) {
     const token = await adc();
     for (const [text, ids] of groups) {
-      const vector = await embed(text, token, "RETRIEVAL_DOCUMENT");
+      const vector = await embed(text, token, "RETRIEVAL_DOCUMENT", "system:index", "index");
       await products.updateMany(
         { _id: { $in: ids }, description: text, embedding: { $exists: false } },
         { $set: { embedding: vector } },

@@ -227,7 +227,7 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   }
   if (searches.length) {
     const matched = await retrieve(searches.map(({ index, query }) => ({ ...groups[index], attributes: query })),
-      scene?._id, { plannerBuyer: buyer._id, sizes: searches.map(({ index }) => sizeFor(groups[index].category)), finishes: searches.map(({ finish }) => finish), token });
+      scene?._id, buyer._id, { sizes: searches.map(({ index }) => sizeFor(groups[index].category)), finishes: searches.map(({ finish }) => finish), token });
     for (const [i, { index, finish, required }] of searches.entries()) {
       const current = previous[index];
       for (const sku of matched.groups[i].soldOut ?? [])

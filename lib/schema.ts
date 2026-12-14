@@ -70,7 +70,7 @@ const schemas = {
     created: date,
     lines,
     total: { bsonType: ["int", "long", "double"], minimum: 1, multipleOf: 1 },
-  }, { stripeStarted: { bsonType: "bool" }, stripeSession: str, stripeRecoveryAfter: str }),
+  }, { stripeStarted: { bsonType: "bool" }, stripeSession: str, stripeRecoveryAfter: str, stripeTest: { bsonType: "bool" } }),
   scenes: object({
     _id: str,
     buyer: str,
@@ -98,7 +98,7 @@ const schemas = {
     output: count,
     costUSD: { bsonType: ["double", "int"], minimum: 0 },
     created: date,
-  }, { operation: { enum: aiOperations }, admissions: list(object({ ticket: str, at: date }), 12, 0) }),
+  }, { unmetered: { bsonType: "bool" }, operation: { enum: [...aiOperations, "comparison", "index"] }, admissions: list(object({ ticket: str, at: date }), 12, 0) }),
 };
 try {
   const existing = await db.listCollections().toArray();

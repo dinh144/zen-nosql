@@ -36,10 +36,29 @@ test("billable planner embeddings record provider token counts under the buyer",
     predictions: [{ embeddings: { statistics: { token_count: 10 }, values: Array(256).fill(0.1) } }],
   }));
   try {
-    await embed("lamp", "fixture", "RETRIEVAL_QUERY", buyer);
+    await embed("lamp", "fixture", "RETRIEVAL_QUERY", buyer, "set-edit");
     expect(await usage.findOne({ buyer })).toMatchObject({
       operation: "set-edit", model: "gemini-embedding-001", input: 10, output: 0, costUSD: 0.0000015,
     });
+  } finally {
+    vi.unstubAllGlobals();
+    await usage.deleteMany({ buyer });
+  }
+});
+
+test("embedding failures and missing usage are counted once without invented charges", async () => {
+  const buyer = crypto.randomUUID();
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ predictions: [{ embeddings: { values: Array(256).fill(0) } }] })));
+  try {
+    await expect(embed("lamp", "fixture", "RETRIEVAL_QUERY", buyer, "comparison")).rejects.toThrow("503");
+    await embed("lamp", "fixture", "RETRIEVAL_DOCUMENT", buyer, "index");
+    const rows = await usage.find({ buyer }).sort({ operation: 1 }).toArray();
+    expect(rows).toMatchObject([
+      { operation: "comparison", unmetered: true, costUSD: 0 },
+      { operation: "index", unmetered: true, costUSD: 0 },
+    ]);
   } finally {
     vi.unstubAllGlobals();
     await usage.deleteMany({ buyer });

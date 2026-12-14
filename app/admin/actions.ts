@@ -9,8 +9,9 @@ export async function inspect() {
 }
 
 export async function compare() {
-  if (!(await current("admin"))) return null;
-  return compareSearch().catch(() => null);
+  const admin = await current("admin");
+  if (!admin) return null;
+  return compareSearch(admin._id).catch(() => null);
 }
 
 export async function race() {

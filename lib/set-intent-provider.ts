@@ -1,4 +1,4 @@
-import { recordAiUsage } from "./ai-usage.ts";
+import { providerJson } from "./ai-usage.ts";
 import { parseSetIntent, setIntentSchema, type PlanningSlot } from "./set-intent.ts";
 
 const model = "claude-haiku-5-5";
@@ -10,7 +10,7 @@ export async function planSetEdit(
   maxBudget: number,
   context: { budget: number; total: number },
 ) {
-  const result = await fetch("https://api.anthropic.com/v1/messages", {
+  const response = await providerJson(buyer, "set-edit", model, fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -33,11 +33,7 @@ export async function planSetEdit(
       ].join(" "),
       messages: [{ role: "user", content: JSON.stringify({ request, slots, ...context, minBudget: 1000000, maxBudget }) }],
     }),
-  });
-  if (!result.ok) throw Error("Set planning HTTP " + result.status);
-  const response = await result.json();
-  const { input_tokens, output_tokens } = response.usage;
-  await recordAiUsage(buyer, "set-edit", model, input_tokens, output_tokens);
+  }));
   const block = response.content.find((part: { type: string }) => part.type === "text");
   if (!block || response.stop_reason === "max_tokens") return null;
   let raw: unknown;

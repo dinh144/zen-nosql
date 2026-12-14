@@ -17,7 +17,8 @@ test("database projection returns only the caller’s mixed order lines and no p
       _id: id, state: "cancelled", created, buyer: "private", stripeSession: "private",
       total: 24000, lines: [line, other, line],
     });
-    const expected = { _id: id, created, state: "cancelled" };
+    const expected = { _id: id, created, state: "cancelled", stripeTest: true };
+    await orders.updateOne({ _id: id }, { $set: { stripeTest: true } });
     expect(await sellerOrders(id).toArray()).toEqual([{ ...expected, lines: [line, line] }]);
     expect(await sellerOrders(other.seller).toArray()).toEqual([{ ...expected, lines: [other] }]);
     expect(await sellerOrders(crypto.randomUUID()).toArray()).toEqual([]);
