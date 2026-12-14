@@ -3,25 +3,33 @@ import type { Collection, Filter } from "mongodb";
 import type { Order } from "../lib/model.ts";
 
 const args = process.argv.slice(2);
-const apply = args.length === 1 && args[0] === "--apply";
-if (args.length && !apply) throw Error("Usage: node --env-file=.env scripts/cleanup-test-data.ts [--apply]");
-
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const email = new RegExp(uuid.source.slice(0, -1) + "@example\\.test$");
+const requested = new Set<string>();
+let apply = false;
+while (args.length) {
+  const flag = args.shift();
+  if (flag === "--apply" && !apply) apply = true;
+  else if (flag === "--buyer" && args[0] && uuid.test(args[0])) requested.add(args.shift()!);
+  else throw Error("Usage: cleanup-test-data.ts [--buyer UUID]... [--apply]");
+}
+if (apply && !requested.size) throw Error("--apply requires explicit --buyer UUID values");
+
 const safeOrder = {
   _id: uuid,
   $or: [
     { state: { $in: ["cancelled", "expired"] }, stripeSession: { $exists: false } },
-    { state: { $in: ["cancelled", "expired", "paid"] }, stripeSession: /^cs_test_/ },
+    { state: { $in: ["cancelled", "expired"] }, stripeSession: /^cs_test_/ },
   ],
 } satisfies Filter<Order>;
 
 try {
-  const counts = await client.withSession(session => session.withTransaction(async () => {
-    // A UUID alone does not prove ownership. Only follow browser registrations
-    // with the exact generated email format, and keep any unsettled account.
-    const account = { _id: uuid, email, role: "buyer" as const };
+  const { counts, manual } = await client.withSession(session => session.withTransaction(async () => {
+    // The explicit list is the authority. The fixture shape is an additional guard.
+    const account = { _id: { $in: [...requested] }, email, role: "buyer" as const };
     const candidates = await users.distinct("_id", account, { session });
+    const manual = await orders.find({ buyer: { $in: candidates }, state: { $in: ["paid", "shipped"] } },
+      { session, projection: { _id: 1, buyer: 1, state: 1 } }).toArray();
     const protectedBuyers = new Set(await orders.distinct("buyer", {
       buyer: { $in: candidates }, $nor: [safeOrder],
     }, { session }));
@@ -53,10 +61,14 @@ try {
       { model: "quota", $expr: { $eq: ["$_id", { $concat: ["quota:", "$operation", ":", "$buyer"] }] } },
     ] });
     await count(users, /^U(0|[1-9][0-9]{0,3}|1[0-9]{4})$/, { ...account, _id: buyer });
-    return rows;
+    return { counts: rows, manual };
   }, { readConcern: { level: "snapshot" } }));
   console.log(db.databaseName, apply ? "Deleted matched test records" : "Dry run. No records changed.");
   console.table(counts);
+  if (manual.length) {
+    console.log("Manual reconciliation required. These orders and their buyers were excluded. No inventory adjustment.");
+    console.table(manual);
+  }
 } finally {
   await client.close();
 }

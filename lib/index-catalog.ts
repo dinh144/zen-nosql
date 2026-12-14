@@ -26,7 +26,7 @@ try {
     for (const [text, ids] of groups) {
       const vector = await embed(text, token, "RETRIEVAL_DOCUMENT");
       await products.updateMany(
-        { _id: { $in: ids } },
+        { _id: { $in: ids }, description: text, embedding: { $exists: false } },
         { $set: { embedding: vector } },
       );
     }
