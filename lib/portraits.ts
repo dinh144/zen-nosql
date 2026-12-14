@@ -14,6 +14,26 @@ const shapes: Partial<Record<Category, Record<string, string>>> = {
   keyboard: { "75%": "75", TKL: "tkl" },
 };
 
+const genericFinishes = [
+  ["Kem ngà ivory", "ivory"],
+  ["Xanh rêu moss", "moss"],
+  ["Bạc silver", "silver"],
+  ["Than graphite", "graphite"],
+  ["Gỗ oak", "oak"],
+  ["Cam orange", "orange"],
+] as const;
+
+// The seed cycles finishes and features together. Each finish has one
+// observed feature in these categories.
+const genericFeatures: Partial<Record<Category, readonly [string, string]>> = {
+  mouse: ["palm", "claw"],
+  chair: ["mesh", "high"],
+  desk: ["70 cm", "80 cm"],
+  shelf: ["2", "3"],
+  plant: ["fern", "pothos"],
+  mat: ["felt", "linen"],
+};
+
 const legacy: Record<string, number> = {
   tangerine: 0, "butter-yellow": 4, "milk-white": 8,
   walnut: 1, oak: 5, "white-steel": 9,
@@ -23,9 +43,15 @@ const legacy: Record<string, number> = {
 
 export function portrait(product: Pick<Product, "category" | "attributes">) {
   const { category, attributes } = product;
+  const feature = attributes?.[features[category]];
+  const pair = genericFeatures[category];
+  if (pair) {
+    const finishIndex = genericFinishes.findIndex(([name]) => name === attributes?.finish);
+    if (finishIndex < 0 || feature !== pair[finishIndex % 2]) return undefined;
+    return `/portraits/v1/${category}-${genericFinishes[finishIndex][1]}-${feature.replaceAll(" ", "-")}.webp`;
+  }
   const colors = finishes[category];
   const geometries = shapes[category];
-  const feature = attributes?.[features[category]];
   if (!colors || !geometries || !Object.hasOwn(colors, attributes?.finish) ||
       !Object.hasOwn(geometries, feature)) return undefined;
   const finish = colors[attributes.finish];
@@ -33,18 +59,27 @@ export function portrait(product: Pick<Product, "category" | "attributes">) {
   return finish && shape ? `/portraits/v1/${category}-${finish}-${shape}.webp` : undefined;
 }
 
-// Only untouched seeded products can be migrated. Keep the reference cutouts.
-export function portraitUpdate(product: Product) {
+export function seedPortrait(product: Product) {
   const image = portrait(product);
   if (!image) return null;
   const id = Number(product._id.slice(1));
+  if (!/^P(?:0|[1-9]\d*)$/.test(product._id) || id >= 5000 ||
+      !product.variants.some(variant => variant.sku === "G" + id)) return null;
   const finish = finishes[product.category]?.[product.attributes.finish];
-  if (!finish || !/^P\d+$/.test(product._id) || id < 12 || id >= 5000 ||
-      product.images.length !== 1 || product.images[0] !== `/item-${legacy[finish]}.webp`) return null;
+  const previous = genericFeatures[product.category]
+    ? `/category-${product.category}.webp`
+    : finish && `/item-${legacy[finish]}.webp`;
+  return previous ? { image, previous } : null;
+}
+
+// Only untouched seeded products can be migrated.
+export function portraitUpdate(product: Product) {
+  const mapped = seedPortrait(product);
+  if (!mapped || product.images.length !== 1 || product.images[0] !== mapped.previous) return null;
   const feature = features[product.category];
   return {
-    filter: { _id: product._id, category: product.category, images: product.images,
+    filter: { _id: product._id, category: product.category, images: product.images, "variants.sku": "G" + product._id.slice(1),
       "attributes.finish": product.attributes.finish, ["attributes." + feature]: product.attributes[feature] },
-    update: { $set: { images: [image] } },
+    update: { $set: { images: [mapped.image] } },
   };
 }

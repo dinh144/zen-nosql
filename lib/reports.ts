@@ -1,5 +1,6 @@
 import { orders, usage, products, sellers, inventory } from "./db.ts";
 import type { AiOperation, Category, Order } from "./model.ts";
+import { portraitThumbnails } from "./purchases.ts";
 const day = {
   $dateToString: {
     format: "%Y-%m-%d",
@@ -93,9 +94,10 @@ export async function adminReport(now = new Date()) {
       ], deadline)
       .toArray(),
   ]);
-  const names = await sellers.find(
-    { _id: { $in: metrics?.shops.map((s) => s._id) ?? [] } }, deadline,
-  ).toArray();
+  const [names, top] = await Promise.all([
+    sellers.find({ _id: { $in: metrics?.shops.map((s) => s._id) ?? [] } }, deadline).toArray(),
+    portraitThumbnails((metrics?.top ?? []).map(row => ({ ...row, sku: row._id }))),
+  ]);
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = new Date(start.getTime() + 7 * 3600000 + i * 86400000)
       .toISOString()
@@ -110,7 +112,7 @@ export async function adminReport(now = new Date()) {
     kind: "admin" as const,
     now,
     days,
-    top: metrics?.top ?? [],
+    top,
     shops: (metrics?.shops ?? []).map((shop) => ({
       ...shop,
       name: names.find((n) => n._id === shop._id)?.name ?? shop._id,
