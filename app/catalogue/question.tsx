@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowDownRight, ArrowUpRight, Search, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useState, type FormEvent } from "react";
@@ -9,9 +10,10 @@ import { categories, features, labels, type Category } from "../../lib/model";
 import { ZenMark } from "../zen-mark";
 
 import { attributeLabels, attribute, priceFormatter } from "./display";
-type Result = { answer: string; citations: Citation[]; hybrid: boolean };
+type Result = { answer: string; citations: Citation[]; hybrid: boolean; grid?: boolean };
 
 export default function CatalogueQuestion({ locale, category, theme }: { theme: string; locale: "vi" | "en"; category: Category }) {
+  const router = useRouter();
   const language = locale === "en" ? 1 : 0;
   const money = priceFormatter(locale === "en");
   const t = (vi: string, en: string) => language ? en : vi;
@@ -55,7 +57,9 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
       <form className="catalogue-query dir-g-panel" onSubmit={ask}>
         <fieldset className="dir-g-question" disabled={pending}>
           <h2><Search aria-hidden="true" /> {t("Tra cứu sản phẩm", "Find products")}</h2>
-          <label>{t("Danh mục", "Category")} <select key={category} name="category" defaultValue={category}>
+          <label>{t("Danh mục", "Category")} <select key={category} name="category" value={category} onChange={event => {
+            router.replace("/catalogue?" + new URLSearchParams({ lang: locale, theme, category: event.target.value }), { scroll: false });
+          }}>
             {categories.map((category) => <option key={category} value={category}>{labels[category][language]}</option>)}
           </select></label>
           <label>{t("Câu hỏi", "Question")} <textarea name="question" maxLength={400} rows={3}
@@ -110,7 +114,7 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
               </ul>
               <details>
                 <summary>{citations.length} {t("sản phẩm tham khảo", citations.length === 1 ? "catalogue entry" : "catalogue entries")}</summary>
-                {!result?.hybrid && <p>{t("Kết quả tìm kiếm theo từ khóa.", "Keyword search results.")}</p>}
+                {result?.grid ? <p>{t("Trong các sản phẩm đang hiển thị.", "From the displayed products.")}</p> : !result?.hybrid && <p>{t("Kết quả tìm kiếm theo từ khóa.", "Keyword search results.")}</p>}
                 <ul aria-label={t("Nguồn trong danh mục", "Catalogue sources")}>
                   {citations.map((item, index) => (
                     <li key={item._id}><a href={"#nguon-" + index}>{item.seller} · {item.name}<ArrowDownRight aria-hidden="true" /></a></li>

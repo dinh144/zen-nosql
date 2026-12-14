@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { pageTitle } from "./page-title";
 import { usePathname, useSearchParams } from "next/navigation";
 
 export default function RouteFocus() {
@@ -8,6 +9,17 @@ export default function RouteFocus() {
   const params = useSearchParams();
   const route = path + (path.startsWith("/products/") ? "?" + (params.get("with") ?? "") : "");
   const previous = useRef(route);
+  const lang = params.get("lang") === "en" ? "en" : "vi";
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    // Studio switches language in place so a photo or unsaved edit survives.
+    if (path !== "/") return;
+    const { description, openGraph } = pageTitle({ lang }, "Studio", "Studio");
+    document.querySelector('meta[name="description"]')?.setAttribute("content", description);
+    document.querySelector('meta[property="og:description"]')?.setAttribute("content", description);
+    document.querySelector('meta[property="og:locale"]')?.setAttribute("content", openGraph.locale);
+    document.querySelector('meta[property="og:locale:alternate"]')?.setAttribute("content", openGraph.alternateLocale);
+  }, [lang, path]);
 
   useEffect(() => {
     if (previous.current === route) return;

@@ -12,12 +12,24 @@ test("guest requests to retired prototypes return 404", async ({ request }) => {
 
 test("English and the selected theme travel between Studio and catalogue", async ({ page }) => {
   test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
+  for (const lang of ["vi", "en"]) {
+    const html = await (await page.request.get("/catalogue?lang=" + lang)).text();
+    expect(html).toContain('<html lang="' + lang + '"');
+    expect(html).toContain('property="og:locale" content="' + (lang === "en" ? "en_GB" : "vi_VN") + '"');
+  }
   await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByRole("link", { name: "Catalogue", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Browse products" })).toBeVisible();
   await expect(page.getByRole("main")).toHaveAttribute("lang", "en");
   await expect(page.getByText("Browse freely. Sign in as a buyer to ask a question.")).toBeVisible();
+  await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute("content", "en_GB");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /desk/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByRole("link", { name: "Dark theme" }).click();
   await expect(page.getByRole("main")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("main")).toHaveAttribute("lang", "en");
@@ -56,20 +68,23 @@ for (const lang of ["vi", "en"]) test("buyer asks a catalogue question and follo
   if (en) await page.getByRole("link", { name: "EN", exact: true }).click();
   const form = page.getByRole("region", { name: en ? "Ask about products" : "Hỏi về sản phẩm" }).locator("form");
   await form.getByRole("combobox", { name: en ? "Category" : "Danh mục", exact: true }).selectOption("mouse");
+  await expect(page).toHaveURL(/category=mouse/);
+  const visible = await page.locator(".browse-card .browse-price small").allTextContents();
   const question = form.getByLabel(en ? "Question" : "Câu hỏi", { exact: true });
   const ask = form.getByRole("button", { name: en ? "Ask question" : "Gửi câu hỏi" });
-  await question.fill(en ? "Show the prices and SKUs of mice in these results."
-    : "Cho tôi xem giá và mã SKU của chuột trong kết quả tìm kiếm.");
+  await question.fill(en ? "Show prices and SKUs of mice in these results."
+    : "Cho tôi xem giá và mã SKU của chuột trong các kết quả này.");
   const reply = page.waitForResponse("**/api/assistant/qa");
   await ask.click();
   const response = await reply;
   expect(response.status()).toBe(200);
   const data = await response.json();
-  expect(data.hybrid).toBe(true);
+  expect(data.grid).toBe(true);
   const prices = page.getByRole("list", { name: en ? "Prices and SKUs" : "Giá và mã sản phẩm" });
   const variants = data.citations.flatMap((item: { variants: { sku: string; price: number }[] }) => item.variants)
     .sort((a: { price: number }, b: { price: number }) => a.price - b.price);
   expect(variants.length).toBeGreaterThan(0);
+  for (const variant of variants) expect(visible).toContain(variant.sku);
   await expect(prices.getByRole("link")).toHaveCount(variants.length);
   const link = prices.getByRole("link").first();
   await expect(link).toContainText(variants[0].sku);

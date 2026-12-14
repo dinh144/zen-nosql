@@ -40,6 +40,9 @@ export function parseQuestion(value: unknown) {
 const words = (text: string) => text.toLowerCase().normalize("NFD")
   .replace(/\p{M}/gu, "").replace(/đ/g, "d").match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) ?? [];
 
+const gridPhrase = /\b(?:(?:in )?(?:these|the) (?:search )?results|(?:trong )?(?:cac )?ket qua(?: tim kiem)?(?: nay)?)\b/;
+export const refersToGrid = (question: string) => gridPhrase.test(words(question).join(" "));
+
 const queryWords = new Set(words(
   "cho toi minh xem tim hay co nao cac mot san pham trong ket qua tim kiem danh muc cua ve " +
   "la voi va duoc bao nhieu gia ma sku kich thuoc chieu rong sau be mat mau kieu " +
@@ -69,7 +72,7 @@ function matchingVariants(item: Citation, category: Category, question: string) 
   }
   const budget = Math.min(...budgets.map(match => Number(match[1])));
   const constraints = words(text
-    .replace(/\bin (?:these|the) (?:search )?results\b/g, "")
+    .replace(gridPhrase, "")
     .replace(/\b(ton kho|con hang|in stock|available)\b/g, "")
     .replace(ceiling, ""));
   const qualifiers = constraints.filter((word) => !queryWords.has(word) && !topic.has(word));

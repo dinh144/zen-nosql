@@ -8,6 +8,10 @@ const shelf = {
   variants: [{ sku: "G1041", price: 600000 }],
 };
 
+vi.mock("../lib/catalogue.ts", () => ({ shopCards: async () => [{
+  ...shelf, offer: { sku: "G7", price: 700000 }, variants: [{ sku: "G7", price: 700000 }],
+  shop: "Shop", quantity: 2, availability: "in-stock",
+}] }));
 vi.mock("../lib/db.ts", () => ({
   products: { aggregate: () => ({ toArray: async () => [shelf] }) },
   inventory: { find: () => ({ toArray: async () => [{ _id: "G1041", available: 2 }] }) },
@@ -43,5 +47,15 @@ test("the selector receives both shopper labels and enough room for a shelf spec
   expect(recordAiUsage).toHaveBeenCalledTimes(5);
   for (let call = 1; call <= 5; call++) {
     expect(recordAiUsage).toHaveBeenNthCalledWith(call, "buyer", "catalogue", "claude-haiku-5-5", 701, 225);
+  }
+});
+
+test("results questions use only the server grid even when search ranks another shelf", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({
+    content: [{ type: "text", text: '{"indices":[0]}' }], usage: { input_tokens: 1, output_tokens: 1 },
+  }));
+  for (const question of ["Show prices and SKUs in these results.", "Giá và mã SKU trong các kết quả này?"]) {
+    const answer = await catalogueAnswer("buyer", "stand", question, "en");
+    expect(answer?.citations.flatMap(item => item.variants.map(v => v.sku))).toEqual(["G7"]);
   }
 });
