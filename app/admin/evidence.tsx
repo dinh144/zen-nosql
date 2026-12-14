@@ -19,8 +19,8 @@ export default function Evidence({ en }: { en: boolean }) {
           </button>
         </form>
       </div>
-      <p>{t("Dùng mô tả và véc-tơ đã lưu của đèn G4. Thử giữ một món rồi hoàn tác giao dịch, không tạo đơn hàng.",
-        "Uses the stored G4 lamp description and vector. A one-unit hold is rolled back without creating an order.")}</p>
+      <p>{t("Tìm từ mô tả của đèn G4 và hiển thị cách tìm đã chạy. Thử giữ một món rồi hoàn tác giao dịch.",
+        "Searches from the G4 lamp description and reports the mode used. A one-unit test hold is rolled back.")}</p>
       <div aria-live="polite">
         {result === null && <p>{t("Chưa kiểm tra được. Hãy thử lại.", "Check unavailable. Try again.")}</p>}
         {result && <>
@@ -31,7 +31,7 @@ export default function Evidence({ en }: { en: boolean }) {
             {result.retrieval ? <>
               <strong>{result.retrieval.hybrid ? "$rankFusion" : t("Chỉ từ khóa", "Text only")}</strong>
               <p>{t("Hạng từ khóa", "Text rank")} · {result.retrieval.words ?? "—"}</p>
-              <p>{t("Hạng véc-tơ", "Vector rank")} · {result.retrieval.visual ?? "—"}</p>
+              {result.retrieval.hybrid && <p>{t("Hạng véc-tơ", "Vector rank")} · {result.retrieval.visual ?? "—"}</p>}
             </> : <p>{t("Không có kết quả. Dùng G4 để thử kho.", "No result. Using G4 for the stock test.")}</p>}
           </div>
           <div>

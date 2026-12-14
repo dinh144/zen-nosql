@@ -550,7 +550,7 @@ export default function Workspace({
           <ScanLine size={16} />
           {scene
             ? t("Ảnh tham chiếu · ", "Reference photo · ") + scene.slots.length + t(" món", " detected")
-            : t("Ảnh tham chiếu · 4 món", "Reference photo · 4 items")}
+            : <><span className="studio-reference-label">{t("Ảnh tham chiếu · ", "Reference photo · ")}</span>{t("4 món", "4 items")}</>}
         </span>
         {scene && editing && <a className="studio-review-jump" href="#photo-review"
           onClick={() => document.getElementById("photo-review")?.focus()}>
@@ -986,6 +986,13 @@ export default function Workspace({
                               proposal.previous[index] ? t("Đổi món", "Changed") : t("Thêm món", "Added")}</span>
                           </li>)}
                         </ul> : null}
+                        {changed.length > 0 && <ul className="studio-decision-changes">
+                          {changed.map(({ item, previous, index }) => <li key={index}>
+                            <span>{previous ? previous.name + " → " + item.name :
+                              t(`Thêm ${item.name}`, `Add ${item.name}`)}</span>
+                            <b>{item.price > (previous?.price ?? 0) ? "+" : item.price < (previous?.price ?? 0) ? "−" : ""}{money(Math.abs(item.price - (previous?.price ?? 0)))}</b>
+                          </li>)}
+                        </ul>}
                         {previewActions}
                       </div>}
                       <div className="studio-g-assistant-content">
