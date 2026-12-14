@@ -1,6 +1,10 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Spinner } from "@/components/ui/spinner";
 import { Database } from "lucide-react";
 import { compare, inspect, race } from "./actions";
 import { categories, labels, type Category } from "../../lib/model";
@@ -19,9 +23,10 @@ export default function Evidence({ en }: { en: boolean }) {
       <div className="market-row">
         <h2 id="mongodb-evidence-title"><Database />{t("Kiểm chứng MongoDB", "MongoDB evidence")}</h2>
         <form action={run} onSubmit={event => { if (pending) event.preventDefault(); }}>
-          <button className="dir-g-button" aria-disabled={pending}>
+          <Button type="submit" className="dir-g-button" aria-disabled={pending}>
+            {pending && <Spinner aria-hidden="true" />}
             {pending ? t("Đang kiểm tra…", "Checking…") : result ? t("Chạy lại", "Run again") : t("Chạy kiểm tra", "Run check")}
-          </button>
+          </Button>
         </form>
       </div>
       <p>{t("Hệ thống dùng véc-tơ đã lưu của đèn G4 để kiểm tra chỉ mục. Mã khác có thể đứng đầu. Sau đó, hệ thống thử giữ một món rồi hoàn tác giao dịch.",
@@ -82,9 +87,10 @@ export default function Evidence({ en }: { en: boolean }) {
             "Two transactions try to reserve the last unit at once using the same stock check as checkout. We delete the test item afterwards.")}</p>
         </div>
         <form action={compete} onSubmit={event => { if (racing) event.preventDefault(); }}>
-          <button className="dir-g-button" aria-disabled={racing}>
+          <Button type="submit" className="dir-g-button" aria-disabled={racing}>
+            {racing && <Spinner aria-hidden="true" />}
             {racing ? t("Đang thử…", "Testing…") : t("Thử giữ đồng thời", "Run last-unit race")}
-          </button>
+          </Button>
         </form>
       </div>
       <div className="market-race" aria-live="polite">
@@ -105,28 +111,29 @@ export default function Evidence({ en }: { en: boolean }) {
       <form action={search} className="market-search" onSubmit={event => { if (searching) event.preventDefault(); }}>
           <div>
             <label htmlFor="market-search-example">{t("Ví dụ", "Example")}</label>
-            <select id="market-search-example" defaultValue="" onChange={event => {
+            <NativeSelect id="market-search-example" defaultValue="" onChange={event => {
               if (event.target.value === "mouse") { setCategory("mouse"); setLabel("graphite claw grip"); }
               if (event.target.value === "lamp") { setCategory("lamp"); setLabel("orange dome"); }
             }}>
               <option value="">{t("Chọn ví dụ", "Choose an example")}</option>
               <option value="mouse">{t("Chuột than chì · cầm kiểu vuốt", "Graphite claw grip mouse")}</option>
               <option value="lamp">{t("Đèn cam · dạng vòm", "Orange dome lamp")}</option>
-            </select>
+            </NativeSelect>
           </div>
           <div>
             <label htmlFor="market-search-category">{t("Loại sản phẩm", "Product category")}</label>
-            <select id="market-search-category" name="category" value={category} onChange={event => setCategory(event.target.value as Category)}>
+            <NativeSelect id="market-search-category" name="category" value={category} onChange={event => setCategory(event.target.value as Category)}>
               {categories.map(item => <option key={item} value={item}>{labels[item][en ? 1 : 0]}</option>)}
-            </select>
+            </NativeSelect>
           </div>
           <div>
             <label htmlFor="market-search-label">{t("Nhãn tìm kiếm", "Search label")}</label>
-            <input id="market-search-label" name="label" required maxLength={120} value={label} onChange={event => setLabel(event.target.value)} />
+            <Input id="market-search-label" name="label" required maxLength={120} value={label} onChange={event => setLabel(event.target.value)} />
           </div>
-          <button className="dir-g-button" aria-disabled={searching}>
+          <Button type="submit" className="dir-g-button" aria-disabled={searching}>
+            {searching && <Spinner aria-hidden="true" />}
             {searching ? t("Đang so sánh…", "Comparing…") : t("So sánh trực tiếp", "Compare live")}
-          </button>
+          </Button>
       </form>
       <div aria-live="polite">
         {comparison === null && <p>{fallback}</p>}

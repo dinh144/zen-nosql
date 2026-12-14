@@ -1,3 +1,9 @@
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Separator } from "@/components/ui/separator";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { KPI } from "@/components/dashboardblocks/kpi";
+import { ReportValue, SalesChart } from "./sales-chart";
 import { Scene } from "../theme";
 import { redirect } from "next/navigation";
 import { pageTitle } from "../page-title";
@@ -47,7 +53,6 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     </Scene>
   );
   const { days, top, shops, costs, now } = report;
-  const max = Math.max(1, ...days.map((day) => day.count));
   const paid = days.reduce((n, d) => n + d.count, 0);
   const held = days.reduce((n, d) => n + d.held, 0);
   const short = (date: string) => date.slice(8) + "/" + date.slice(5, 7);
@@ -80,8 +85,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <input type="hidden" name="theme" value={theme} />
           <label htmlFor="week-end">{t("Ngày kết thúc tuần báo cáo", "Week ending")}</label>
           <WeekEnd key={report.end} end={report.end} today={report.today} en={en} />
-          <label className="market-exclude"><input type="checkbox" name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn thanh toán thử qua Stripe khỏi doanh thu", "Exclude Stripe test orders from sales")}</label>
-          <button className="dir-g-button">{t("Xem tuần", "View week")}</button>
+          <label className="market-exclude"><Checkbox name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn thanh toán thử qua Stripe khỏi doanh thu", "Exclude Stripe test orders from sales")}</label>
+          <Button type="submit" className="dir-g-button">{t("Xem tuần", "View week")}</Button>
           <div className="market-presets">
             <a className="market-evidence-link" href={latest + "&end=" + report.today}>{t("Hôm nay", "Today")}</a>
             {report.selected
@@ -92,23 +97,32 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <div className="market-grid">
           <section className="dir-g-panel market-chart">
             <h2>{t("Đơn đã thanh toán", "Paid orders")}</h2>
-            <strong>{number(paid)}</strong>
+            <KPI className="market-kpi"><ReportValue value={paid} en={en} /></KPI>
             <p>{t("Gồm cả đơn đã gửi hàng", "Includes shipped orders")}</p>
-            <div className="market-days">
-              {days.map((day) => <div key={day.date}>
-                <b>{number(day.count)}</b>
-                <span style={{ height: day.count / max * 80 }} />
-                <small>{short(day.date)}</small>
-              </div>)}
-            </div>
+            <SalesChart days={days} en={en} />
+            <details className="market-sales-data">
+              <summary>{t("Xem bảng số liệu theo ngày", "View daily figures")}</summary>
+              <Table aria-label={t("Đơn đã thanh toán theo ngày", "Paid orders by day")}>
+                <TableHeader><TableRow>
+                  <TableHead>{t("Ngày", "Date")}</TableHead>
+                  <TableHead>{t("Đơn đã thanh toán", "Paid orders")}</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {days.map(day => <TableRow key={day.date}>
+                    <TableCell><time dateTime={day.date}>{short(day.date)}</time></TableCell>
+                    <TableCell>{number(day.count)}</TableCell>
+                  </TableRow>)}
+                </TableBody>
+              </Table>
+            </details>
           </section>
           <section className="dir-g-panel market-balance">
             <h2>{t("Doanh thu", "Gross sales")}</h2>
-            <strong>{money(days.reduce((n, d) => n + d.amount, 0))}</strong>
+            <KPI className="market-kpi"><ReportValue value={days.reduce((n, d) => n + d.amount, 0)} en={en} money /></KPI>
             <p>{exclude ? t("Đã loại đơn thanh toán thử qua Stripe", "Stripe test orders excluded") : t("Gồm đơn thanh toán thử qua Stripe", "Stripe test orders included")} · {number(report.tests.count)} · {money(report.tests.amount)}</p>
-            <hr />
+            <Separator className="market-divider" />
             <h2>{t("Đang giữ hàng", "Reserved")} · {number(held)}</h2>
-            <b>{money(days.reduce((n, d) => n + d.reserved, 0))}</b>
+            <KPI className="market-kpi"><ReportValue value={days.reduce((n, d) => n + d.reserved, 0)} en={en} money /></KPI>
             <p>{t("Không tính vào doanh thu đã thanh toán", "Excluded from paid sales")}</p>
           </section>
         </div>

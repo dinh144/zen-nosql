@@ -26,7 +26,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await users.updateOne({ _id: id }, { $set: { role: "admin" } });
     await page.goto("/admin?lang=en");
     await expect(page.getByRole("heading", { name: "Marketplace overview" })).toBeVisible();
-    await expect(page.locator(".market-days > div")).toHaveCount(7);
+    await expect(page.locator(".market-sales-data tbody tr")).toHaveCount(7);
     await expect(page.getByText("Latest week with sales")).toBeVisible();
     const date = page.locator("#week-end");
     const latest = await date.inputValue();
@@ -38,7 +38,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await expect(page).toHaveURL(/theme=light&exclude=1&notice=date$/);
       await expect(page.locator("main").getByRole("alert")).toContainText("Invalid or future date");
       await expect(date).toHaveValue(latest);
-      await expect(page.getByLabel("Exclude Stripe test orders from sales")).toBeChecked();
+      await expect(page.getByRole("checkbox", { name: "Exclude Stripe test orders from sales" })).toBeChecked();
     }
     await expect(page.getByText(/Stripe test orders excluded/)).toBeVisible();
     await expect(page.getByText(/External refunds/)).toBeVisible();
@@ -51,7 +51,10 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.getByRole("button", { name: "View week" }).click();
     await expect(page).toHaveURL(/end=2000-03-01/);
     await expect(calendar).toHaveValue("2000-03-01");
-    await expect(page.locator(".market-days small").first()).toHaveText("24/02");
+    await page.getByText("View daily figures", { exact: true }).click();
+    await expect(page.getByRole("table", { name: "Paid orders by day" })).toBeVisible();
+    await expect(page.locator(".market-sales-data time").first()).toHaveText("24/02");
+    await expect(page.locator(".market-sales-chart .recharts-label-list text")).toHaveCount(7);
     await expect(page.getByRole("link", { name: "Refresh" })).toHaveAttribute("href", /end=2000-03-01/);
     await expect(page.getByText(/This checks the search indexes/)).toBeVisible();
     await page.getByRole("button", { name: "Run last-unit race" }).click();
@@ -90,7 +93,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       }
     }
     await page.getByRole("link", { name: "VI", exact: true }).click();
-    await expect(page.getByLabel("Loại đơn thanh toán thử qua Stripe khỏi doanh thu")).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Loại đơn thanh toán thử qua Stripe khỏi doanh thu" })).toBeChecked();
     await expect(page.getByText(/Hoàn tiền ngoài hệ thống/)).toBeVisible();
     await expect(page.getByText(/Khi xóa tài khoản thủ công/)).toBeVisible();
     await expect(calendar).toHaveValue("2000-03-01");
@@ -124,7 +127,10 @@ test("admin alone can run the MongoDB check and review seven local days", async 
         const violations = (await new AxeBuilder({ page }).analyze()).violations;
         expect(violations.map((v) => [v.id, v.nodes[0]?.target])).toEqual([]);
         if (process.env.ZEN_DISCOVERY_SHOTS) {
-          await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-" + width + "-" + theme + ".png", fullPage: true });
+          const suffix = width + "-" + theme + ".png";
+          await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-report-" + suffix, fullPage: true });
+          await page.locator(".market-week").screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-week-picker-" + suffix });
+          await page.locator(".market-proof").screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-evidence-" + suffix });
         }
       }
     }
