@@ -27,6 +27,32 @@ async function checkViews(page: Page, path: string, name: string) {
   }
 }
 
+test("signing in keeps the comparison and the selected catalogue category", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const email = crypto.randomUUID() + "@example.test";
+  const password = crypto.randomUUID();
+  const comparison = "/products/G50?with=G50-L&lang=vi&theme=dark";
+  await page.goto(comparison);
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Email").fill(email);
+  await dialog.getByLabel("Mật khẩu").fill(password);
+  await dialog.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
+  await expect(page).toHaveURL(comparison);
+  await expect(page.locator(".offer-grid h2")).toHaveText([/ · G50$/, / · G50-L$/]);
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page.getByRole("button", { name: "Đăng nhập", exact: true })).toBeVisible();
+  const catalogue = "/catalogue?category=stand&lang=en&theme=light";
+  await page.goto(catalogue);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await dialog.getByLabel("Email").fill(email);
+  await dialog.getByLabel("Password").fill(password);
+  await dialog.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("combobox", { name: "Category" })).toHaveValue("stand");
+  await expect(page).toHaveURL(catalogue);
+});
+
 test("guest can browse indexed categories and retain language and theme", async ({ page }) => {
   await page.goto("/catalogue?lang=en&theme=dark");
   const categories = page.getByRole("navigation", { name: "Product categories" });

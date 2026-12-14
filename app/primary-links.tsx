@@ -11,7 +11,7 @@ export function PrimaryLinks({ role, path, query, catalogue, category }: {
     links.push(["/seller/inventory", t("Kho hàng", "Inventory")], ["/seller/orders", t("Đơn hàng", "Orders")]);
   } else if (role !== "admin") {
     links.push(["/", path === "/" ? "Studio" : t("Về Studio", "Back to Studio")]);
-    if (catalogue) links.push(["/catalogue", path === "/" && !role ? t("Hỏi về sản phẩm", "Ask about products") : t("Danh mục", "Catalogue")]);
+    if (catalogue) links.push(["/catalogue", t("Danh mục", "Catalogue")]);
     if (role === "buyer") links.push(["/scenes", t("Ảnh của tôi", "My photos")], ["/orders", t("Đơn hàng", "Orders")]);
   }
   return links.length > 0 && <nav className="zen-links" aria-label={t("Điều hướng chính", "Main navigation")}>
