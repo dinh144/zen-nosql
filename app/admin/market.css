@@ -8,7 +8,15 @@
 .market-title h1 { font-size: clamp(36px, 4vw, 60px); font-weight: 650; }
 .market .dir-g-button { color: var(--g-on-accent); min-height: 44px; }
 .market-week { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
-.market-week input[type=date] { background: var(--g-raised); border: 1px solid var(--g-rule); border-radius: 10px; min-height: 44px; padding: 0 10px; color: inherit; font-size: 16px; }
+.market-presets, .market-exclude { display: flex; align-items: center; gap: 8px; }
+.market-presets { gap: 16px; }
+.market-exclude { min-height: 44px; }
+.market-date { display: flex; align-items: center; width: fit-content; border: 1px solid var(--g-rule); border-radius: 10px; background: var(--g-raised); }
+.market-date input[type=text] { width: 120px; padding: 0 0 0 10px; min-height: 44px; font-size: 16px; color: inherit; background: transparent; border: 0; }
+.market-date span { display: grid; place-items: center; position: relative; width: 44px; height: 44px; }
+.market-date span:focus-within { outline: 2px solid var(--g-accent); border-radius: 8px; }
+.market-date input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.market-date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
 .market[data-theme=dark] input[type=date] { color-scheme: dark; }
 .market-grid, .market-readout { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
 .market .dir-g-panel { padding: clamp(16px, 2vw, 26px); }
@@ -32,6 +40,9 @@
 .market-rail span { background: var(--g-accent); }
 @media (max-width: 760px) {
   .market { padding-top: 14px; }
+  .market-week { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+  .market-exclude, .market-presets, .market-week button { grid-column: 1 / -1; }
+  .market-presets { justify-content: space-between; }
   .market-grid, .market-readout { grid-template-columns: 1fr; gap: 12px; }
   .market-title { margin: 8px 0; }
   .market-days, .market-days small { font-size: 11px; }

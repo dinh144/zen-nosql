@@ -56,6 +56,14 @@ for (const lang of ["vi", "en"] as const) {
       await expect(current).toContainText(lang === "en" ? "Mouse" : "Chuột");
       await check("catalogue");
       await page.goto("/" + query);
+      if (width === 1440) {
+        for (const w of [1280, 1920, 1440]) {
+          await page.setViewportSize({ width: w, height: w === 1920 ? 1080 : 900 });
+          const photo = await page.locator(".studio-g-sample-photo").boundingBox();
+          const editor = await page.locator(".studio-g-assistant").boundingBox();
+          expect(photo!.x + photo!.width).toBeLessThanOrEqual(editor!.x + 1);
+        }
+      }
       await page.locator("#set-edit-text").fill("fixture style");
       await page.locator(".studio-g-submit-edit").click();
       await expect(page.locator("#desk-plan-title")).toBeVisible({ timeout: 25000 });

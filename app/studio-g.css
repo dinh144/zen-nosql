@@ -45,7 +45,8 @@
 .app.studio-g .studio {
   position: relative;
   display: grid;
-  grid-template: "intro proposal" 1fr "dock purchase" auto / minmax(0, 1fr) clamp(310px, 26vw, 380px);
+  --editor-width: clamp(310px, 26vw, 380px);
+  grid-template: "intro proposal" 1fr "dock purchase" auto / minmax(0, 1fr) var(--editor-width);
   align-items: end;
   gap: 14px;
   width: 100%;
@@ -354,6 +355,15 @@
 @media (min-width: 901px) {
   .studio-g .studio-g-sample-photo {
     bottom: clamp(0px, calc(100% - var(--sample-dock-top, 100%) - 172px), 210px);
+  }
+  /* Scale the sample and markers together beside the editor. */
+  .studio-g .studio:has(.studio-g-assistant[data-empty=false]) .studio-g-sample-photo {
+    right: calc(var(--editor-width) + var(--g-edge));
+    bottom: max(0px, calc(100% - var(--sample-dock-top, 100%) - 80px));
+    top: auto;
+    height: min(var(--sample-dock-top, 100%) + 80px, 100%, (100vw - var(--editor-width) - var(--g-edge)) / 1.5);
+    mask-image: linear-gradient(to left, transparent, black 6%), linear-gradient(to bottom, transparent, black 10%);
+    mask-composite: intersect;
   }
   .app.studio-g .board .studio-g-assistant { max-height: 44svh; }
   .studio-g .studio-g-assistant .set-edit-request {
