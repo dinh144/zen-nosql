@@ -124,7 +124,9 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
     if (!offers.includes(item) && offers.length < 8) offers.push(item);
   return { ...slot, offers };
 }
-export async function example() {
+export async function example(sku?: string) {
+  const picked = sku ? await products.findOne({ "variants.sku": sku, category: { $in: categories.slice(0, 4) } },
+    { projection: { embedding: 0 } }) : null;
   const rows = await products
     .find({ _id: { $in: Array.from({ length: 12 }, (_, i) => "P" + i) } })
     .sort({ "variants.price": -1 })
@@ -138,7 +140,7 @@ export async function example() {
           attributes: category,
           uncertain: false,
         },
-        rows,
+        picked?.category === category ? [{ ...picked, variants: picked.variants.filter(variant => variant.sku === sku) }, ...rows] : rows,
       ),
     ),
   );

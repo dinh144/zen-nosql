@@ -34,3 +34,5 @@
   .browse-price { gap: 4px; }
 }
 .dir-g .citation-link { text-decoration: underline; text-underline-offset: 3px; }
+.browse-ask { display: grid; gap: 8px; }
+.browse-ask .browse-signin a { color: var(--g-ink); text-decoration: underline; text-underline-offset: 3px; }

@@ -43,6 +43,8 @@ export default function Workspace({
   ready,
   latest,
   sample,
+  requestedOffer,
+  openSignIn,
   payment,
   inlineEdits,
   textEdits,
@@ -55,6 +57,8 @@ export default function Workspace({
   ready: boolean;
   latest: Scene | null;
   sample: SetSlot[];
+  requestedOffer?: string;
+  openSignIn: boolean;
   inlineEdits: boolean;
   textEdits: boolean;
   catalogueQa: boolean;
@@ -140,6 +144,9 @@ export default function Workspace({
 
   const [user, setUser] = useState(account);
   const login = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (openSignIn && !login.current?.open) login.current?.showModal();
+  }, [openSignIn]);
   const [error, setError] = useState(false);
   const [lang, setLang] = useState<number>(initialLang);
   const [dark, setDark] = useState(initialDark);
@@ -165,7 +172,9 @@ export default function Workspace({
   }, [scene]);
   const [budget, setBudget] = useState(4000000);
   const [pins, setPins] = useState<(Offer | null)[]>(() =>
-    sample.map(({ offers }, index) => index === (inlineEdits ? 1 : 0) ? offers[0] ?? null : null),
+    sample.map(({ offers }, index) => requestedOffer
+      ? offers.find(({ sku }) => sku === requestedOffer) ?? null
+      : index === (inlineEdits ? 1 : 0) ? offers[0] ?? null : null),
   );
   const [bag, setBag] = useState<{ items: Variant[] | null } | null>(null);
   const setDetails = useRef<HTMLDialogElement>(null);

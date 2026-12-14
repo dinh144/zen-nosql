@@ -45,3 +45,7 @@
   .offer-grid img { aspect-ratio: 2; }
   .offer-delta a { margin-left: 0; }
 }
+.offer-comparison-form { margin-block: 20px; }
+.offer-studio-link { display: inline-grid; align-content: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.offer-grid:has(article + article) { align-items: stretch; }
+.offer-grid:has(article + article) article { display: grid; grid-template-rows: auto 1fr; }
