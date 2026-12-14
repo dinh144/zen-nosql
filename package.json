@@ -17,12 +17,9 @@
     "schema": "node --env-file=.env lib/schema.ts"
   },
   "dependencies": {
-    "@astryxdesign/core": "0.7.23",
-    "@astryxdesign/theme-neutral": "0.7.23",
     "@base-ui/react": "1.9.0",
     "@fontsource-variable/lora": "5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "5.3.1",
-    "@stylexjs/stylex": "0.19.2",
     "lucide-react": "1.91.0",
     "mongodb": "^7.10.0",
     "motion": "15.0.2",
