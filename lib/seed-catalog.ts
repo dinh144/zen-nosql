@@ -110,3 +110,11 @@ function product(i: number, random: () => number): Product {
     variants,
   };
 }
+
+export function seedInventory(catalog: Product[], random: () => number) {
+  return catalog.flatMap((p, i) => p.variants.map(v => ({
+    _id: v.sku,
+    available: i < 12 ? 100 : Math.floor(random() * 32),
+    held: 0,
+  })));
+}

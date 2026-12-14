@@ -87,7 +87,7 @@ export async function stripeSession(order: Order) {
   if (!matches(data, order) || data.status !== "open") return null;
   await orders.updateOne(
     { _id: order._id, buyer: order.buyer, state: "held" },
-    { $set: { stripeSession: data.id } },
+    { $set: { stripeSession: data.id }, $unset: { stripeRecoveryAfter: "" } },
   );
   return checkoutUrl(data);
 }
@@ -100,39 +100,70 @@ export async function verifyPayment(buyer: string, id: string) {
   return order && matches(data, order, id) ? settle(buyer, order._id, "paid") : null;
 }
 
-export async function expiredStripeState(order: Order): Promise<"paid" | "expired" | null> {
-  if (!stripeReady) return order.stripeStarted || order.stripeSession ? null : "expired";
-  if (order.stripeStarted === false && !order.stripeSession) return "expired";
+export type RecoveryBudget = { remaining: number };
 
-  // Recover a session created before the process saved its id, including legacy orders.
-  async function* sessions() {
-    if (order.stripeSession) {
-      yield await stripe<StripeSession>("/" + order.stripeSession);
-      return;
+export async function expiredStripeState(
+  order: Order, budget: RecoveryBudget = { remaining: 4 },
+): Promise<"paid" | "expired" | null> {
+  if (order.stripeStarted === false && !order.stripeSession && !order.stripeRecoveryAfter) return "expired";
+  if (!stripeReady || budget.remaining <= 0) return null;
+
+  let calls = 0;
+  async function request<T>(suffix: string, init?: RequestInit) {
+    if (calls >= 4 || budget.remaining <= 0) return null;
+    calls++;
+    budget.remaining--;
+    return stripe<T>(suffix, init);
+  }
+  async function resolve(session: StripeSession) {
+    if (!matches(session, order)) return null;
+    if (session.payment_status === "paid") return "paid";
+    if (session.status === "open") {
+      const closed = await request<StripeSession>("/" + session.id + "/expire", { method: "POST" });
+      if (!closed || !matches(closed, order, session.id)) return null;
+      if (closed.payment_status === "paid") return "paid";
+      session = closed;
     }
-    const query = new URLSearchParams({
-      "created[gte]": String(Math.floor(order.created.getTime() / 1000)),
-      limit: "100",
-    });
-    while (true) {
-      const page = await stripe<{ data: StripeSession[]; has_more: boolean }>("?" + query);
-      yield* page.data.filter((s) => s.client_reference_id === order._id);
-      if (!page.has_more) return;
-      query.set("starting_after", page.data.at(-1)!.id);
-    }
+    return session.status === "expired" && session.payment_status === "unpaid" ? "expired" : null;
   }
 
-  let pending = false;
-  for await (let data of sessions()) {
-    if (!matches(data, order)) return null;
-    if (data.payment_status === "paid") return "paid";
-    if (data.status === "open")
-      data = await stripe<StripeSession>("/" + data.id + "/expire", { method: "POST" });
-    if (!matches(data, order)) return null;
-    if (data.payment_status === "paid") return "paid";
-    pending ||= data.status !== "expired";
+  if (order.stripeSession) {
+    if (!sessionId.test(order.stripeSession)) return null;
+    const session = await request<StripeSession>("/" + order.stripeSession);
+    return session && resolve(session);
   }
-  return pending ? null : "expired";
+
+  // All checkout attempts use this fixed expiry. After it passes the window
+  // cannot grow. Checkpoint only pages whose matches are conclusively unpaid.
+  const query = new URLSearchParams({
+    "created[gte]": String(Math.floor(order.created.getTime() / 1000)),
+    "created[lte]": String(Math.floor((order.created.getTime() + holdDuration) / 1000)),
+    limit: "100",
+  });
+  let cursor = order.stripeRecoveryAfter;
+  if (cursor !== undefined && !sessionId.test(cursor)) return null;
+  while (calls < 4 && budget.remaining > 0) {
+    if (cursor) query.set("starting_after", cursor);
+    const page = await request<{ data: StripeSession[]; has_more: boolean }>("?" + query);
+    if (!page || !Array.isArray(page.data) || typeof page.has_more !== "boolean" ||
+        page.data.length > 100 || (page.has_more && !page.data.length)) return null;
+    for (const session of page.data) {
+      if (!sessionId.test(session?.id) || session.id === cursor ||
+          (session.client_reference_id !== null && typeof session.client_reference_id !== "string")) return null;
+      if (session.client_reference_id !== order._id) continue;
+      const outcome = await resolve(session);
+      if (outcome !== "expired") return outcome;
+    }
+    if (!page.has_more) return "expired";
+    const after = page.data.at(-1)!.id;
+    const checkpoint = await orders.updateOne({
+      _id: order._id, buyer: order.buyer, state: "held", stripeSession: { $exists: false },
+      stripeRecoveryAfter: cursor ?? { $exists: false },
+    }, { $set: { stripeRecoveryAfter: after } });
+    if (!checkpoint.matchedCount) return null;
+    cursor = after;
+  }
+  return null;
 }
 
 export async function reconcileStripeEvent(type: string, id: string) {
@@ -146,7 +177,8 @@ export async function reconcileStripeEvent(type: string, id: string) {
     return;
   if (type === "checkout.session.completed" && data.payment_status === "paid") {
     await settle(order.buyer, order._id, "paid");
-  } else if (type === "checkout.session.expired" && data.status === "expired") {
-    await settle(order.buyer, order._id, "expired");
+  } else if (type === "checkout.session.expired" && order.stripeSession === id &&
+      data.status === "expired" && data.payment_status === "unpaid") {
+    await settle(order.buyer, order._id, "expired", new Date(), order);
   }
 }

@@ -51,6 +51,7 @@ export type Order = {
   state: "held" | "paid" | "cancelled" | "expired" | "shipped";
   stripeStarted?: boolean;
   stripeSession?: string;
+  stripeRecoveryAfter?: string;
   created: Date;
   lines: Line[];
   total: number;

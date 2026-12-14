@@ -1,5 +1,5 @@
 import { portraitUpdate } from "./portraits.ts";
-import { seedCatalog, shops } from "./seed-catalog.ts";
+import { seedCatalog, seedInventory, shops } from "./seed-catalog.ts";
 import { client, users, sellers, products, inventory, orders } from "./db.ts";
 import { type User, type Order, categories } from "./model.ts";
 import { seedPasswords } from "./password.ts";
@@ -60,16 +60,7 @@ try {
     return patch ? [{ updateOne: patch }] : [];
   });
   if (portraits.length) await products.bulkWrite(portraits);
-  await insert(
-    inventory,
-    catalog.flatMap((p, i) =>
-      p.variants.map((v) => ({
-        _id: v.sku,
-        available: i < 12 ? 100 : Math.floor(random() * 32),
-        held: 0,
-      })),
-    ),
-  );
+  await insert(inventory, seedInventory(catalog, random));
   for (let start = 0; start < 100000; start += 2000) {
     const batch: Order[] = Array.from({ length: 2000 }, (_, j) => {
       const p = catalog[Math.floor(random() ** 2.5 * catalog.length)],

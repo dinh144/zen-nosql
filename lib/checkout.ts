@@ -87,6 +87,7 @@ export async function settle(
   id: string,
   state: "paid" | "cancelled" | "expired",
   now = new Date(),
+  observed?: Pick<Order, "stripeStarted" | "stripeSession">,
 ) {
   return client.withSession((session) =>
     session.withTransaction(async () => {
@@ -98,9 +99,13 @@ export async function settle(
           ...(state === "cancelled" && { stripeStarted: { $ne: true } }),
           ...(state === "expired" && {
             created: { $lte: new Date(now.getTime() - holdDuration) },
+            ...(observed && {
+              stripeStarted: observed.stripeStarted ?? { $exists: false },
+              stripeSession: observed.stripeSession ?? { $exists: false },
+            }),
           }),
         },
-        { $set: { state } },
+        { $set: { state }, $unset: { stripeRecoveryAfter: "" } },
         { session, returnDocument: "after" },
       );
       if (!order) return orders.findOne({ _id: id, buyer }, { session });
