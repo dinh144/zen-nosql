@@ -27,6 +27,21 @@ async function expectPhotoBelowHeading(page: Page, photo: string, width: number)
   expect(violations.map(({ id, nodes }) => [id, nodes[0]?.target])).toEqual([]);
 }
 
+for (const width of [900, 901]) {
+  test(`sample Studio and heading fit the viewport at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.locator("[data-zen-photo-ready]")).toHaveAttribute("data-zen-photo-ready", "true");
+    await page.evaluate(() => document.fonts.ready);
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toBeVisible();
+    const box = (await heading.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
 test("phone sample keeps the header and title clear of the photo markers", async ({ page }) => {
   for (const [width, theme] of phoneViews) {
     await page.setViewportSize({ width, height: width === 360 ? 740 : 844 });
