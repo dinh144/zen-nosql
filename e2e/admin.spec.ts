@@ -167,6 +167,23 @@ for (const role of ["seller", "admin"] as const) {
         async function checkSidebar(view: string) {
           await page.evaluate(() => document.fonts.ready);
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => window.innerWidth));
+          const menu = page.getByRole("navigation", { name: "Main navigation" });
+          const items = menu.getByRole("listitem");
+          await expect(items).toHaveCount(role === "seller" ? 2 : 3);
+          for (const item of await items.all()) {
+            await expect(item).toHaveCSS("list-style-type", "none");
+            const icon = item.getByRole("link").locator("svg");
+            await expect(icon).toBeVisible();
+            if (view !== "1440-collapsed") continue;
+            const rail = await menu.locator("xpath=ancestor::*[@data-slot='sidebar-container']").boundingBox();
+            const box = await icon.boundingBox();
+            expect(rail).toBeTruthy();
+            expect(box).toBeTruthy();
+            expect(box!.width).toBeGreaterThan(0);
+            expect(box!.height).toBeGreaterThan(0);
+            expect(box!.x).toBeGreaterThanOrEqual(rail!.x);
+            expect(box!.x + box!.width).toBeLessThanOrEqual(rail!.x + rail!.width);
+          }
           const { violations } = await new AxeBuilder({ page }).analyze();
           expect(violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
           if (process.env.ZEN_DISCOVERY_SHOTS)

@@ -69,7 +69,7 @@ function RoleSidebarBody({ role, path, query, filters, children, signOut }: Prop
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label={navName}>
-          <SidebarMenu>{sections.map(({ href, label, Icon }) => {
+          <SidebarMenu className="zen-role-menu" role="list">{sections.map(({ href, label, Icon }) => {
             const active = role === "seller" ? path === href : section === href;
             const props = {
               "aria-label": label,

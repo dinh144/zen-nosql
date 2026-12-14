@@ -1,5 +1,8 @@
 .shop:has(> .zen-role-shell), .market:has(> .zen-role-shell) { padding: 0; }
 .zen-role-shell .zen-role-content { flex: 1; min-width: 0; padding: 14px var(--g-edge) 60px; }
+.zen-role-menu { list-style: none; margin: 0; padding: 0; }
+a:is(.zen-role-brand, .zen-role-control, .zen-role-menu-button) { color: inherit; text-decoration: none; }
+.zen-role-menu .zen-role-menu-button svg { display: block; }
 .zen-role-sidebar-header { flex-direction: row; align-items: center; justify-content: space-between; }
 .zen-role-brand { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; padding-inline: 8px; font-size: 24px; font-weight: 750; }
 .zen-role-brand img { width: 27px; height: 27px; }
