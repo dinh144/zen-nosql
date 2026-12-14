@@ -42,11 +42,9 @@
   .offer-grid article:not(:only-child) dl div { display: block; padding: 7px 0; }
   .offer-grid article:not(:only-child) dt { font-size: 12px; }
   .offer-grid article:not(:only-child) dd { text-align: left; }
-  .offer-grid img { aspect-ratio: 2; }
   .offer-delta a { margin-left: 0; }
 }
 .offer-comparison-form { margin-block: 20px; }
-.offer-studio-link { display: inline-grid; align-content: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .offer-grid:has(article + article) { align-items: stretch; }
 .offer-grid:has(article + article) article { display: grid; grid-template-rows: auto 1fr; }
 
@@ -56,8 +54,9 @@
 }
 .offer-actions:empty { display: none; }
 .dir-g .offer-studio-link {
+  display: inline-grid; align-content: center;
   min-height: 44px; color: var(--g-on-accent); text-align: center; white-space: normal;
-  padding-inline: 10px; text-decoration: none;
+  padding-inline: 10px;
 }
 .offer-grid article:only-child > .offer-actions { grid-column: 2; }
 .offer-grid:has(article + article) article {

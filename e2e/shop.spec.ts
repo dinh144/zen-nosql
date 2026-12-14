@@ -122,7 +122,7 @@ test("buy pinned set, reserve and release without Stripe", async ({ page, email 
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");
   const emptyCart = page.getByRole("dialog", { name: "Giỏ hàng" });
-  await expect(emptyCart).toContainText("Tổng tiền các món đã chọn");
+  await expect(emptyCart).toContainText("Đề xuất hiện tại của Studio");
   await emptyCart.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
   await expect(page.getByText(/Giữ hàng trong 45 phút với giá này/)).toBeVisible();
   const openCart = emptyCart.getByRole("link", { name: "Mở giỏ hàng" });

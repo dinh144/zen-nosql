@@ -62,7 +62,6 @@
   box-shadow: 0 0 0 6px #16100bc2;
 }
 .dir-g-page-title h1 {
-  font-size: clamp(51px, 6.3vw, 100px);
   font-weight: 650;
   letter-spacing: -.065em;
   line-height: .99;
@@ -104,7 +103,6 @@
 .dir-g-records img {
   display: block;
   width: 100%;
-  aspect-ratio: 1;
   object-fit: contain;
   border-radius: 6px;
   background: #ede8dc;
@@ -160,19 +158,19 @@
 .dir-g-question, .dir-g-evidence { display: grid; gap: 13px; }
 .dir-g-question h2, .dir-g-answer h2 { display: flex; align-items: center; gap: 8px; }
 .dir-g-question label { display: grid; gap: 6px; font-size: 13px; font-weight: 720; }
-.dir-g-question :is(select, textarea) {
+.dir-g-question textarea {
+  min-height: 44px;
+  resize: vertical;
   width: 100%;
   padding: 10px;
   border: 1px solid var(--g-line);
   border-radius: 9px;
-  background: var(--g-canvas);
+  background: transparent;
   color: var(--g-ink);
   font: inherit;
 }
-.dir-g-question textarea { resize: vertical; }
 .dir-g-question button { justify-self: start; }
 .dir-g-answer > p { margin: 10px 0 12px; max-width: 68ch; }
-.dir-g-answer details { border-top: 1px solid var(--g-rule); padding-top: 9px; }
 .dir-g summary { cursor: pointer; color: var(--g-accent); font-size: 13px; font-weight: 730; }
 .dir-g-answer ul, .dir-g-records ul { list-style: none; padding: 0; margin: 0; }
 .dir-g-answer ul { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
@@ -192,7 +190,6 @@
 .dir-g-records h2 { font-size: 15px; line-height: 1.4; }
 .dir-g-records li { display: grid; gap: 3px; padding-top: 7px; margin-top: 7px; border-top: 1px solid var(--g-rule); }
 .dir-g-records small { color: var(--g-muted); font-size: 11px; }
-.dir-g-records details { margin-top: 10px; }
 .dir-g-records dl { font-size: 12px; }
 .dir-g-records dd { margin: 0 0 4px; }
 
@@ -216,13 +213,8 @@
   .dir-g *::after { transition: none !important; scroll-behavior: auto !important; }
 }
 
-.catalogue-query textarea {
-  min-height: 44px;
-  background: var(--paper);
-}
-
 .catalogue-variant { display: grid; grid-template-columns: 1fr auto; gap: 3px 9px; }
-.catalogue-variant small { grid-column: 1 / -1; color: var(--zen-muted); }
+.catalogue-variant small { grid-column: 1 / -1; }
 .catalogue-loading span {
   border-radius: 12px;
   height: 110px;
