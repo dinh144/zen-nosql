@@ -146,8 +146,8 @@ export async function example() {
 // Cache only vectors for owned scenes. Prices and inventory are read on every save.
 const sceneVectors = new Map<string, Promise<number[]>>();
 
-export async function retrieve(slots: Slot[], sceneId?: string, options?: { finishes: (string | undefined)[] }) {
-  const token = await adc().catch(() => null);
+export async function retrieve(slots: Slot[], sceneId?: string, options?: { finishes: (string | undefined)[]; token?: Promise<string | null> }) {
+  const token = await (options?.token ?? adc().catch(() => null));
   let hybrid = !!token;
   const groups = await Promise.all(
     slots.map(async (slot, index) => {
@@ -174,23 +174,24 @@ export async function retrieve(slots: Slot[], sceneId?: string, options?: { fini
             maxTimeMS: 6000,
           })
           .toArray();
-      let rows: SearchRow[] = [];
-      if (vector) {
-        rows = await run(ranking(slot, vector, !!options), !!options).catch(() => []);
-        if (options) rows = rows.map(row => ({ ...row, source: "hybrid" }));
-      }
-      if (!rows.length) {
-        hybrid = false;
-        rows = await run(ranking(slot));
-        if (options) rows = rows.map((row, i) => ({ ...row, source: "lexical", lexicalRank: i + 1 }));
-      }
       const finish = options?.finishes[index];
       const backfill = (exact?: string) => products
         .find({ category: slot.category, ...(exact && { "attributes.finish": exact }) }, { projection: { embedding: 0 }, maxTimeMS: 4000 })
         .sort({ "variants.price": 1 })
         .limit(12)
         .toArray();
-      const [cheap, exact] = await Promise.all([backfill(), finish ? backfill(finish) : []]);
+      const [rows, cheap, exact] = await Promise.all([
+        (async (): Promise<SearchRow[]> => {
+          if (vector) {
+            const fused = await run(ranking(slot, vector, !!options), !!options).catch(() => []);
+            if (fused.length) return options ? fused.map(row => ({ ...row, source: "hybrid" })) : fused;
+          }
+          hybrid = false;
+          const lexical = await run(ranking(slot));
+          return options ? lexical.map((row, i) => ({ ...row, source: "lexical", lexicalRank: i + 1 })) : lexical;
+        })(),
+        backfill(), finish ? backfill(finish) : [],
+      ]);
       const extra: SearchRow[] = options ? [...exact, ...cheap].map(row => ({ ...row, source: "backfill" })) : cheap;
       return stocked(slot, rows.concat(extra), finish, !!options);
     }),

@@ -522,7 +522,21 @@
 .studio-g .desk-plan-evidence summary { min-height: 32px; padding-block: 5px; }
 .studio-g .desk-plan-evidence dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 8px; }
 .studio-g .desk-plan-evidence dd { margin: 0; color: var(--g-ink); }
-.app.studio-g .board .studio-g-assistant:has(.desk-plan) { max-height: min(64svh, 650px); }
+.app.studio-g .board .studio-g-assistant:has(.desk-plan) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(70svh, 680px);
+  overflow: hidden;
+}
+.studio-g-assistant:has(.desk-plan) .studio-g-assistant-content {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding-inline: 4px;
+}
+.studio-g-assistant-actions { border-top: 1px solid var(--g-rule); padding-top: 8px; }
 @media (max-width: 900px) {
-  .app.studio-g .board .studio-g-assistant:has(.desk-plan) { max-height: none; }
+  .app.studio-g .board .studio-g-assistant:has(.desk-plan) { max-height: none; overflow: visible; }
+  .studio-g-assistant:has(.desk-plan) .studio-g-assistant-content { overflow: visible; padding-inline: 0; }
 }

@@ -29,7 +29,7 @@ import Bag from "./cart";
 import "./dir-g.css";
 import "./studio-g.css";
 import { checkTextPreview, editSetInline, editSetText } from "./set-actions";
-import type { DeskTarget, PlanningSlot, SetCommand } from "../lib/set-intent";
+import { finishLabel, type DeskTarget, type PlanningSlot, type SetCommand } from "../lib/set-intent";
 import { ZenMark, ZenCompanion, type ZenState } from "./zen-mark";
 import type { Account, Variant } from "../lib/model";
 
@@ -295,6 +295,7 @@ export default function Workspace({
     if (!revised) invalidatePreview();
     const version = ++editVersion.current;
     setEditBusy(true);
+    setEditStatus(t("zen đang tìm các món hợp với yêu cầu của bạn…", "zen is finding items that fit your request…"));
     try {
       const result = await editSetText({
         request: editRequest,
@@ -404,12 +405,14 @@ export default function Workspace({
           <div>{item.image !== previous?.image && <img src={item.image} alt="" loading="lazy" />}<strong>{item.name}</strong><b>{money(item.price)}</b></div>
           {preview?.targets && (
             <details className="desk-plan-evidence">
-              <summary>{t("Chi tiết thay đổi", "Change evidence")} · {item.sku}</summary>
+              <summary>{item.evidence?.finish
+                ? t("Mẫu ", "") + finishLabel(item.evidence.finish, lang) + " · " + item.sku
+                : t("Xem lý do đổi", "Why this item changed") + " · " + item.sku}</summary>
               <dl>
-                <dt>{t("Bề mặt mong muốn", "Requested finish")}</dt>
-                <dd>{preview.targets?.find(target => target.slot === index + 1)?.finish ?? t("Không chỉ định", "Unspecified")}</dd>
-                <dt>{t("Bề mặt trong danh mục", "Catalogue finish")}</dt>
-                <dd>{item.evidence?.finish ?? t("Chưa có dữ liệu", "Unavailable")}</dd>
+                <dt>{t("Màu hoặc kiểu mong muốn", "Requested finish")}</dt>
+                <dd>{finishLabel(preview.targets?.find(target => target.slot === index + 1)?.finish ?? t("Không chỉ định", "Unspecified"), lang)}</dd>
+                <dt>{t("Màu hoặc kiểu của món này", "Catalogue finish")}</dt>
+                <dd>{finishLabel(item.evidence?.finish ?? t("Chưa có dữ liệu", "Unavailable"), lang)}</dd>
                 <dt>{t("Thông số danh mục", "Catalogue feature")} · {names[item.category][lang]}</dt>
                 <dd>{item.evidence?.featureValue ?? t("Chưa có dữ liệu", "Unavailable")}</dd>
                 <dt>{previous ? t("Chênh lệch giá", "Price change") : t("Giá món thêm", "Added item price")}</dt>
@@ -908,6 +911,7 @@ export default function Workspace({
                       <div className="dir-g-panel-head"><h2 id="studio-proposal-title" ref={proposalHeading} tabIndex={-1}>
                         {t("Đề xuất của zen", "Suggestions from zen")}
                       </h2></div>
+                      <div className="studio-g-assistant-content">
                       {textEdits && (user ? (
                         <form className="set-edit-request" onSubmit={(event) => {
                           event.preventDefault();
@@ -943,16 +947,16 @@ export default function Workspace({
                                   setBrief(brief.map((entry, i) => i === index ? { ...entry, finish, required: !!finish && entry.required } : entry));
                                 }}>
                                   <option value="">{t("Giữ món hiện tại", "Keep current")}</option>
-                                  {slot.finishes.map(finish => <option key={finish} value={finish}>{finish}</option>)}
+                                  {slot.finishes.map(finish => <option key={finish} value={finish}>{finishLabel(finish, lang)}</option>)}
                                 </select>
                               </label>
                               {target.finish && <label className="desk-plan-required">
                                 <input type="checkbox" checked={target.required} disabled={editBusy} onChange={event => {
                                   const required = event.currentTarget.checked;
                                   setBrief(brief.map((entry, i) => i === index ? { ...entry, required } : entry));
-                                }} />{t("Bắt buộc đúng bề mặt", "Require this finish")}
+                                }} />{t("Chỉ chọn đúng màu hoặc kiểu này", "Require this finish")}
                               </label>}
-                              {!briefDirty && target.finish && !matched && <small>{t("Phương án chưa đạt bề mặt này.", "This option misses the preferred finish.")}</small>}
+                              {!briefDirty && target.finish && !matched && <small>{t("Chưa có món đúng màu hoặc kiểu này trong đề xuất.", "This option misses the preferred finish.")}</small>}
                             </div>;
                           })}
                           <button type="button" className="link" disabled={!briefDirty || editBusy} onClick={() => requestTextEdit(true)}>
@@ -986,9 +990,10 @@ export default function Workspace({
                             )}
                             <small><Pin size={12} />{t("Giữ nguyên các món đã ghim", "Pinned items stay the same")}</small>
                           </div>
-                          {previewActions}
                         </motion.div>
                       )}
+                      </div>
+                      {preview && !preview.quick && <div className="studio-g-assistant-actions">{previewActions}</div>}
                     </section>
                   )}
                   {checkout}

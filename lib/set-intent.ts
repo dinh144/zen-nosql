@@ -37,6 +37,30 @@ export const setIntentSchema = {
 export type PlanningSlot = { category: Category; pinned: boolean; cue: string; currentFinish?: string; finishes: string[] };
 export type DeskTarget = { slot: number; finish: string | null; required: boolean };
 
+// Presentation only. Matching and validation use the original catalogue value.
+const finishNames: Record<string, [string, string]> = {
+  "Cam đất Tangerine": ["Cam đất", "Tangerine"],
+  "Vàng bơ Butter yellow": ["Vàng bơ", "Butter yellow"],
+  "Trắng sữa Milk white": ["Trắng sữa", "Milk white"],
+  "Gỗ óc chó Walnut": ["Gỗ óc chó", "Walnut"],
+  "Gỗ sồi Oak": ["Gỗ sồi", "Oak"],
+  "Thép trắng White steel": ["Thép trắng", "White steel"],
+  "Bạc mờ Satin silver": ["Bạc mờ", "Satin silver"],
+  "Than chì Graphite": ["Than chì", "Graphite"],
+  "Xanh nhạt Sky blue": ["Xanh nhạt", "Sky blue"],
+  "Trắng ngà Ivory": ["Trắng ngà", "Ivory"],
+  "Đen mờ Matte black": ["Đen mờ", "Matte black"],
+  "Bạc hà Mint": ["Bạc hà", "Mint"],
+  "Kem ngà ivory": ["Kem ngà", "Ivory"],
+  "Xanh rêu moss": ["Xanh rêu", "Moss"],
+  "Bạc silver": ["Bạc", "Silver"],
+  "Than graphite": ["Than", "Graphite"],
+  "Gỗ oak": ["Gỗ sồi", "Oak"],
+  "Cam orange": ["Cam", "Orange"],
+};
+
+export const finishLabel = (value: string, lang: number) => finishNames[value]?.[lang] ?? value;
+
 export function parseSetIntent(raw: unknown, maxBudget: number, slots?: PlanningSlot[]) {
   if (!raw || typeof raw !== "object" || !("commands" in raw) || Object.keys(raw).length !== 1 ||
       !Array.isArray(raw.commands) || raw.commands.length > 5) return null;

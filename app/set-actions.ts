@@ -8,6 +8,7 @@ import { aiUsageAllowed } from "../lib/ai-usage";
 import { planSetEdit } from "../lib/set-intent-provider";
 import { example, finishPalettes, productEvidence, retrieve } from "../lib/search";
 import { labels } from "../lib/model";
+import { adc } from "../lib/embed";
 import { parseSetIntent, type DeskTarget, type PlanningSlot, type SetCommand } from "../lib/set-intent";
 
 type SetInput = {
@@ -107,6 +108,7 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   if (input.sceneId && !scene) return null;
   if (!revised && !(await aiUsageAllowed(buyer._id, "set-edit"))) return null;
 
+  const token = adc().catch(() => null);
   const evidence = await catalogueOffers([...input.selected, ...input.candidates.flat()]);
   const previous = input.selected.map((sku) => evidence.get(sku));
   if (!previous.every((offer) => offer !== undefined)) return null;
@@ -192,7 +194,7 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   targets.sort((a, b) => a.slot - b.slot);
   if (searches.length) {
     const matched = await retrieve(searches.map(({ index, query }) => ({ ...groups[index], attributes: query })),
-      scene?._id, { finishes: searches.map(({ finish }) => finish) });
+      scene?._id, { finishes: searches.map(({ finish }) => finish), token });
     for (const [i, { index, finish, required }] of searches.entries()) {
       const current = previous[index];
       let alternatives = matched.groups[i].offers;
