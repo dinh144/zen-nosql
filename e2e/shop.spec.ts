@@ -177,8 +177,16 @@ for (const [user, selector, password] of [
       }
       await page.getByRole("link", { name: "EN", exact: true }).click();
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
-      await page.getByRole("link", { name: /^(Dark|Light) theme$/ }).click();
+      const theme = page.getByRole("link", { name: /^(Dark|Light) theme$/ });
+      const targetTheme = (await theme.getAttribute("aria-label")) === "Dark theme" ? "dark" : "light";
+      await theme.click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", targetTheme);
       await page.setViewportSize({ width: 390, height: 844 });
+      // Axe should measure the chosen palette after the theme transition.
+      await page.locator(selector).evaluate(async report => {
+        const transitions = report.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSTransition);
+        await Promise.allSettled(transitions.map(transition => transition.finished));
+      });
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(390);
