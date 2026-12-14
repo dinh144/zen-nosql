@@ -5,13 +5,19 @@ import { ValidatedForm } from "../seller/validated-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/spinner";
-import { Database } from "lucide-react";
+import { RefreshCw as AnimatedRefresh } from "@/components/animate-ui/icons/refresh-cw";
+import { useReducedMotion } from "motion/react";
+import { Database, RefreshCw } from "lucide-react";
 import { compare, inspect, race } from "./actions";
 import { categories, labels, type Category } from "../../lib/model";
 import { localTime } from "../order-states";
 
 export default function Evidence({ en }: { en: boolean }) {
+  const reduceMotion = useReducedMotion();
+  const localized = new Intl.NumberFormat(en ? "en-GB" : "vi-VN");
+  const number = (value?: number | null) => value == null ? "—" : localized.format(value);
+  const pendingIcon = reduceMotion ? <RefreshCw size={16} aria-hidden="true" />
+    : <AnimatedRefresh size={16} aria-hidden="true" animate animation="rotate" />;
   const t = (vi: string, english: string) => en ? english : vi;
   const [result, run, pending] = useActionState(inspect, undefined);
   const [comparison, search, searching] = useActionState(compare, undefined);
@@ -25,7 +31,7 @@ export default function Evidence({ en }: { en: boolean }) {
         <h2 id="mongodb-evidence-title"><Database />{t("Kiểm chứng MongoDB", "MongoDB evidence")}</h2>
         <form action={run} onSubmit={event => { if (pending) event.preventDefault(); }}>
           <Button type="submit" className="dir-g-button" aria-disabled={pending}>
-            {pending && <Spinner aria-hidden="true" />}
+            {pending && pendingIcon}
             {pending ? t("Đang kiểm tra…", "Checking…") : result ? t("Chạy lại", "Run again") : t("Chạy kiểm tra", "Run check")}
           </Button>
         </form>
@@ -55,16 +61,16 @@ export default function Evidence({ en }: { en: boolean }) {
             <h3>{t("Đơn gần đây của cửa hàng", "Recent shop orders")} · explain</h3>
             {result.plan ? <>
               <strong>{result.plan.index ?? t("Không thấy chỉ mục", "No index reported")}</strong>
-              <p>{t(`${result.plan.examined} tài liệu đã đọc → ${result.plan.returned} kết quả`,
-                `${result.plan.examined} documents examined → ${result.plan.returned} results`)}</p>
+              <p>{t(`${number(result.plan.examined)} tài liệu đã đọc → ${number(result.plan.returned)} kết quả`,
+                `${number(result.plan.examined)} documents examined → ${number(result.plan.returned)} results`)}</p>
             </> : <p>{fallback}</p>}
           </div>
           <div className="market-cursor-plan">
             <h3>{t("Trang đơn cũ hơn của cửa hàng", "Older shop orders page")} · explain</h3>
             {result.cursorPlan ? <>
               <strong>{result.cursorPlan.index ?? t("Không thấy chỉ mục", "No index reported")}</strong>
-              <p>{t(`${result.cursorPlan.returned} kết quả · ${result.cursorPlan.keys} khóa chỉ mục đã đọc · ${result.cursorPlan.examined} tài liệu đã đọc`,
-                `${result.cursorPlan.returned} results · ${result.cursorPlan.keys} index keys examined · ${result.cursorPlan.examined} documents examined`)}</p>
+              <p>{t(`${number(result.cursorPlan.returned)} kết quả · ${number(result.cursorPlan.keys)} khóa chỉ mục đã đọc · ${number(result.cursorPlan.examined)} tài liệu đã đọc`,
+                `${number(result.cursorPlan.returned)} results · ${number(result.cursorPlan.keys)} index keys examined · ${number(result.cursorPlan.examined)} documents examined`)}</p>
               <p>{t("Bước sắp xếp riêng", "Blocking sort")} · {result.cursorPlan.blockingSort ? t("Có", "Yes") : t("Không", "No")}</p>
             </> : <p>{t("Chưa kiểm chứng được trang đơn cũ hơn.", "Could not check an older orders page.")}</p>}
           </div>
@@ -73,8 +79,8 @@ export default function Evidence({ en }: { en: boolean }) {
             {result.stock ? <>
               <strong>{t("Đã hoàn tác", "Rolled back")}</strong>
               <p>{t("Trước → trong giao dịch → sau hoàn tác", "Before → during → after rollback")}</p>
-              <p>{t("Có thể bán", "Available")} · {result.stock.available} → {result.stock.nextAvailable} → {result.afterRollback?.available ?? "—"}</p>
-              <p>{t("Đang giữ", "Reserved")} · {result.stock.held} → {result.stock.nextHeld} → {result.afterRollback?.held ?? "—"}</p>
+              <p>{t("Có thể bán", "Available")} · {number(result.stock.available)} → {number(result.stock.nextAvailable)} → {number(result.afterRollback?.available)}</p>
+              <p>{t("Đang giữ", "Reserved")} · {number(result.stock.held)} → {number(result.stock.nextHeld)} → {number(result.afterRollback?.held)}</p>
               {result.afterRollback && (result.afterRollback.available !== result.stock.available || result.afterRollback.held !== result.stock.held) &&
                 <p>{t("Kho đã thay đổi trong lúc kiểm tra.", "Stock changed during the check.")}</p>}
             </> : <p>{t("Không thể thử giữ hàng.", "Could not test the reservation.")}</p>}
@@ -89,7 +95,7 @@ export default function Evidence({ en }: { en: boolean }) {
         </div>
         <form action={compete} onSubmit={event => { if (racing) event.preventDefault(); }}>
           <Button type="submit" className="dir-g-button" aria-disabled={racing}>
-            {racing && <Spinner aria-hidden="true" />}
+            {racing && pendingIcon}
             {racing ? t("Đang thử…", "Testing…") : t("Thử giữ đồng thời", "Run last-unit race")}
           </Button>
         </form>
@@ -97,8 +103,8 @@ export default function Evidence({ en }: { en: boolean }) {
       <div className="market-race" aria-live="polite">
         {stock === null && <p>{t("Chưa xác nhận được kết quả hoặc việc xóa mã sản phẩm thử.", "Could not confirm the result or removal of the test item.")}</p>}
         {stock && !racing && <>
-          <p><strong>{t(`Thành công ${stock.wins} · Xung đột ${stock.conflicts}`, `Successful ${stock.wins} · Conflicts ${stock.conflicts}`)}</strong></p>
-          <p>{t("Có thể bán", "Available")} 1 → {stock.available} · {t("Đang giữ", "Reserved")} 0 → {stock.held}</p>
+          <p><strong>{t(`Thành công ${number(stock.wins)} · Xung đột ${number(stock.conflicts)}`, `Successful ${number(stock.wins)} · Conflicts ${number(stock.conflicts)}`)}</strong></p>
+          <p>{t("Có thể bán", "Available")} 1 → {number(stock.available)} · {t("Đang giữ", "Reserved")} 0 → {number(stock.held)}</p>
           <p>{t("Đã xóa mã thử", "Test SKU removed")} · {stock.sku}</p>
         </>}
       </div>
@@ -132,7 +138,7 @@ export default function Evidence({ en }: { en: boolean }) {
             <Input id="market-search-label" name="label" required maxLength={120} value={label} onChange={event => setLabel(event.target.value)} />
           </div>
           <Button type="submit" className="dir-g-button" aria-disabled={searching}>
-            {searching && <Spinner aria-hidden="true" />}
+            {searching && pendingIcon}
             {searching ? t("Đang so sánh…", "Comparing…") : t("So sánh trực tiếp", "Compare live")}
           </Button>
       </ValidatedForm>

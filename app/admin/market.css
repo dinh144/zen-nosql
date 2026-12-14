@@ -1,9 +1,8 @@
-.market { padding: 22px var(--g-edge) 60px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.market { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .market-wrap { max-width: 1120px; display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; margin: auto; }
 .market .market-row, .market nav, .market h2, .market-line { display: flex; align-items: center; gap: 10px; }
 .market .market-row { justify-content: space-between; flex-wrap: wrap; }
 .market nav { font-weight: 700; }
-.market nav svg { display: block; }
 .market-title { margin: 30px 0 12px; }
 .market-title h1 { font-size: clamp(36px, 4vw, 60px); font-weight: 650; }
 .market .dir-g-button { color: var(--g-on-accent); min-height: 44px; }
@@ -34,7 +33,6 @@
 .market-rail, .market-rail span { display: block; height: 7px; border-radius: 4px; }
 .market-rail span { background: var(--g-accent); }
 @media (max-width: 760px) {
-  .market { padding-top: 14px; }
   .market-week { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
   .market-exclude, .market-presets, .market-week button { grid-column: 1 / -1; }
   .market-presets { justify-content: space-between; }
@@ -73,3 +71,5 @@
 .market-sales-chart { width: 100%; height: 154px; margin-top: 8px; }
 .market-sales-data summary { cursor: pointer; min-height: 44px; align-content: center; color: var(--g-muted); }
 .market-sales-data :is(th, td):last-child { text-align: end; }
+
+.zen-role-content:has(.zen-role-fallback:not([hidden])) .market-date [data-slot="input-group-addon"] { display: none; }

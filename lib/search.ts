@@ -6,8 +6,9 @@ import { portrait } from "./portraits.ts";
 import type { Document } from "mongodb";
 
 // Studio proposals break score ties before truncating either result list.
-export function ranking(slot: Slot, vector?: number[], scoreDetails = false, stable = false) {
+export function ranking(slot: Slot, vector?: number[], scoreDetails = false, stable: boolean | "sku" = false) {
   const { category, attributes } = slot;
+  const tie = stable === "sku" ? { "variants.sku": 1, _id: 1 } : { _id: 1 };
   const words = [
     {
       $search: {
@@ -25,7 +26,7 @@ export function ranking(slot: Slot, vector?: number[], scoreDetails = false, sta
         },
       },
     },
-    ...(stable ? [{ $sort: { score: { $meta: "searchScore" }, _id: 1 } }] : []),
+    ...(stable ? [{ $sort: { score: { $meta: "searchScore" }, ...tie } }] : []),
     { $limit: 40 },
   ];
   if (!vector) return words;
@@ -44,15 +45,16 @@ export function ranking(slot: Slot, vector?: number[], scoreDetails = false, sta
                   queryVector: vector,
                   filter: { category },
                   limit: 40,
-                  ...(stable ? { exact: true } : { numCandidates: 400 }),
+                  ...(stable === true ? { exact: true } : { numCandidates: 400 }),
                 },
               },
+              ...(stable === "sku" ? [{ $sort: { score: { $meta: "vectorSearchScore" }, ...tie } }] : []),
             ],
           },
         },
       },
     },
-    ...(stable ? [{ $sort: { score: { $meta: "score" }, _id: 1 } }] : []),
+    ...(stable ? [{ $sort: { score: { $meta: "score" }, ...tie } }] : []),
     { $limit: 40 },
   ];
 }

@@ -24,7 +24,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return pageTitle(await searchParams, "Tổng quan quản trị", "Marketplace overview");
 }
 
-export default async function Admin({ searchParams }: { searchParams: Promise<{ lang?: string; theme?: string; end?: string; exclude?: string; notice?: string }> }) {
+export default async function Admin({ searchParams }: { searchParams: Promise<{ lang?: string; theme?: string; end?: string; endText?: string; exclude?: string; notice?: string }> }) {
   const params = await searchParams;
   await requireRole("admin", params);
   const en = params.lang === "en";
@@ -33,8 +33,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const { theme } = preferences(params);
   const t = (vi: string, english: string) => en ? english : vi;
   const number = (value: number) => value.toLocaleString(en ? "en-GB" : "vi-VN");
+  const usd = new Intl.NumberFormat(en ? "en-GB" : "vi-VN", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
   const exclude = adminExcludeInput.parse(params.exclude);
   const latest = "/admin?lang=" + lang + "&theme=" + theme + (exclude ? "&exclude=1" : "");
+  if (params.endText !== undefined) {
+    const typed = typeof params.endText === "string" && /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(params.endText);
+    redirect(typed ? latest + "&end=" + typed[3] + "-" + typed[2] + "-" + typed[1] : latest + "&notice=date");
+  }
   const report = await adminReport(new Date(), params.end, exclude).catch(() => null);
   if (report && params.end !== undefined && !report.selected) redirect(latest + "&notice=date");
   const end = report ? (report.selected ? report.end : undefined) : params.end;
@@ -157,13 +162,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <section className="dir-g-panel" id="market-ai">
           <div className="market-row">
             <h2>{t("Chi phí AI ước tính", "Estimated AI spend")}</h2>
-            <b>USD {costs.reduce((n, c) => n + c.cost, 0).toFixed(4)}</b>
+            <b>USD {usd.format(costs.reduce((n, c) => n + c.cost, 0))}</b>
           </div>
           <p>{t("Hệ thống ghi nhận các yêu cầu gửi đến Claude và Vertex, kể cả khi lập chỉ mục. Chi phí chỉ tính những lượt có số liệu sử dụng. Số lượt thiếu số liệu", "We record requests to Claude and Vertex, including indexing. Estimates cover only requests with reported usage. Requests missing usage data")} · {number(costs.reduce((n, c) => n + c.unmetered, 0))}</p>
           {!costs.length && <p>{empty}</p>}
           {costs.map(({ _id, cost, count, cacheHits }) => <div className="market-line" key={JSON.stringify(_id)}>
             <div>{short(_id.day)} · {operations[_id.operation]}<small>{_id.model}</small></div>
-            <span>× {number(count)}{cacheHits > 0 && <small>{t("Dùng lại kết quả", "Cache hits")} · {number(cacheHits)}</small>}</span><b>USD {cost.toFixed(4)}</b>
+            <span>× {number(count)}{cacheHits > 0 && <small>{t("Dùng lại kết quả", "Cache hits")} · {number(cacheHits)}</small>}</span><b>USD {usd.format(cost)}</b>
           </div>)}
         </section>
         <p>{t("MongoDB · $facet đếm đơn trước khi $unwind tách từng món. $group tính doanh thu và chi phí AI riêng.",

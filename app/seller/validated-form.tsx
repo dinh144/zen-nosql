@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, type ComponentProps, type FormEvent } from "react";
+import { useRef, useState, type ReactNode, type ComponentProps, type FormEvent } from "react";
 import { useForm, type FieldValues, type Resolver } from "react-hook-form";
 import { stockEditInput } from "../../lib/forms/commerce";
 import { formFields, type FormLocale } from "../../lib/forms/fields";
@@ -31,13 +31,14 @@ function schema(validation: Validation, lang: FormLocale) {
   }
 }
 
-type Props = Omit<ComponentProps<"form">, "onSubmit"> & Validation & { lang: FormLocale; pending?: boolean };
+type Props = Omit<ComponentProps<"form">, "onSubmit"> & Validation & { lang: FormLocale; pending?: boolean; feedback?: ReactNode };
 
-export function ValidatedForm({ kind, today, lang, pending, children, ...props }: Props) {
+export function ValidatedForm({ kind, today, lang, pending, feedback, children, ...props }: Props) {
   // FormData below reads native controls, including Base UI's hidden inputs.
   // Replay the original submit so GET URLs and React Server Actions stay native.
   const resolver = zodResolver(schema({ kind, today } as Validation, lang)) as Resolver<FieldValues>;
   const { reset, trigger, formState: { errors } } = useForm({ resolver });
+  const [nativeInvalid, setNativeInvalid] = useState(false);
   const validating = useRef(false);
   const replaying = useRef(false);
   async function validate(event: FormEvent<HTMLFormElement>) {
@@ -47,6 +48,7 @@ export function ValidatedForm({ kind, today, lang, pending, children, ...props }
     const form = event.currentTarget;
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     validating.current = true;
+    setNativeInvalid(false);
     try {
       reset(formFields(new FormData(form), names[kind]));
       if (await trigger()) {
@@ -64,8 +66,9 @@ export function ValidatedForm({ kind, today, lang, pending, children, ...props }
     }
   }
   const error = Object.values(errors).find(field => typeof field?.message === "string")?.message;
-  return <form {...props} onSubmit={validate}>
+  return <form {...props} onSubmit={validate} onInvalid={() => setNativeInvalid(true)}>
     {children}
+    {!pending && !nativeInvalid && !error && feedback}
     {typeof error === "string" && <p role="alert" className="role-form-error">{error}</p>}
   </form>;
 }

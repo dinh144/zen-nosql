@@ -1,5 +1,4 @@
 import { ValidatedForm } from "../validated-form";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
@@ -7,7 +6,7 @@ import { sellerInventoryInput, sellerSkuInput } from "../../../lib/forms/queries
 import { pageTitle } from "../../page-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { sellerInventory } from "../../../lib/reports";
 import { labels } from "../../../lib/model";
 import { Shop, shopContext, type Params } from "../shop";
@@ -41,22 +40,23 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
         </ValidatedForm>
       </div>
       <h2 className="sr-only">{t("Danh sách sản phẩm", "Product list")}</h2>
-      <Accordion className="shop-list" multiple defaultValue={data?.rows?.[0] ? [data?.rows[0]._id] : []}>
+      <div className="shop-list">
         {!data?.rows.length && <section className="shop-row">
           <h2>{invalid ? t("Mã sản phẩm không hợp lệ.", "Invalid SKU.") : t("Không tìm thấy sản phẩm.", "No products found.")}</h2>
           {sku && <Link className="shop-link" href={{ pathname, query }}>{t("Xóa bộ lọc", "Clear filter")}</Link>}
           {!sku && page > 0 && <Link className="shop-link" href={{ pathname, query }}>{t("Xem tất cả sản phẩm", "All products")}</Link>}
         </section>}
-        {data?.rows.map(product => (
-          <AccordionItem value={product._id} key={product._id}>
-            <AccordionTrigger className="shop-trigger">
+        {data?.rows.map((product, index) => (
+          <details data-slot="accordion-item" key={product._id} open={index === 0}>
+            <summary className="shop-trigger">
               <img src={product.images[0]} alt="" />
               <span><strong>{product.name}</strong><small>{labels[product.category][lang === "vi" ? 0 : 1]} · {product.variants.map((v) => v.sku).join(", ")}</small></span>
               <span>{product.variants.some((v) => !v.stock) ? t("Chưa rõ số lượng", "Stock unknown")
                 : t("Có thể bán", "Available") + " · " + product.available.toLocaleString(lang === "en" ? "en-GB" : "vi-VN")}</span>
               <strong>{product.variants.length > 1 && <small>{t("Từ", "From")}</small>}{money(Math.min(...product.variants.map((v) => v.price)))}</strong>
-            </AccordionTrigger>
-            <AccordionContent>
+              <ChevronDown className="shop-disclosure-icon" aria-hidden="true" />
+            </summary>
+            <div className="shop-details">
             {product.variants.map(({ sku, price, stock }) => (
               <div className="shop-row" key={sku}>
                 <strong>{sku}<small>{money(price)}</small></strong>
@@ -66,10 +66,10 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
                 </> : <p>{t("Chưa có dữ liệu kho.", "Stock data unavailable.")}</p>}
               </div>
             ))}
-            </AccordionContent>
-          </AccordionItem>
+            </div>
+          </details>
         ))}
-      </Accordion>
+      </div>
       {sku && data?.rows.length ? <p className="shop-note"><Link className="shop-link" href={{ pathname, query }}>{t("Xem tất cả sản phẩm", "All products")}</Link></p>
         : !!data?.rows.length && <Pagination className="shop-pages" aria-label={t("Phân trang", "Pages")}>
           {page > 0 && <Link aria-label={t("Trang trước", "Previous page")} className="dir-g-icon" href={{ pathname, query: { ...query, page } }}><ChevronLeft /></Link>}

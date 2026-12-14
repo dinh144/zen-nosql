@@ -1,4 +1,3 @@
-.shop:has(> .zen-role-shell), .market:has(> .zen-role-shell) { padding: 0; }
 .zen-role-shell .zen-role-content { flex: 1; min-width: 0; padding: 14px var(--g-edge) 60px; }
 .zen-role-menu { list-style: none; margin: 0; padding: 0; }
 a:is(.zen-role-brand, .zen-role-control, .zen-role-menu-button) { color: inherit; text-decoration: none; }
@@ -21,3 +20,15 @@ a:is(.zen-role-brand, .zen-role-control, .zen-role-menu-button) { color: inherit
 }
 
 .role-form-error { flex-basis: 100%; grid-column: 1 / -1; color: var(--destructive); }
+
+.zen-role-content > .zen-role-fallback { display: none; }
+@media (max-width: 767px) {
+  .zen-role-fallback:not([hidden]) ~ .zen-role-toggle { display: none; }
+  .zen-role-content > .zen-role-fallback:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .zen-role-fallback a { min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; }
+}
+[data-slot="sidebar"] a:focus-visible,
+[data-slot="sidebar"] button:focus-visible {
+  outline: 2px solid var(--sidebar-ring);
+  outline-offset: -2px;
+}
