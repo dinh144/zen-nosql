@@ -918,6 +918,7 @@ export default function Workspace({
           {user ? (
             <>
               <p>{user.email}</p>
+              {user.role === "buyer" && <Link className="link" href={{ pathname: "/cart", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Mở giỏ hàng", "Open cart")}</Link>}
               <button
                 className="buy"
                 onClick={async () => {
@@ -936,7 +937,7 @@ export default function Workspace({
                 if (!result) react("blocked");
                 if (result) {
                   setUser(result);
-                  if (result.role !== "buyer") location.reload();
+                  if (result.role !== "buyer") location.assign("/?lang=" + t("vi", "en") + "&theme=" + (dark ? "dark" : "light"));
                   else if (afterLogin === "cart" || afterLogin === "buy")
                     setBag({
                       items:
@@ -1012,6 +1013,7 @@ export default function Workspace({
         {bag && (
           <Bag
             lang={lang}
+            dark={dark}
             ready={ready}
             items={bag.items}
             currentTotal={total}
