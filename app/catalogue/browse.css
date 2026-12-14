@@ -68,3 +68,9 @@
 #catalogue-question { scroll-margin-top: 18px; }
 
 .catalogue-question-category a { text-decoration: underline; text-underline-offset: 3px; }
+
+.dir-g-answer [data-slot=collapsible] { border-top: 1px solid var(--g-rule); padding-top: 9px; }
+.dir-g-records [data-slot=collapsible] { margin-top: 10px; }
+.dir-g-evidence [data-slot=collapsible-trigger] { color: var(--g-accent); font-size: 13px; font-weight: 730; min-height: 24px; }
+.dir-g-evidence [data-slot=collapsible-trigger]::before { content: "▸" / ""; margin-right: 5px; }
+.dir-g-evidence [data-slot=collapsible-trigger][aria-expanded=true]::before { content: "▾" / ""; }

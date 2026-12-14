@@ -12,6 +12,7 @@ import { shopCards, validCategory } from "../../lib/catalogue";
 import { categories, features, labels } from "../../lib/model";
 import CategoryTabs from "./category-tabs";
 import CatalogueQuestion from "./question";
+import { nativeQuestion } from "./native-question";
 import CatalogueSignIn from "./sign-in";
 import { CatalogueHeader, type Filters } from "./header";
 import { attribute, priceFormatter } from "./display";
@@ -105,7 +106,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
         </section>
         {account?.role === "buyer" && <section className="browse-ask" id="catalogue-question" tabIndex={-1} aria-labelledby="browse-ask-title">
           <h2 id="browse-ask-title">{t("Hỏi về sản phẩm", "Ask about products")}</h2>
-          <CatalogueQuestion theme={query.theme} key={category} category={category} locale={query.lang} />
+          <CatalogueQuestion action={nativeQuestion.bind(null, query.lang)} theme={query.theme} key={category} category={category} locale={query.lang} />
         </section>}
         {account?.role !== "buyer" && <section className="browse-ask browse-ask-guest dir-g-panel" aria-labelledby="browse-ask-title">
           <h2 id="browse-ask-title">{t("Hỏi về sản phẩm", "Ask about products")}</h2>

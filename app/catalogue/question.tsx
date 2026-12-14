@@ -5,7 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Search, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useState, type FormEvent } from "react";
+import type { nativeQuestion } from "./native-question";
+import { useActionState, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { catalogueQuestionInput } from "@/lib/forms/queries";
+import { FieldSet } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { catalogueCopy, type Citation } from "../../lib/assistant/qa-contract";
 import { features, labels, type Category } from "../../lib/model";
 import { ZenMark } from "../zen-mark";
@@ -13,13 +20,14 @@ import { ZenMark } from "../zen-mark";
 import { attributeLabels, attribute, priceFormatter } from "./display";
 type Result = { answer: string; citations: Citation[]; hybrid: boolean; grid?: boolean };
 
-export default function CatalogueQuestion({ locale, category, theme }: { theme: string; locale: "vi" | "en"; category: Category }) {
+export default function CatalogueQuestion({ action, locale, category, theme }: { action: (previous: unknown, form: FormData) => ReturnType<typeof nativeQuestion>; theme: string; locale: "vi" | "en"; category: Category }) {
   const language = locale === "en" ? 1 : 0;
   const money = priceFormatter(locale === "en");
   const t = (vi: string, en: string) => language ? en : vi;
   const insufficient = catalogueCopy[locale].insufficient;
   const reduced = useReducedMotion();
-  const [result, setResult] = useState<Result | null>(null);
+  const [initial, submit] = useActionState(action, null);
+  const [result, setResult] = useState<Result | null>(initial);
   const [pending, setPending] = useState(false);
   const [priceQuestion, setPriceQuestion] = useState(false);
   const citations = result?.citations ?? [];
@@ -30,10 +38,11 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
     image && citations.some((other, i) => i !== index && other.image === image) ? [image] : []));
   const sharedGrip = citations[0]?.attributes.grip;
   const sameGrip = citations.length > 1 && sharedGrip && citations.every(({ attributes }) => attributes.grip === sharedGrip);
-  async function ask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const { register, handleSubmit, formState: { errors } } = useForm({
+    defaultValues: { category, question: "" }, resolver: zodResolver(catalogueQuestionInput(locale)),
+  });
+  const ask = handleSubmit(async ({ question }) => {
     if (pending) return;
-    const question = new FormData(event.currentTarget).get("question");
     setPriceQuestion(/(?:^|[^\p{L}])(?:giá|prices?|costs?)(?!\p{L})/iu.test(String(question)));
     setPending(true);
     setResult(null);
@@ -50,20 +59,23 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
     } finally {
       setPending(false);
     }
-  }
+  });
 
   return (
     <div className="dir-g-catalogue-grid">
-      <form className="catalogue-query dir-g-panel" onSubmit={ask}>
-        <fieldset className="dir-g-question" disabled={pending}>
+      <form className="catalogue-query dir-g-panel" action={submit} onSubmit={ask}>
+        <input type="hidden" name="category" value={category} />
+        <FieldSet className="dir-g-question" disabled={pending}>
           <h2><Search aria-hidden="true" /> {t("Tra cứu sản phẩm", "Find products")}</h2>
           <p className="catalogue-question-category">{t("Danh mục", "Category")} · {labels[category][language]}
             {" · "}<a href="#catalogue-categories">{t("Đổi loại sản phẩm", "Change category")}</a>
           </p>
-          <label>{t("Câu hỏi", "Question")} <textarea name="question" maxLength={400} rows={3}
+          <label>{t("Câu hỏi", "Question")} <Textarea {...register("question")} aria-invalid={!!errors.question}
+            aria-describedby={errors.question && "question-error"} className="field-sizing-fixed" maxLength={400} rows={3}
             placeholder={t("Ví dụ: Chuột nào còn hàng?", "Example: Which mice are in stock?")} required /></label>
+          {errors.question && <p role="alert" id="question-error">{errors.question.message}</p>}
           <Button variant="zen" type="submit" className="dir-g-button">{t("Gửi câu hỏi", "Ask question")}</Button>
-        </fieldset>
+        </FieldSet>
       </form>
       <div className="dir-g-evidence" aria-busy={pending}>
         {(pending || result) && <section className="dir-g-panel dir-g-answer">
@@ -110,15 +122,17 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
                   </li>
                 ))}
               </ul>
-              <details>
-                <summary>{citations.length} {t("sản phẩm tham khảo", citations.length === 1 ? "catalogue entry" : "catalogue entries")}</summary>
-                {result?.grid ? <p>{t("Câu trả lời chỉ dựa trên các sản phẩm đang hiển thị.", "This answer covers only the products shown on this page.")}</p> : !result?.hybrid && <p>{t("Kết quả tìm kiếm theo từ khóa.", "Keyword search results.")}</p>}
-                <ul aria-label={t("Nguồn trong danh mục", "Catalogue sources")}>
-                  {citations.map((item, index) => (
-                    <li key={item._id}><a href={"#nguon-" + index}>{item.seller} · {item.name}<ArrowDownRight aria-hidden="true" /></a></li>
-                  ))}
-                </ul>
-              </details>
+              <Collapsible defaultOpen={!!initial}>
+                <CollapsibleTrigger type="button">{citations.length} {t("sản phẩm tham khảo", citations.length === 1 ? "catalogue entry" : "catalogue entries")}</CollapsibleTrigger>
+                <CollapsibleContent keepMounted>
+                  {result?.grid ? <p>{t("Câu trả lời chỉ dựa trên các sản phẩm đang hiển thị.", "This answer covers only the products shown on this page.")}</p> : !result?.hybrid && <p>{t("Kết quả tìm kiếm theo từ khóa.", "Keyword search results.")}</p>}
+                  <ul aria-label={t("Nguồn trong danh mục", "Catalogue sources")}>
+                    {citations.map((item, index) => (
+                      <li key={item._id}><a href={"#nguon-" + index}>{item.seller} · {item.name}<ArrowDownRight aria-hidden="true" /></a></li>
+                    ))}
+                  </ul>
+                </CollapsibleContent>
+              </Collapsible>
             </>
           )}
         </section>}
@@ -127,7 +141,7 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
           <div className="dir-g-records">
             {citations.map((item, index) => (
               <motion.article className="dir-g-panel" key={item._id} id={"nguon-" + index} tabIndex={-1}
-                initial={reduced ? false : { opacity: 0, y: 8 }}
+                initial={reduced || initial ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: reduced ? 0 : 0.18, delay: reduced ? 0 : index * 0.05 }}>
                 {item.image && !sharedImages.has(item.image) && <img src={item.image} alt="" loading="lazy" />}
@@ -139,12 +153,14 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
                     <Badge variant="inline" render={<small />}>{v.available === null ? t("Chưa rõ số lượng", "Stock unknown") : t("Còn " + v.available, v.available.toLocaleString("en-GB") + " in stock")}</Badge>
                   </li>
                 ))}</ul>
-                <details>
-                  <summary>{t("Thông số", "Specifications")}</summary>
-                  <dl>{Object.entries(item.attributes).map(([key, value]) => (
-                    <div key={key}><dt>{attributeLabels[key]?.[language] ?? key}</dt><dd>{attribute(locale, key, value)}</dd></div>
-                  ))}</dl>
-                </details>
+                <Collapsible defaultOpen={!!initial}>
+                  <CollapsibleTrigger type="button">{t("Thông số", "Specifications")}</CollapsibleTrigger>
+                  <CollapsibleContent keepMounted>
+                    <dl>{Object.entries(item.attributes).map(([key, value]) => (
+                      <div key={key}><dt>{attributeLabels[key]?.[language] ?? key}</dt><dd>{attribute(locale, key, value)}</dd></div>
+                    ))}</dl>
+                  </CollapsibleContent>
+                </Collapsible>
               </motion.article>
             ))}
           </div>

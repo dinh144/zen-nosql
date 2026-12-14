@@ -190,7 +190,7 @@ async function capture(page, lang, width, theme, changes) {
     await page.route("**/api/assistant/qa", route => route.fulfill({ json: { citations, answer: "", hybrid: false } }));
     await find(".catalogue-query textarea").fill(en ? "Mouse prices and SKUs?" : "Giá và mã sản phẩm của chuột?");
     await find(".catalogue-query button").click();
-    await find(".dir-g-answer details > summary").click();
+    await find(".dir-g-answer [data-slot=collapsible-trigger]").click();
     await shot("buyer-catalogue-answered", "Answer with sources open", ".dir-g-answer");
     }
     await visit("/");
