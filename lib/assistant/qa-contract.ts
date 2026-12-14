@@ -38,6 +38,7 @@ const words = (text: string) => text.toLowerCase().normalize("NFD")
   .replace(/\p{M}/gu, "").replace(/đ/g, "d").match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) ?? [];
 
 const gridPhrase = /\b(?:(?:in )?(?:these|the) (?:search )?results|(?:trong )?(?:cac )?ket qua(?: tim kiem)?(?: nay)?)\b/;
+export const asksPrice = (question: string) => /(?:^|[^\p{L}])(?:giá|prices?|costs?)(?!\p{L})/iu.test(question);
 export const refersToGrid = (question: string) => gridPhrase.test(words(question).join(" "));
 
 const queryWords = new Set(words(

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BuyerLink as Link } from "@/app/route-loading";
 import { ArrowUpRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import type { ReactNode } from "react";

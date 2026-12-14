@@ -15,7 +15,7 @@ import { totalPrice } from "../../lib/match";
 import { confirm } from "../actions";
 import { preferences, requireRole, type Preferences } from "../navigation";
 import { BuyerPage, PurchaseLines, StudioLink } from "../purchase";
-import { priceFormatter } from "../catalogue/display";
+import { formatCount, priceFormatter } from "../catalogue/display";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   return pageTitle(await searchParams, "Giỏ hàng", "Cart");
@@ -50,8 +50,8 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
     const updated = ok ? await cartFor(owner._id) : null;
     const line = updated?.lines.find(line => line.sku === sku);
     return updated && line
-      ? { ok: true, message: t(`${line.name}: đã cập nhật số lượng thành ${line.qty}. Tổng giỏ hàng ${money(totalPrice(updated.lines))}.`,
-          `${line.name}: quantity updated to ${line.qty}. Cart total ${money(totalPrice(updated.lines))}.`) }
+      ? { ok: true, message: t(`${line.name}: đã cập nhật số lượng thành ${formatCount(line.qty, query.lang === "en")}. Tổng giỏ hàng ${money(totalPrice(updated.lines))}.`,
+          `${line.name}: quantity updated to ${formatCount(line.qty, query.lang === "en")}. Cart total ${money(totalPrice(updated.lines))}.`) }
       : { ok: false, message: t("Chưa cập nhật được món này. Kiểm tra số lượng còn bán và số lượng đã nhập.",
           "Couldn’t update this item. Check the available stock and quantity.") };
   }
@@ -81,7 +81,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
       <p className="browse-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
       {cart ? <div className="purchase-grid purchase-cart-grid">
         <section className="purchase-total purchase-cart-summary dir-g-panel">
-          <p>{t(`${units} món`, `${units} ${units === 1 ? "item" : "items"}`)}</p>
+          <p>{t(`${formatCount(units, en)} món`, `${formatCount(units, en)} ${units === 1 ? "item" : "items"}`)}</p>
           <h2>{t("Tổng cộng", "Total")}</h2>
           <strong>{total}</strong>
           {blocked ? <p role="alert">{t("Bỏ món không còn bán hoặc giảm số lượng trước khi đặt hàng.",

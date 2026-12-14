@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toast";
 import { useAppearance } from "./theme";
 import Link from "next/link";
+import { BuyerLink } from "./route-loading";
 import Image from "next/image";
 import { PrimaryLinks } from "./primary-links";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
@@ -1213,7 +1214,7 @@ export default function Workspace({
             <>
               <p>{user.email}</p>
               {user.role === "buyer" && <Link className="link" href={{ pathname: "/scenes", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Ảnh của tôi", "My photos")}</Link>}
-              {user.role === "buyer" && <Link className="link" href={{ pathname: "/cart", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Mở giỏ hàng", "Open cart")}</Link>}
+              {user.role === "buyer" && <BuyerLink className="link" href={{ pathname: "/cart", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Mở giỏ hàng", "Open cart")}</BuyerLink>}
               {user.role === "buyer" && <Link className="link" href={{ pathname: "/orders", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Đơn hàng", "Orders")}</Link>}
               <Button variant="zen" type="button"
                 className="buy"

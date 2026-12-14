@@ -129,7 +129,20 @@ test("buy pinned set, reserve and release without Stripe", async ({ page, email 
   await expect(openCart).toBeInViewport();
   await expect(openCart).toHaveCSS("color", "rgb(54, 48, 23)");
   await expect(emptyCart.getByText("Bạn có thể sửa số lượng hoặc bỏ món trong giỏ.")).toBeVisible();
-  await page.getByRole("button", { name: "Giữ hàng ngay" }).click();
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/*", async route => {
+    if (route.request().headers()["next-action"]) await gate.promise;
+    await route.continue();
+  });
+  try {
+    await page.getByRole("button", { name: "Giữ hàng ngay" }).click();
+    await expect(emptyCart.getByRole("status")).toContainText("Đang kiểm tra");
+    await page.mouse.click(5, 5);
+    await expect(emptyCart).toBeVisible();
+    await expect(emptyCart.getByRole("status")).toContainText("Đang kiểm tra");
+  } finally {
+    gate.resolve();
+  }
   await expect(
     page.getByRole("heading", { name: "Đã giữ hàng" }),
   ).toBeVisible();

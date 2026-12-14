@@ -1,4 +1,3 @@
-import { Button } from "../components/ui/button";
 import { ShoppingCartOne } from "@/components/commercn/carts/cart-01";
 import { Scene } from "./theme";
 import Link from "next/link";
@@ -7,7 +6,7 @@ import { labels, type Line } from "../lib/model";
 import { linesByShop } from "../lib/purchases";
 import { totalPrice } from "../lib/match";
 import { Navigation, preferences, type Preferences } from "./navigation";
-import { priceFormatter } from "./catalogue/display";
+import { formatCount, priceFormatter } from "./catalogue/display";
 import "./dir-g.css";
 import "./purchase.css";
 
@@ -44,13 +43,13 @@ export async function PurchaseLines({ lines, en, stock, edit, revision, held }: 
         {items.map((line, index) => (
           <ShoppingCartOne key={edit ? line.sku : index} single={items.length === 1}
             cartItem={{ name: line.name, category: labels[line.category][en ? 1 : 0], image: line.image,
-              sku: line.sku, quantity: line.qty, price: money(line.price), total: money(line.price * line.qty) }}>
+              sku: line.sku, quantity: formatCount(line.qty, en), price: money(line.price), total: money(line.price * line.qty) }}>
           {stock && <div className="purchase-stock">
             <div className="purchase-stock-counts">
-              {held && <small>{en ? "Held for you" : "Đã giữ cho bạn"} · {line.qty.toLocaleString(en ? "en-GB" : "vi-VN")}</small>}
+              {held && <small>{en ? "Held for you" : "Đã giữ cho bạn"} · {formatCount(line.qty, en)}</small>}
               <small>{stock.has(line.sku)
                 ? (edit ? (en ? "Available to buy" : "Có thể mua") : (en ? "Available outside this order" : "Còn bán ngoài đơn")) +
-                  " · " + stock.get(line.sku)!.toLocaleString(en ? "en-GB" : "vi-VN")
+                  " · " + formatCount(stock.get(line.sku)!, en)
                 : (en ? "Available stock unknown" : "Chưa rõ số lượng có thể mua")}</small>
             </div>
             {edit && (stock.get(line.sku) ?? 0) < line.qty && <strong>
