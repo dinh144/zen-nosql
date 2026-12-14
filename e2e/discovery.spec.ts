@@ -155,6 +155,8 @@ test("catalogue puts buyable variants first and labels sold-out and matching-nam
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       for (const theme of ["light", "dark"]) {
         await page.goto("/catalogue?category=lamp&lang=vi&theme=" + theme);
+        await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Khám phá sản phẩm");
+        await page.evaluate(() => document.fonts.ready);
         const cards = page.locator(".browse-card").filter({ hasText: name });
         await expect(cards.locator(".browse-price small")).toHaveText(
           [sku("available"), sku("unknown"), sku("sold-out")],
@@ -178,7 +180,8 @@ test("catalogue puts buyable variants first and labels sold-out and matching-nam
     const soldOut = page.locator(".browse-card").filter({ hasText: sku("sold-out") });
     await expect(soldOut.locator(".browse-stock")).toHaveText("Out of stock");
     await soldOut.click();
-    await expect(page.getByText("Out of stock", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp("/products/" + sku("sold-out") + "[?]"));
+    await expect(page.locator(".offer-grid").getByText("Out of stock", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /Use this item in Studio/ })).toHaveCount(0);
   } finally {
     await Promise.all([
