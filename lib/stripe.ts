@@ -1,5 +1,6 @@
 import type { Order } from "./model.ts";
 import { orders } from "./db.ts";
+import { checkoutMode } from "./hold-duration.ts";
 import { holdDuration, settle } from "./checkout.ts";
 
 const secret = process.env.STRIPE_SECRET_KEY;
@@ -51,15 +52,12 @@ function matches(data: StripeSession, order: Order, requested = data.id) {
 export async function stripeSession(order: Order) {
   if (!stripeReady || order.state !== "held") return null;
   const expiry = Math.floor((order.created.getTime() + holdDuration) / 1000);
-  const now = Math.floor(Date.now() / 1000);
-  if (expiry <= now) return null;
+  if (checkoutMode(order.created, !!order.stripeSession) === "wait") return null;
   if (order.stripeSession) {
     const data = await stripe<StripeSession>("/" + order.stripeSession);
     return matches(data, order) && data.status === "open" ? checkoutUrl(data) : null;
   }
 
-  // Stripe requires the requested session expiry to be at least 30 minutes out.
-  if (expiry < now + 31 * 60) return null;
   const mark = await orders.updateOne(
     { _id: order._id, buyer: order.buyer, state: "held" },
     { $set: { stripeStarted: true } },
