@@ -4,7 +4,7 @@ import { pageTitle } from "../page-title";
 import { recentOrders } from "../../lib/purchases";
 import { BuyerPage, StudioLink } from "../purchase";
 import { requireRole, preferences, type Preferences } from "../navigation";
-import { priceFormatter } from "../catalogue/display";
+import { formatCount, priceFormatter } from "../catalogue/display";
 import { localTime, stateNames } from "../order-states";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
@@ -27,7 +27,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
             orderData={{
               image: order.image, orderNumber: order._id.slice(0, 8), orderDate: localTime(order.created, en),
               state: order.state, status: stateNames[order.state][en ? 1 : 0], total: money(order.total),
-              quantity: order.quantity + " " + t("món", order.quantity === 1 ? "item" : "items"),
+              quantity: formatCount(order.quantity, en) + " " + t("món", order.quantity === 1 ? "item" : "items"),
             }} />
         )) : <Empty className="purchase-total items-start border-0 p-0 text-left justify-start">
           <h2>{t("Bạn chưa có đơn hàng.", "No orders yet.")}</h2>

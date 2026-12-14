@@ -91,6 +91,20 @@ for (const lang of ["vi", "en"] as const) {
       const cart = page.getByRole("button", { name: lang === "vi" ? "Giỏ hàng" : "Cart", exact: true });
       await cart.press("Enter");
       await expect(page.getByRole("dialog").getByRole("button", { name: lang === "vi" ? "Đóng" : "Close", exact: true })).toBeFocused();
+      const empty = page.getByRole("dialog");
+      await expect(empty.getByRole("status")).toHaveText(lang === "vi" ? "Giỏ hàng đang trống" : "Your cart is empty");
+      await expect(empty.locator(".cart-current-set")).toContainText(lang === "vi" ? "Đề xuất hiện tại của Studio" : "Current Studio proposal");
+      const add = empty.getByRole("button", { name: lang === "vi" ? "Thêm cả bộ vào giỏ" : "Add set to cart" });
+      const open = empty.getByRole("link", { name: lang === "vi" ? "Mở giỏ hàng" : "Open cart" });
+      await page.keyboard.press("Tab");
+      await expect(add).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(open).toBeFocused();
+      await expect(open).toHaveCSS("text-align", "center");
+      const primary = await add.boundingBox();
+      const secondary = await open.boundingBox();
+      expect(secondary!.x + secondary!.width / 2).toBeCloseTo(primary!.x + primary!.width / 2, 0);
+      await check("dialog");
       await page.keyboard.press("Escape");
       await expect(cart).toBeFocused();
       await page.locator("[data-zen-buy-set]").click();
@@ -135,6 +149,7 @@ for (const lang of ["vi", "en"] as const) {
         await check("paid");
       } finally {
         await orders.deleteOne({ _id: id, buyer });
+        await carts.deleteOne({ _id: buyer });
       }
     }
   });

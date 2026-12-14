@@ -240,15 +240,15 @@ async function capture(page, lang, width, theme, changes) {
     await login("seller", "U3");
     await visit("/seller/inventory");
     await shot("seller-inventory", "Stock list");
-    await find(".shop-list summary").nth(1).click();
-    await shot("seller-inventory-expanded", "Second product open", ".shop-list details:nth-of-type(2)");
+    await find(".shop-list [data-slot=accordion-trigger]").nth(1).click();
+    await shot("seller-inventory-expanded", "Second product open", ".shop-list [data-slot=accordion-item]:nth-child(2)");
     await visit("/seller/orders");
     await shot("seller-orders", "Shop orders");
 
     await login("admin");
     await visit("/admin?end=2026-12-13");
     await shot("after/admin-report", "Week ending 13 December");
-    await find("[name=exclude]").check();
+    await page.getByRole("checkbox").check();
     await find("#week-end").focus();
     await shot("after/admin-week-picker", "Week input focused with exclusion");
     await find(".market-date input[name=end]").click();

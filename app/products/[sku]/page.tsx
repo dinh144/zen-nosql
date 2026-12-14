@@ -5,7 +5,7 @@ import { preferences } from "../../navigation";
 import { Scene } from "../../theme";
 import { pageTitle } from "../../page-title";
 import { connection } from "next/server";
-import Link from "next/link";
+import { BuyerLink as Link } from "@/app/route-loading";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { qaEnabled } from "../../../lib/assistant/qa-contract";
@@ -15,7 +15,7 @@ import { categoryProducts } from "../../../lib/catalogue";
 import { categories, features, labels } from "../../../lib/model";
 import { productOffers } from "../../../lib/product";
 import { CatalogueHeader, type Filters } from "../../catalogue/header";
-import { attribute, attributeLabels, priceFormatter } from "../../catalogue/display";
+import { attribute, attributeLabels, formatCount, priceFormatter } from "../../catalogue/display";
 import "../../dir-g.css";
 import "../../catalogue/browse.css";
 import "./product.css";
@@ -97,7 +97,7 @@ export default async function ProductPage({ params, searchParams }: {
                   <div data-different={second && first.available !== second.available}><dt>{t("Có thể mua", "Available")}</dt>
                     <dd>{offer.available === null ? t("Chưa rõ số lượng", "Stock unknown")
                       : offer.available === 0 ? t("Hết hàng", "Out of stock")
-                      : t("Còn " + offer.available, offer.available.toLocaleString("en-GB") + " in stock")}</dd></div>
+                      : t("Còn " + formatCount(offer.available, false), formatCount(offer.available, true) + " in stock")}</dd></div>
                   {specs.map((key) => (
                     <div key={key} data-different={second && first.attributes[key] !== second.attributes[key]}>
                       <dt>{attributeLabels[key][vi ? 0 : 1]}</dt>

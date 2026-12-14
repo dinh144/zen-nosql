@@ -68,6 +68,75 @@ test("Studio shows the portrait for a legacy cart without rewriting the quote", 
   }
 });
 
+test("a stale tab restores the winning quantity before retrying", async ({ page, context }) => {
+  const item = (await db.collection<Product>("products").findOne({ _id: "P0" }))!;
+  const line = { ...item.variants[0], qty: 1, name: item.name, category: item.category, seller: item.seller, image: item.images[0] };
+  await login(page);
+  const other = await context.newPage();
+  await carts.insertOne({ _id: buyer, revision: crypto.randomUUID(), lines: [line] });
+  try {
+    await page.goto("/cart?lang=en");
+    await other.goto("/cart?lang=en");
+    const qty = page.getByRole("spinbutton");
+    await qty.fill("2");
+    await other.getByRole("spinbutton").fill("3");
+    await other.getByRole("button", { name: "Update" }).click();
+    await expect(other.getByRole("status")).toContainText("quantity updated to 3");
+    const update = page.getByRole("button", { name: "Update" });
+    await update.click();
+    await expect(page.getByRole("status")).toContainText("Couldn’t update");
+    await expect(qty).toHaveValue("3");
+    await update.click();
+    await expect(page.getByRole("status")).toContainText("quantity updated to 3");
+    expect((await carts.findOne({ _id: buyer }))!.lines[0].qty).toBe(3);
+  } finally {
+    await other.close();
+    await carts.deleteOne({ _id: buyer });
+  }
+});
+
+test("large quantities are localized for display but plain for editing", async ({ page }) => {
+  const item = (await db.collection<Product>("products").findOne({ _id: "P0" }))!;
+  const line = { ...item.variants[0], qty: 1234, name: item.name, category: item.category, seller: item.seller, image: item.images[0] };
+  await login(page);
+  await carts.insertOne({ _id: buyer, revision: crypto.randomUUID(), lines: [line] });
+  try {
+    for (const [lang, count] of [["vi", "1.234"], ["en", "1,234"]]) {
+      await page.goto("/cart?lang=" + lang);
+      await expect(page.locator(".purchase-cart-summary p").first()).toContainText(count);
+      await expect(page.locator(".purchase-line")).toContainText(count + " ×");
+      await expect(page.getByRole("spinbutton")).toHaveValue("1234");
+    }
+  } finally {
+    await carts.deleteOne({ _id: buyer });
+  }
+});
+
+test("slow buyer navigation announces the destination is loading", async ({ page }) => {
+  test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
+  await login(page);
+  await page.goto("/orders?lang=en");
+  for (const [path, selector] of [
+    ["/catalogue", '.zen-links a[href^="/catalogue"]'],
+    ["/products/", ".browse-card"],
+    ["/cart", '.zen-controls a[href^="/cart"]'],
+  ]) {
+    const gate = Promise.withResolvers<void>();
+    await page.route(url => url.pathname.startsWith(path), async route => {
+      await gate.promise;
+      await route.continue();
+    });
+    try {
+      await page.locator(selector).first().click();
+      await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toBeVisible();
+    } finally {
+      gate.resolve();
+    }
+    await page.waitForURL(url => url.pathname.startsWith(path));
+    await expect(page.getByText("Loading…", { exact: true })).toHaveCount(0);
+  }
+});
+
 test("buyer cart is private, priced by shop and stable on refresh", async ({ page }) => {
   await page.goto("/cart");
   await expect(page).toHaveURL(/\/$/);

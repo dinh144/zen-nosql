@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 
 type ShoppingCartOneProps = {
-  cartItem: { name: string; category: string; image: string; quantity: number; total: string; price: string; sku: string };
+  cartItem: { name: string; category: string; image: string; quantity: string; total: string; price: string; sku: string };
   single: boolean;
   children: React.ReactNode;
 };

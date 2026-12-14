@@ -1,5 +1,9 @@
 export type Language = "vi" | "en";
 
+export function formatCount(count: number, english: boolean) {
+  return count.toLocaleString(english ? "en-GB" : "vi-VN");
+}
+
 export function priceFormatter(english: boolean) {
   const numbers = new Intl.NumberFormat(english ? "en-GB" : "vi-VN");
   return (price: number) => numbers.format(price) + "\u00a0₫";

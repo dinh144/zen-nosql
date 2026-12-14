@@ -2,7 +2,7 @@
 
 import { Button } from "../../components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import Link from "next/link";
+import { BuyerLink as Link } from "@/app/route-loading";
 import { ArrowDownRight, ArrowUpRight, Search, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { nativeQuestion } from "./native-question";
@@ -13,23 +13,25 @@ import { catalogueQuestionInput } from "@/lib/forms/queries";
 import { FieldSet } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { catalogueCopy, type Citation } from "../../lib/assistant/qa-contract";
+import { asksPrice, catalogueCopy, type Citation } from "../../lib/assistant/qa-contract";
 import { features, labels, type Category } from "../../lib/model";
 import { ZenMark } from "../zen-mark";
 
-import { attributeLabels, attribute, priceFormatter } from "./display";
+import { attributeLabels, attribute, formatCount, priceFormatter } from "./display";
 type Result = { answer: string; citations: Citation[]; hybrid: boolean; grid?: boolean };
 
 export default function CatalogueQuestion({ action, locale, category, theme }: { action: (previous: unknown, form: FormData) => ReturnType<typeof nativeQuestion>; theme: string; locale: "vi" | "en"; category: Category }) {
   const language = locale === "en" ? 1 : 0;
   const money = priceFormatter(locale === "en");
   const t = (vi: string, en: string) => language ? en : vi;
+  const stockLabel = (count: number) => locale === "en"
+    ? formatCount(count, true) + " in stock" : "Còn " + formatCount(count, false);
   const insufficient = catalogueCopy[locale].insufficient;
   const reduced = useReducedMotion();
   const [initial, submit] = useActionState(action, null);
   const [result, setResult] = useState<Result | null>(initial);
   const [pending, setPending] = useState(false);
-  const [priceQuestion, setPriceQuestion] = useState(false);
+  const [priceQuestion, setPriceQuestion] = useState(initial?.priceQuestion ?? false);
   const citations = result?.citations ?? [];
   const offers = citations.flatMap((item, index) => item.variants.map((variant) => ({ item, index, variant })));
   if (priceQuestion) offers.sort((a, b) => a.variant.price - b.variant.price);
@@ -43,7 +45,7 @@ export default function CatalogueQuestion({ action, locale, category, theme }: {
   });
   const ask = handleSubmit(async ({ question }) => {
     if (pending) return;
-    setPriceQuestion(/(?:^|[^\p{L}])(?:giá|prices?|costs?)(?!\p{L})/iu.test(String(question)));
+    setPriceQuestion(asksPrice(question));
     setPending(true);
     setResult(null);
     try {
@@ -83,7 +85,7 @@ export default function CatalogueQuestion({ action, locale, category, theme }: {
           <p role="status" className="zen-status">
             {(pending || result) && <ZenMark state={pending ? "reading" : result?.citations.length ? "success" : "idle"} />}
             {pending ? t("Đang tìm sản phẩm…", "Looking up products…")
-              : offers.length > 0 ? t(`${offers.length} mã sản phẩm`, `Matching SKUs: ${offers.length}`) : result?.answer}
+              : offers.length > 0 ? t(`${formatCount(offers.length, locale === "en")} mã sản phẩm`, `Matching SKUs: ${formatCount(offers.length, locale === "en")}`) : result?.answer}
           </p>
           {offers.length > 0 && (
             <>
@@ -113,7 +115,7 @@ export default function CatalogueQuestion({ action, locale, category, theme }: {
                         return <li key={variant.sku}>
                           <a href={"#nguon-" + index}>
                             <span>{variant.sku}<small>{difference}</small></span>
-                            <Badge variant="inline" render={<small />} className="catalogue-stock">{variant.available === null ? t("Chưa rõ tồn kho", "Stock unknown") : t(`Còn ${variant.available}`, `${variant.available.toLocaleString("en-GB")} in stock`)}</Badge>
+                            <Badge variant="inline" render={<small />} className="catalogue-stock">{variant.available === null ? t("Chưa rõ tồn kho", "Stock unknown") : stockLabel(variant.available)}</Badge>
                             <b>{money(variant.price)}</b><ArrowDownRight aria-hidden="true" />
                           </a>
                         </li>;
@@ -123,7 +125,7 @@ export default function CatalogueQuestion({ action, locale, category, theme }: {
                 ))}
               </ul>
               <Collapsible defaultOpen={!!initial}>
-                <CollapsibleTrigger type="button">{citations.length} {t("sản phẩm tham khảo", citations.length === 1 ? "catalogue entry" : "catalogue entries")}</CollapsibleTrigger>
+                <CollapsibleTrigger type="button">{formatCount(citations.length, locale === "en")} {t("sản phẩm tham khảo", citations.length === 1 ? "catalogue entry" : "catalogue entries")}</CollapsibleTrigger>
                 <CollapsibleContent keepMounted>
                   {result?.grid ? <p>{t("Câu trả lời chỉ dựa trên các sản phẩm đang hiển thị.", "This answer covers only the products shown on this page.")}</p> : !result?.hybrid && <p>{t("Kết quả tìm kiếm theo từ khóa.", "Keyword search results.")}</p>}
                   <ul aria-label={t("Nguồn trong danh mục", "Catalogue sources")}>
@@ -150,7 +152,7 @@ export default function CatalogueQuestion({ action, locale, category, theme }: {
                   <li key={v.sku} className="catalogue-variant">
                     <Link href={{ pathname: "/products/" + encodeURIComponent(v.sku), query: { lang: locale, theme } }}
                       className="citation-link" prefetch={false}>SKU {v.sku} <ArrowUpRight /></Link><strong>{money(v.price)}</strong>
-                    <Badge variant="inline" render={<small />}>{v.available === null ? t("Chưa rõ số lượng", "Stock unknown") : t("Còn " + v.available, v.available.toLocaleString("en-GB") + " in stock")}</Badge>
+                    <Badge variant="inline" render={<small />}>{v.available === null ? t("Chưa rõ số lượng", "Stock unknown") : stockLabel(v.available)}</Badge>
                   </li>
                 ))}</ul>
                 <Collapsible defaultOpen={!!initial}>

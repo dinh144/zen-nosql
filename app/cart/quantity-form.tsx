@@ -14,10 +14,13 @@ export function QuantityForm({ action, sku, revision, en, quantity, available }:
   action: QuantityAction; sku: string; revision: string; en: boolean; quantity: number; available: number;
 }) {
   const status = useId();
-  const { register, handleSubmit, setValue, formState: { errors } } = useForm({
+  const { register, handleSubmit, resetField, setValue, formState: { errors } } = useForm({
     resolver: zodResolver(cartLineInput(en ? "en" : "vi")),
     defaultValues: { sku, revision, action: "update", qty: String(quantity) },
   });
+  useEffect(() => {
+    resetField("qty", { defaultValue: String(quantity) });
+  }, [quantity, resetField]);
   const error = "qty" in errors ? errors.qty?.message : undefined;
   const [result, dispatch, pending] = useActionState(action, null);
   const form = useRef<HTMLFormElement>(null);
@@ -44,7 +47,7 @@ export function QuantityForm({ action, sku, revision, en, quantity, available }:
       })(event);
     }}>
       <Input {...register("qty")} type="number" inputMode="numeric" min={1} max={available}
-        key={quantity} required defaultValue={quantity} aria-invalid={!!error} aria-describedby={status}
+        required defaultValue={quantity} aria-invalid={!!error} aria-describedby={status}
         aria-label={(en ? "Quantity" : "Số lượng") + " · " + sku} />
       <Button variant="zen" type="submit" className="purchase-edit" name="action" value="update">{en ? "Update" : "Cập nhật"}</Button>
       <Button variant="zen" type="submit" className="purchase-edit" name="action" value="remove" formNoValidate>{en ? "Remove" : "Bỏ món"}</Button>

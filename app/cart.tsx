@@ -8,8 +8,8 @@ import { add, confirm, release, historyForBuyer } from "./actions";
 import { labels, type Cart, type Variant, type Order } from "../lib/model";
 import { totalPrice } from "../lib/match";
 import { checkoutMode, holdDuration } from "../lib/hold-duration";
-import { priceFormatter } from "./catalogue/display";
-import Link from "next/link";
+import { formatCount, priceFormatter } from "./catalogue/display";
+import { BuyerLink as Link } from "@/app/route-loading";
 import { holdNotice, localTime, orderPaid, stateNames, stripeNotice, stripeWait, stripeReopen } from "./order-states";
 export { stateNames };
 export default function Bag({
@@ -112,7 +112,7 @@ export default function Bag({
     </>;
   }
   return (
-    <Dialog defaultOpen onOpenChangeComplete={open => { if (!open) close(); }}>
+    <Dialog defaultOpen disablePointerDismissal={pending} onOpenChangeComplete={open => { if (!open) close(); }}>
       <StudioDialogContent container={container} lang={query.lang} data-theme={query.theme}
         className={"buyer-bag " + (data && "state" in data ? "order-dialog" : "cart-dialog")}>
         <div className="split">
@@ -156,7 +156,7 @@ export default function Bag({
                 <span>
                   {labels[l.category][lang]} {l.name}
                   <small>
-                    {l.sku} × {l.qty}
+                    {l.sku} × {formatCount(l.qty, !!lang)}
                   </small>
                 </span>
                 <b>{money(l.price * l.qty)}</b>
@@ -211,10 +211,10 @@ export default function Bag({
         )}
         {!data && !pending && !error && (
           <div className="cart-empty">
-            <p className="zen-status">{t("Giỏ hàng đang trống", "Your cart is empty")}</p>
+            <p className="zen-status" role="status">{t("Giỏ hàng đang trống", "Your cart is empty")}</p>
             {canAdd ? <>
-              <div className="cart-current-set"><p>{t("Tổng tiền các món đã chọn", "Current set total")}</p>
-                <p>{t(`${currentCount} món`, `${currentCount} ${currentCount === 1 ? "item" : "items"}`)} · <strong>{money(currentTotal)}</strong></p></div>
+              <div className="cart-current-set"><p>{t("Đề xuất hiện tại của Studio", "Current Studio proposal")}</p>
+                <p>{t(`${formatCount(currentCount, !!lang)} món`, `${formatCount(currentCount, !!lang)} ${currentCount === 1 ? "item" : "items"}`)} · <strong>{money(currentTotal)}</strong></p></div>
               <Button variant="zen" type="button" className="buy" onClick={addSet}>{t("Thêm cả bộ vào giỏ", "Add set to cart")}</Button>
             </> : <>
               <p>{t("Chọn các món vừa ngân sách rồi thêm cả bộ vào giỏ.", "Choose a set within your budget, then add it to your cart.")}</p>

@@ -1,5 +1,6 @@
 import { Button } from "../components/ui/button";
 import Link from "next/link";
+import { BuyerLink } from "./route-loading";
 import { PrimaryLinks } from "./primary-links";
 import { redirect } from "next/navigation";
 import { ThemeLink } from "./theme";
@@ -44,7 +45,7 @@ export function Navigation({ role, path, params, filters = {} }: {
       <nav className="zen-controls" aria-label={t("Tùy chọn", "Preferences")}>
         <Button variant="zen" nativeButton={false} render={<Link role="link" className="dir-g-icon" scroll={false} href={{ pathname: path, query: { ...filters, ...query, lang: t("en", "vi") } }} />}>{t("EN", "VI")}</Button>
         <ThemeLink path={path} query={{ ...filters, ...query }} />
-        {role === "buyer" && <Button variant="zen" nativeButton={false} render={<Link role="link" className="dir-g-icon" href={{ pathname: "/cart", query }}
+        {role === "buyer" && <Button variant="zen" nativeButton={false} render={<BuyerLink role="link" className="dir-g-icon" href={{ pathname: "/cart", query }}
           prefetch={false} aria-label={t("Giỏ hàng", "Cart")} aria-current={path === "/cart" ? "page" : undefined} />}>
           <ShoppingBag />
         </Button>}
