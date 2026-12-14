@@ -9,7 +9,7 @@ export type Params = { lang?: string; theme?: string; sku?: string; page?: strin
 
 export async function shopContext(params: Params) {
   const account = await requireRole("seller", params);
-  const lang = params.lang === "en" ? "en" : "vi";
+  const lang: "en" | "vi" = params.lang === "en" ? "en" : "vi";
   const { theme } = preferences(params);
   const t = (vi: string, en: string) => lang === "vi" ? vi : en;
   return { id: account._id, t, money: priceFormatter(lang === "en"), lang, theme, query: { lang, theme } };

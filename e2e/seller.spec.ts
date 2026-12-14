@@ -101,7 +101,7 @@ test("shop owner can find a SKU and change only its available count", async ({ p
   await expect(page.getByText("Đã lưu số lượng có thể bán.")).toBeVisible();
   await expect(page.getByRole("spinbutton")).toHaveValue("8");
   await page.getByRole("button", { name: "Lưu số lượng" }).click();
-  await expect(page.getByRole("status")).toContainText("Nhập số nguyên mới");
+  await expect(page.getByRole("alert")).toContainText("Nhập số nguyên mới");
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
   expect(await inventory.findOne({ _id: sku })).toMatchObject({ available: 8, held: 2 });
   await toggle.click();

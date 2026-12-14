@@ -1,5 +1,6 @@
 "use client";
 
+import { ValidatedForm } from "../validated-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useActionState } from "react";
@@ -11,7 +12,7 @@ export function Edit({ stock, english }: { stock: Stock; english: boolean }) {
   const t = (vi: string, en: string) => english ? en : vi;
   const input = "stock-" + stock._id;
   return (
-    <form className="shop-edit" action={submit}>
+    <ValidatedForm kind="stock" lang={english ? "en" : "vi"} className="shop-edit" action={submit} pending={pending}>
       <input type="hidden" name="sku" value={stock._id} />
       <input type="hidden" name="available" value={stock.available} />
       <input type="hidden" name="held" value={stock.held} />
@@ -27,6 +28,6 @@ export function Edit({ stock, english }: { stock: Stock; english: boolean }) {
           : status === "invalid" ? t("Nhập số nguyên mới từ 0 trở lên.", "Enter a different whole number of zero or more.")
           : t("Chưa thể lưu. Kiểm tra lại số lượng trước khi thử lại.", "Couldn’t save. Check the latest quantities and try again.")}
       </p>}
-    </form>
+    </ValidatedForm>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ValidatedForm } from "../seller/validated-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -108,7 +109,7 @@ export default function Evidence({ en }: { en: boolean }) {
             "Each comparison asks Vertex to create a new vector from the same label used for keyword search.")}</p>
         </div>
       </div>
-      <form action={search} className="market-search" onSubmit={event => { if (searching) event.preventDefault(); }}>
+      <ValidatedForm kind="comparison" lang={en ? "en" : "vi"} action={search} className="market-search" pending={searching}>
           <div>
             <label htmlFor="market-search-example">{t("Ví dụ", "Example")}</label>
             <NativeSelect id="market-search-example" defaultValue="" onChange={event => {
@@ -134,7 +135,7 @@ export default function Evidence({ en }: { en: boolean }) {
             {searching && <Spinner aria-hidden="true" />}
             {searching ? t("Đang so sánh…", "Comparing…") : t("So sánh trực tiếp", "Compare live")}
           </Button>
-      </form>
+      </ValidatedForm>
       <div aria-live="polite">
         {comparison === null && <p>{fallback}</p>}
         {comparison && !searching && <>

@@ -16,3 +16,5 @@
 @media (prefers-reduced-motion: reduce) {
   .zen-role-shell :is([data-slot="sidebar-gap"], [data-slot="sidebar-container"]) { transition: none; }
 }
+
+.role-form-error { flex-basis: 100%; grid-column: 1 / -1; color: var(--destructive); }
