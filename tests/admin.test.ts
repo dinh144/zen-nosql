@@ -88,11 +88,13 @@ test("each ranking comparison embeds fresh text and never substitutes a stored v
 test("admin evidence exposes only counters and ranks from the live query", async () => {
   const result = await mongoEvidence();
   expect(result.sourceSku).toBe("G4");
-  expect(result.retrieval).toEqual(expect.objectContaining({ winningSku: expect.any(String) }));
   expect(result.plan?.index).toBe("lines.seller_1_created_-1");
   expect(result.plan?.returned).toBe(10);
   expect(result).not.toHaveProperty("seller");
-  if (result.retrieval && !result.retrieval.hybrid) expect(result.retrieval.visual).toBeNull();
+  if (result.retrieval) {
+    expect(result.retrieval.winningSku).toBe(result.sku);
+    if (!result.retrieval.hybrid) expect(result.retrieval.visual).toBeNull();
+  }
 });
 
 test("the epoch week counts provider calls but never quota reservations", async () => {
