@@ -126,9 +126,13 @@ test("the selected week uses current state and excludes only recorded Stripe tes
   try {
     await orders.insertMany([
       { ...order, _id: buyer, stripeTest: true },
+      { ...order, _id: buyer + "-latest-test", stripeTest: true, created: new Date("1996-03-10T06:00:00Z") },
       { ...order, _id: buyer + "-legacy", stripeSession: "cs_test_unclassified" },
       { ...order, _id: buyer + "-held", state: "held" },
     ]);
+    const asOf = new Date("1996-03-11T06:00:00Z");
+    expect((await adminReport(asOf)).end).toBe("1996-03-10");
+    expect((await adminReport(asOf, undefined, true)).end).toBe("1996-03-02");
     const read = (exclude = false) => adminReport(new Date(), "1996-03-02", exclude);
     const all = await read();
     expect(all.days[6]).toMatchObject({ count: 2, amount: 10000, held: 1 });

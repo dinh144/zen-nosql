@@ -30,13 +30,15 @@ function RoleSidebarBody({ role, path, query, filters, children, signOut }: Prop
   const { dark, next, setTheme } = useAppearance();
   const trigger = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
-  const [section, setSection] = useState("#market-report");
+  const [section, setSection] = useState("");
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const en = query.lang === "en";
   const t = (vi: string, english: string) => en ? english : vi;
   const navName = t("Điều hướng chính", "Main navigation");
 
   useEffect(() => {
-    const update = () => setSection(window.location.hash || "#market-report");
+    const update = () => setSection(window.location.hash);
     update();
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
@@ -56,10 +58,14 @@ function RoleSidebarBody({ role, path, query, filters, children, signOut }: Prop
     { href: "#market-ai", label: t("Chi phí AI", "AI usage"), Icon: Sparkles },
   ];
   const currentQuery = { ...filters, ...query };
+  const sectionHash = role === "admin" ? section || undefined : undefined;
+  const localeHref = { pathname: path, query: { ...currentQuery, lang: en ? "vi" : "en" }, hash: sectionHash };
+  const themeHref = { pathname: path, query: { ...currentQuery, theme: next }, hash: sectionHash };
   const brand = role === "admin" ? "/admin" : "/seller/inventory";
   const themeLabel = dark ? t("Giao diện sáng", "Light theme") : t("Giao diện tối", "Dark theme");
   return <>
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" mobileTitle={navName}
+      mobileDescription={t("Chuyển trang và thay đổi tùy chọn tài khoản.", "Switch pages and change account preferences.")}>
       <SidebarHeader className="zen-role-sidebar-header">
         <Link href={{ pathname: brand, query }} className="zen-role-brand" aria-label="zen">
           <img src="/brand/mark.svg" alt="" /><span className="zen-role-label">zen</span>
@@ -70,7 +76,7 @@ function RoleSidebarBody({ role, path, query, filters, children, signOut }: Prop
       <SidebarContent>
         <nav aria-label={navName}>
           <SidebarMenu className="zen-role-menu" role="list">{sections.map(({ href, label, Icon }) => {
-            const active = role === "seller" ? path === href : section === href;
+            const active = role === "seller" ? path === href : (section || "#market-report") === href;
             const props = {
               "aria-label": label,
               "aria-current": active ? (role === "seller" ? "page" : "location") as "page" | "location" : undefined,
@@ -89,11 +95,11 @@ function RoleSidebarBody({ role, path, query, filters, children, signOut }: Prop
         <div className="zen-role-preferences" aria-label={t("Tùy chọn", "Preferences")}>
           <Link className={buttonVariants({ variant: "ghost", className: "zen-role-control" })}
             scroll={false} onNavigate={() => { if (isMobile) setOpenMobile(false); }}
-            href={{ pathname: path, query: { ...currentQuery, lang: en ? "vi" : "en" } }}>
+            href={localeHref}>
             {en ? "VI" : "EN"}
           </Link>
           <Link className={buttonVariants({ variant: "ghost", className: "zen-role-control" })} aria-label={themeLabel}
-            scroll={false} onNavigate={() => setTheme(next)} href={{ pathname: path, query: { ...currentQuery, theme: next } }}>
+            scroll={false} onNavigate={() => setTheme(next)} href={themeHref}>
             {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
           </Link>
           <form action={signOut}>
@@ -105,6 +111,16 @@ function RoleSidebarBody({ role, path, query, filters, children, signOut }: Prop
       </SidebarFooter>
     </Sidebar>
     <div className="zen-role-content">
+        <nav className="zen-role-fallback" hidden={hydrated} aria-label={navName}>
+          {sections.map(({ href, label }) => <Link key={href}
+            aria-current={role === "seller" && href === path ? "page" : undefined}
+            href={role === "seller" ? { pathname: href, query } : href}>{label}</Link>)}
+          <Link href={localeHref}>{en ? "VI" : "EN"}</Link>
+          <Link href={themeHref}>{themeLabel}</Link>
+          <form action={signOut}><Button type="submit" variant="outline">
+            {t("Đăng xuất", "Sign out")}
+          </Button></form>
+        </nav>
       <SidebarTrigger ref={trigger} type="button" className="zen-role-toggle"
         aria-expanded={isMobile ? openMobile : open} aria-haspopup={isMobile ? "dialog" : undefined}
         aria-label={t("Bật/tắt thanh điều hướng", "Toggle navigation")} />

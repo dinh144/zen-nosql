@@ -32,7 +32,7 @@ export async function adminReport(now = new Date(), requestedEnd?: string, exclu
   const selectedEnd = parsedEnd.data?.end;
   const selected = selectedEnd !== undefined;
   const state = { $in: ["paid", "shipped", "held"] as Order["state"][] };
-  const latest = selected ? null : await orders.findOne({ state: { $in: ["paid", "shipped"] }, created: { $lte: now } },
+  const latest = selected ? null : await orders.findOne({ state: { $in: ["paid", "shipped"] }, created: { $lte: now }, ...(excludeTests && { stripeTest: { $ne: true } }) },
     { ...deadline, sort: { created: -1 }, projection: { _id: 0, created: 1 } });
   const end = selectedEnd ?? (latest ? localDate.format(latest.created) : today);
   const midnight = Date.parse(end + "T00:00:00+07:00");

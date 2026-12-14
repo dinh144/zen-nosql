@@ -12,7 +12,7 @@ export default function WeekEnd({ end, today, en }: { end: string; today: string
   const format = en ? "DD/MM/YYYY" : "ngày/tháng/năm";
   return (
     <InputGroup className="market-date">
-      <InputGroupInput id="week-end" ref={text} type="text" defaultValue={display(end)} required
+      <InputGroupInput id="week-end" ref={text} name="endText" type="text" defaultValue={display(end)} required
         placeholder="dd/mm/yyyy" aria-description={format} maxLength={10}
         onChange={({ currentTarget }) => {
           const calendar = picker.current!;
@@ -24,7 +24,7 @@ export default function WeekEnd({ end, today, en }: { end: string; today: string
       <InputGroupAddon align="inline-end">
         <CalendarDays size={18} aria-hidden="true" />
         <input ref={picker} type="date" name="end" defaultValue={end} max={today} required
-          aria-label={en ? "Choose date" : "Chọn ngày"}
+          aria-label={en ? "Choose date" : "Chọn ngày"} onClick={event => event.stopPropagation()}
           onChange={({ currentTarget }) => {
             text.current!.value = display(currentTarget.value);
             text.current!.setCustomValidity("");

@@ -101,11 +101,21 @@ test("shop owner can find a SKU and change only its available count", async ({ p
   await page.getByRole("button", { name: "Lưu số lượng" }).press("Enter");
   await expect(page.getByText("Đã lưu số lượng có thể bán.")).toBeVisible();
   await expect(page.getByRole("spinbutton")).toHaveValue("8");
+  const saved = page.locator(".shop-feedback[role=status]");
+  await expect(saved).toHaveCount(1);
+  await expect(saved.locator("svg")).toHaveAttribute("aria-hidden", "true");
+  await expect(saved.locator("path")).toHaveAttribute("stroke-dasharray", "1 0");
   await page.getByRole("button", { name: "Lưu số lượng" }).click();
   await expect(page.locator(".shop-edit").getByRole("alert")).toContainText("Nhập số nguyên mới");
+  await expect(page.locator(".shop-feedback")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await page.getByRole("spinbutton").fill("9");
+  await page.getByRole("button", { name: "Lưu số lượng" }).press("Enter");
+  await expect(page.locator(".shop-feedback svg")).toHaveClass(/lucide-check/);
   await expect(page).toHaveTitle(/Kho hàng/);
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
-  expect(await inventory.findOne({ _id: sku })).toMatchObject({ available: 8, held: 2 });
+  expect(await inventory.findOne({ _id: sku })).toMatchObject({ available: 9, held: 2 });
   await toggle.click();
   await page.getByRole("link", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
@@ -157,5 +167,29 @@ test("orders show this shop’s subtotal and omit private fields even in the res
     await checkViews(page, "seller-orders-en", "/seller/orders?lang=en&receipt=" + oldest);
   } finally {
     await orders.deleteMany({ _id: { $in: orderIds } });
+  }
+});
+
+test("mobile seller can edit a second row and sign out without scripts", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  try {
+    await visit(page, "/seller/inventory?lang=en&theme=dark");
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    await expect(nav.getByRole("link", { name: "Inventory" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "VI", exact: true })).toBeVisible();
+    const second = page.locator(".shop-list details").nth(1);
+    await second.locator("summary").press("Enter");
+    const count = second.getByRole("spinbutton");
+    await expect(count).toBeVisible();
+    await count.fill("13");
+    await second.getByRole("button", { name: "Save stock" }).click();
+    await expect.poll(async () => (await inventory.findOne({ _id: skus[1] }))?.available).toBe(13);
+    await nav.getByRole("link", { name: "Orders" }).click();
+    await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
+    await nav.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/(?:\?.*)?$/);
+  } finally {
+    await context.close();
   }
 });

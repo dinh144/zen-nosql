@@ -44,6 +44,8 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await expect(page.getByText(/Stripe test orders excluded/)).toBeVisible();
     await expect(page.getByText(/External refunds/)).toBeVisible();
     await expect(page.getByText(/Deleting an account manually/)).toBeVisible();
+    await calendar.click();
+    await expect(calendar).toBeFocused();
     await calendar.fill("2000-02-29");
     await expect(date).toHaveValue("29/02/2000");
     await date.fill("31/02/2000");
@@ -64,7 +66,14 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     const sku = (await race.innerText()).match(/race-\d{13}-[a-f0-9-]{36}/)?.[0];
     expect(sku).toBeTruthy();
     expect(await client.db(users.dbName).collection<{ _id: string }>("inventory").findOne({ _id: sku })).toBeNull();
+    await page.route("**/admin?**", async route => {
+      if (route.request().method() === "POST") await new Promise(resolve => setTimeout(resolve, 1000));
+      await route.continue();
+    });
     await page.getByRole("button", { name: "Run check" }).click();
+    const rotating = page.getByRole("button", { name: "Checking…" }).locator("svg");
+    await expect(rotating).toHaveAttribute("aria-hidden", "true");
+    await expect(rotating).toHaveCSS("transform", /^matrix/);
     await expect(page.locator(".market-readout")).toContainText("Source SKU · G4");
     await expect(page.locator(".market-readout")).toContainText("Winning SKU");
     await expect(page.getByRole("heading", { name: "Recent shop orders · explain" })).toBeVisible();
@@ -92,7 +101,10 @@ test("admin alone can run the MongoDB check and review seven local days", async 
         expect(violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
       }
     }
+    await page.getByRole("link", { name: "AI usage" }).click();
     await page.getByRole("link", { name: "VI", exact: true }).click({ timeout: 8000 });
+    await expect(page).toHaveURL(/#market-ai$/);
+    await expect(page.getByRole("link", { name: "Chi phí AI" })).toHaveAttribute("aria-current", "location");
     await expect(page.getByRole("checkbox", { name: "Loại đơn thanh toán thử qua Stripe khỏi doanh thu" })).toBeChecked();
     await expect(page.getByText(/Hoàn tiền ngoài hệ thống/)).toBeVisible();
     await expect(page.getByText(/Khi xóa tài khoản thủ công/)).toBeVisible();
@@ -100,9 +112,13 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await expect(page.getByLabel("Ngày kết thúc tuần báo cáo")).toHaveValue("01/03/2000");
     await page.getByRole("link", { name: "Tuần gần nhất có doanh thu" }).click();
     await expect(date).toHaveValue(latest);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     for (const theme of ["dark", "light"]) {
       await page.goto("/admin?theme=" + theme);
       await page.getByRole("button", { name: "Chạy kiểm tra" }).press("Enter");
+      const still = page.getByRole("button", { name: "Đang kiểm tra…" }).locator("svg");
+      await expect(still).toHaveClass(/lucide-refresh-cw/);
+      await expect(still).toHaveCSS("transform", "none");
       const evidence = page.locator(".market-readout");
       await expect(evidence).toContainText("lines.seller_1_created_-1", { timeout: 15000 });
       await expect(evidence).toContainText("Mã nguồn · G4");
@@ -193,6 +209,14 @@ for (const role of ["seller", "admin"] as const) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(route);
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        if (role === "seller") {
+          await page.getByRole("textbox", { name: "SKU" }).press("Control+b");
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        }
+        await toggle.evaluate(node => node.dispatchEvent(new KeyboardEvent("keydown", {
+          key: "b", ctrlKey: true, repeat: true, bubbles: true,
+        })));
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
         await checkSidebar("1440-open");
         await toggle.press("Enter");
         await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -216,3 +240,25 @@ for (const role of ["seller", "admin"] as const) {
     }
   });
 }
+
+test("mobile admin can submit a typed week without scripts", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  const id = crypto.randomUUID();
+  const token = crypto.randomUUID();
+  try {
+    await users.insertOne({ _id: id, role: "admin", email: id + "@example.test",
+      session: createHash("sha256").update(token).digest("hex"), expires: new Date(Date.now() + 60000) });
+    await page.goto("/");
+    await context.addCookies([{ url: page.url(), name: "zen", value: token }]);
+    await page.goto("/admin?lang=en&theme=dark");
+    await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Sign out" })).toBeVisible();
+    await page.getByLabel("Week ending").fill("29/02/2000");
+    await page.getByRole("button", { name: "View week" }).click();
+    await expect(page).toHaveURL(/end=2000-02-29/);
+    await expect(page.getByLabel("Week ending")).toHaveValue("29/02/2000");
+  } finally {
+    await context.close();
+    await users.deleteOne({ _id: id });
+  }
+});
