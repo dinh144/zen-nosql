@@ -181,6 +181,7 @@ for (const role of ["seller", "admin"] as const) {
         const route = (role === "seller" ? "/seller/inventory" : "/admin") + "?lang=en&theme=" + theme;
         const toggle = page.getByRole("button", { name: "Toggle navigation" });
         async function checkSidebar(view: string) {
+          await expect(page.getByRole("group", { name: "Preferences", exact: true })).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => window.innerWidth));
           const menu = page.getByRole("navigation", { name: "Main navigation" });
@@ -207,6 +208,15 @@ for (const role of ["seller", "admin"] as const) {
         }
         await page.context().clearCookies({ name: "sidebar_state" });
         await page.setViewportSize({ width: 1440, height: 900 });
+        if (theme === "dark") {
+          await page.emulateMedia({ forcedColors: "active", colorScheme: "light", reducedMotion: "reduce" });
+          await page.goto(route);
+          await expect(page.getByRole("group", { name: "Preferences", exact: true })).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+          const { violations } = await new AxeBuilder({ page }).analyze();
+          expect(violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
+          await page.emulateMedia({ forcedColors: "none", colorScheme: "light", reducedMotion: "no-preference" });
+        }
         await page.goto(route);
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
         if (role === "seller") {

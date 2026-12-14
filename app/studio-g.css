@@ -402,7 +402,7 @@
     --photo-actions-height: 52px;
     min-height: calc(clamp(280px, 72vw, 480px) + var(--photo-actions-height));
   }
-  .app.studio-g .studio:not(:has(.source)) .intro { position: relative; align-self: stretch; }
+  .app.studio-g .studio:not(:has(.source)) .intro { position: relative; place-self: stretch; width: auto; }
   .studio-g .studio:not(:has(.source)) .studio-g-photo-actions {
     position: absolute;
     left: var(--g-edge);
@@ -786,4 +786,19 @@
   outline: 2px solid white;
   outline-offset: 3px;
   box-shadow: 0 0 0 6px #16100b;
+}
+
+@media (forced-colors: active) {
+  .app.studio-g > header .brand,
+  .app.studio-g .studio :is(.intro h1, .intro [data-slot="badge"], .studio-g-photo-note, .studio-marker-cue, .photoTools > *, .studio-sample-label, .intro button, .photoTools .studio-review-jump) {
+    color: CanvasText;
+    background-color: Canvas;
+  }
+  .app.studio-g :is(.board .pin, .dir-g-marker, .checkout .buy, .cart-dialog .buy, .account-dialog .buy) {
+    color: ButtonText;
+    background-color: ButtonFace;
+  }
+  .app.studio-g .studio :is(button, a, [role="slider"]):focus-visible {
+    outline-color: Highlight;
+  }
 }

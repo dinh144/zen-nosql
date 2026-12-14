@@ -27,6 +27,21 @@ async function expectPhotoBelowHeading(page: Page, photo: string, width: number)
   expect(violations.map(({ id, nodes }) => [id, nodes[0]?.target])).toEqual([]);
 }
 
+for (const width of [900, 901]) {
+  test(`sample Studio and heading fit the viewport at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.locator("[data-zen-photo-ready]")).toHaveAttribute("data-zen-photo-ready", "true");
+    await page.evaluate(() => document.fonts.ready);
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toBeVisible();
+    const box = (await heading.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
 test("phone sample keeps the header and title clear of the photo markers", async ({ page }) => {
   for (const [width, theme] of phoneViews) {
     await page.setViewportSize({ width, height: width === 360 ? 740 : 844 });
@@ -170,6 +185,7 @@ for (const [user, selector, password] of [
         await page.getByLabel("Trang sau").click();
         await expect(page.getByText(/^2 \/ /)).toBeVisible();
       } else {
+        await expect(page.locator(".market-sales-chart .recharts-label-list text")).toHaveCount(7);
         await page.getByText("Xem bảng số liệu theo ngày", { exact: true }).click();
         const figures = page.getByRole("table", { name: "Đơn đã thanh toán theo ngày" });
         await expect(figures).toBeVisible();
@@ -191,9 +207,8 @@ for (const [user, selector, password] of [
         await page.getByText("View daily figures", { exact: true }).click();
         await expect(page.getByRole("table", { name: "Paid orders by day" })).toBeVisible();
       }
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBe(390);
+      await expect(page.locator(".zen-role-toggle")).toHaveAttribute("aria-haspopup", "dialog");
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations.map(({ id, nodes }) => [id, nodes.map(node => node.target)])).toEqual([]);
     } finally {
@@ -358,3 +373,32 @@ test("failed removal preserves the draft and reveals the first invalid label", a
   await expect(description).toHaveValue("draft");
   await expect(editor.getByRole("combobox")).toHaveValue("lamp");
 });
+
+for (const leave of [true, false]) {
+  test(leave ? "sample survives a late label save" : "normal label save focuses the matched item", async ({ page, email }) => {
+    const buyer = crypto.randomUUID(), token = crypto.randomUUID(), id = crypto.randomUUID();
+    await users.insertOne({ _id: buyer, role: "buyer", email,
+      session: createHash("sha256").update(token).digest("hex"), expires: new Date(Date.now() + 300000) });
+    await scenes.insertOne({ _id: id, buyer, created: new Date(), slots: [
+      { category: "lamp", attributes: "orange", box: [0, 0, 0.3, 0.4], uncertain: false },
+    ] });
+    await page.goto("/");
+    await page.context().addCookies([{ url: page.url(), name: "zen", value: token }]);
+    await page.goto("/?lang=en&scene=" + id);
+    const pending = Promise.withResolvers<import("@playwright/test").Route>();
+    await page.route("**/*scene=" + id, pending.resolve, { times: 1 });
+    await page.getByRole("button", { name: "Save and match" }).click();
+    const route = await pending.promise;
+    if (leave) await page.getByRole("button", { name: "Use sample photo" }).click();
+    const response = page.waitForResponse(r => !!r.request().headers()["next-action"]);
+    await route.continue();
+    await (await response).finished();
+    await expect(page.locator(".studio-g-review")).toHaveCount(0);
+    if (leave) {
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator(".studio-sample-label")).toBeVisible();
+    } else {
+      await expect(page.locator("#offer-0")).toBeFocused();
+    }
+  });
+}

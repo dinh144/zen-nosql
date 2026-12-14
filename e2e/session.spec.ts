@@ -46,6 +46,7 @@ test("Studio applies the system palette before hydration and restores focus afte
   await modal.locator("[name=password]").fill("invalid-password");
   await modal.locator("[value=login]").click();
   await expect(modal.getByRole("alert")).toBeVisible();
+  await expect(modal.getByLabel("Email")).toBeFocused();
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(modal).toBeHidden();
@@ -68,6 +69,10 @@ test.describe("native account submission", () => {
     await expect(form).toHaveCount(0);
     expect(new URL(page.url()).search).toBe("?lang=en&offer=G4");
     expect(await users.countDocuments({ email, role: "buyer" })).toBe(1);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(form).toBeVisible();
+    expect(new URL(page.url()).search).toBe("?lang=en&offer=G4");
+    expect((await page.context().cookies()).some(c => c.name === "zen")).toBe(false);
   });
 });
 
@@ -91,4 +96,29 @@ test("a closed login attempt cannot mark a new dialog invalid", async ({ page })
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("alert")).toHaveCount(0);
+});
+
+test("a late sign-in cannot upload a newly selected photo", async ({ page, email }) => {
+  await page.goto("/?lang=en");
+  const picker = page.locator("[data-zen-photo-ready=true]");
+  await picker.setInputFiles("public/desk.webp");
+  await page.locator("[name=email]").fill(email);
+  await page.locator("[name=password]").fill(crypto.randomUUID());
+  const pending = Promise.withResolvers<import("@playwright/test").Route>();
+  await page.route("**/?lang=en", pending.resolve, { times: 1 });
+  await page.locator("[value=register]").click();
+  const route = await pending.promise;
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await picker.setInputFiles("public/desk.webp");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  const actions: string[] = [];
+  page.on("request", request => {
+    if (request.headers()["next-action"]) actions.push(request.method());
+  });
+  await route.continue();
+  await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(actions).toEqual([]);
+  await expect(page.locator(".studio-g-review")).toHaveCount(0);
 });

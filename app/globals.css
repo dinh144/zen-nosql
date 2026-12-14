@@ -1,6 +1,6 @@
-/* Preserve existing element defaults during the control migration. */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -15,22 +15,42 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-* {
-  box-sizing: border-box;
+/* Preserve document structure, native fields and inline media across the reset. */
+@layer base {
+  :is(h1, h2, h3, h4, h5, h6) { font-size: revert; font-weight: revert; }
+  :where(h3, h4, h5, h6, ul, ol, dl, figure, blockquote, pre, hr) { margin-block: revert; }
+  :is(ul, ol) { padding-inline-start: revert; list-style: revert; }
+  dd { margin-inline-start: revert; }
+  legend { padding-inline: revert; }
+  small { font-size: revert; }
+  :is(pre, code) { font-family: revert; font-size: revert; }
+  :is(input, textarea, select, fieldset) {
+    padding: revert;
+    border: revert;
+    font: revert;
+    letter-spacing: revert;
+    color: revert;
+    background-color: revert;
+    border-radius: revert;
+  }
+  :where(input[type="checkbox"], input[type="radio"], fieldset) { margin: revert; }
+  :is(input, textarea)::placeholder { color: revert; }
+  textarea { resize: revert; }
+  :is(img, svg) { display: revert; vertical-align: revert; }
+  img { max-width: revert; height: revert; }
+  dialog { margin: auto; color: revert; background-color: revert; }
+  dialog::backdrop { background-color: revert; }
+  table { border-collapse: revert; }
+  :is(td, th) { padding: revert; }
 }
-body,
-h1,
-h2,
-p {
-  margin: 0;
-}
+
 body {
   font:
     15px/1.5 "Plus Jakarta Sans Variable",
     sans-serif;
 }
-button {
-  cursor: pointer;
+button { cursor: pointer; }
+:where(.app, .dir-g, .zen-header, .zen-role-shell, [data-mobile], dialog) button {
   border: 0;
   color: inherit;
   background: none;
@@ -50,17 +70,17 @@ button:focus-visible,
   outline: 3px solid #e27221;
   outline-offset: 3px;
 }
-button:hover:not(:disabled) {
+button:where(.app *, .dir-g *):hover:not(:disabled) {
   transform: translateY(-2px);
 }
-button:active:not(:disabled) {
+button:where(.app *, .dir-g *):active:not(:disabled) {
   scale: 0.97;
 }
 button:disabled {
   opacity: 0.78;
   cursor: not-allowed;
 }
-svg {
+:where(.app, .dir-g, .zen-header, .zen-role-shell, [data-mobile], dialog) svg {
   flex: none;
   width: 1.25em;
   height: 1.25em;
@@ -2013,5 +2033,37 @@ body:has(.live dialog[open]) {
 @layer base {
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Keep boundaries, selection and keyboard focus visible in system palettes. */
+@media (forced-colors: active) {
+  :is(.app, .dir-g, [data-slot="sheet-content"]) {
+    --g-ink: CanvasText;
+    --g-muted: CanvasText;
+    --g-canvas: Canvas;
+    --g-surface: Canvas;
+    --g-raised: Canvas;
+    --g-on-accent: ButtonText;
+    --g-accent: CanvasText;
+    --g-rule: ButtonText;
+    --g-focus: Highlight;
+    --primary: ButtonFace;
+    --primary-foreground: ButtonText;
+  }
+  .zen-role-shell a:is(.zen-role-brand, .zen-role-control, .zen-role-menu-button) { color: LinkText; }
+  :is(button, input, select, textarea, dialog[open], [role="dialog"], [role="slider"]) {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  :is(a[aria-current], button[aria-pressed="true"], [aria-selected="true"]) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
   }
 }

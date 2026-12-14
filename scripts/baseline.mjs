@@ -248,7 +248,7 @@ async function capture(page, lang, width, theme, changes) {
     await login("seller", "U3");
     await visit("/seller/inventory");
     await shot("seller-inventory", "Stock list");
-    await find(".shop-list [data-slot=accordion-trigger]").nth(1).click();
+    await find(".shop-list summary.shop-trigger").nth(1).click();
     await shot("seller-inventory-expanded", "Second product open", ".shop-list [data-slot=accordion-item]:nth-child(2)");
     await visit("/seller/orders");
     await shot("seller-orders", "Shop orders");

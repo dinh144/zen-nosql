@@ -6,7 +6,7 @@ import { sceneCorrectionInput } from "../lib/forms/studio";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldSet, FieldLegend } from "@/components/ui/field";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import { categories, labels, type Scene } from "../lib/model";
 import type { SetSlot } from "../lib/match";
@@ -34,6 +34,7 @@ export default function Editor({
   const t = (vi: string, en: string) => (lang ? en : vi);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<"search" | "save" | "remove" | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   const initialSlots = scene.slots.map(({ box, ...slot }) => ({
     ...slot, box: [box[0], box[1], box[2], box[3]] as [number, number, number, number],
   }));
@@ -56,20 +57,18 @@ export default function Editor({
       setError(null);
       try {
         const updated = await correct(scene._id, slots.map(slot => ({ ...slot, uncertain: false })), remove);
+        if (!form.current) return;
         if (updated && "groups" in updated) {
           const selected = remove !== undefined && remove < active ? active - 1 : active;
           const next = Math.max(0, Math.min(selected, updated.scene.slots.length - 1));
           onSelect(next);
           onSave(updated.scene, updated.groups, updated.hybrid, remove === undefined ? undefined : scene.slots[remove].category);
-          if (remove !== undefined) requestAnimationFrame(() => {
-            (document.getElementById("offer-" + next) ??
-              document.querySelector<HTMLButtonElement>(".studio-g-set .boardTitle button"))?.focus();
-          });
         } else {
           setError(remove !== undefined ? "remove" : updated?.searchUnavailable ? "search" : "save");
           onError();
         }
       } catch {
+        if (!form.current) return;
         setError(remove !== undefined ? "remove" : "save");
         onError();
       } finally {
@@ -96,7 +95,7 @@ export default function Editor({
     </div>
   );
   return (
-    <form onSubmit={(event) => {
+    <form ref={form} onSubmit={(event) => {
       event.preventDefault();
       void save();
     }}>
@@ -117,7 +116,7 @@ export default function Editor({
         </Button>
       </div>}
 
-      <div className="review-objects" aria-label={t("Món trong ảnh", "Items in your photo")}>
+      <div className="review-objects" role="group" aria-label={t("Món trong ảnh", "Items in your photo")}>
         {scene.slots.map((slot, index) => (
           <div key={index} style={{ display: "flex", gap: 4 }}>
             <Button variant="zen" type="button" aria-pressed={active === index} style={{ flex: 1 }}
