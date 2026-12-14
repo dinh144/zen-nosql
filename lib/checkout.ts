@@ -1,3 +1,4 @@
+import { adjustStock } from "./stock.ts";
 import { client, products, carts, inventory, orders } from "./db.ts";
 import { validSku, type Variant, type Line, type Order } from "./model.ts";
 import { totalPrice } from "./match.ts";
@@ -42,11 +43,7 @@ export class Conflict extends Error {}
 import { holdDuration } from "./hold-duration.ts";
 export { holdDuration } from "./hold-duration.ts";
 export async function holdUnits(sku: string, qty: number, session: import("mongodb").ClientSession) {
-  const result = await inventory.updateOne(
-    { _id: sku, available: { $gte: qty } },
-    { $inc: { available: -qty, held: qty } },
-    { session },
-  );
+  const result = await adjustStock({ _id: sku, available: { $gte: qty } }, -qty, qty, session);
   if (!result.matchedCount) throw new Conflict();
 }
 
@@ -108,15 +105,9 @@ export async function settle(
       );
       if (!order) return orders.findOne({ _id: id, buyer }, { session });
       for (const line of order.lines) {
-        const r = await inventory.updateOne(
+        const r = await adjustStock(
           { _id: line.sku, held: { $gte: line.qty } },
-          {
-            $inc: {
-              held: -line.qty,
-              available: state === "paid" ? 0 : line.qty,
-            },
-          },
-          { session },
+          state === "paid" ? 0 : line.qty, -line.qty, session,
         );
         if (!r.matchedCount) throw new Conflict();
       }
