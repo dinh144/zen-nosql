@@ -221,7 +221,7 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
 
   for (const command of swaps) {
     const i = command.slot - 1;
-    const replaced = swapOffer(selected, groups[i].offers, i, command.mode === "cheaper", Infinity);
+    const replaced = swapOffer(selected, groups[i].offers, i, command.mode === "cheaper", budget);
     if (!replaced) return null;
     selected[i] = replaced[i];
     locks[i] = replaced[i];

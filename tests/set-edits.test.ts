@@ -118,6 +118,27 @@ test("text preview checks its flag, preserves pins and emits only retrieved figu
   }
 });
 
+test("text replacement skips an over-budget new look and keeps an affordable alternative", async () => {
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    current.mockResolvedValue({ _id: "buyer" });
+    const lamps = [offer("G20", 290000), offer("G80", 660000), offer("G90", 1100000)];
+    findProducts.mockReturnValue({ toArray: async () => lamps.map(({ sku, price, ...item }) => ({
+      ...item, images: [sku === "G90" ? "/tangerine.webp" : "/milk-white.webp"], variants: [{ sku, price }],
+    })) });
+    findStock.mockReturnValue({ toArray: async () => lamps.map(({ sku, available }) => ({ _id: sku, available })) });
+    const swap = { tool: "swap", slot: 1, mode: "replace" };
+    planner.mockResolvedValue([swap]);
+    const input = { request: "Replace the lamp", sceneId: null, budget: 1000000,
+      selected: ["G20"], pinned: [false], candidates: [["G20", "G80", "G90"]] };
+    expect((await editSetText(input))?.next[0].sku).toBe("G80");
+    planner.mockResolvedValue([swap, { tool: "set_budget", budget: 1100000 }]);
+    expect((await editSetText(input))?.next[0].sku).toBe("G90");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 test("combined command adds a stocked category and observes the lower budget", async () => {
   current.mockResolvedValue({ _id: "buyer" });
   const fixed = offer("fixed", 600000);
