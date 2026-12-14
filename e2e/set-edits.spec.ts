@@ -199,8 +199,8 @@ test("Studio proposal is accessible at phone and desktop widths in both themes",
   await page.locator("[name=password]").fill(crypto.randomUUID());
   await page.locator("[value=register]").click();
   await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
-  for (const [width, theme] of [[390, "light"], [1440, "light"], [1440, "dark"]] as const) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  for (const [width, theme] of [[360, "light"], [360, "dark"], [390, "light"], [390, "dark"], [1440, "light"], [1440, "dark"]] as const) {
+    await page.setViewportSize({ width, height: width <= 390 ? 844 : 900 });
     await page.goto("/?theme=" + theme);
     if (process.env.ZEN_DISCOVERY_SHOTS) {
       await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
@@ -211,11 +211,20 @@ test("Studio proposal is accessible at phone and desktop widths in both themes",
     await page.getByRole("button", { name: "Xem đề xuất" }).click();
     await expect(page.getByRole("heading", { name: "Phối lại góc làm việc" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Áp dụng thay đổi" })).toBeInViewport();
+    if (width <= 390) {
+      const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+      const photo = (await page.locator(".studio-g-sample-photo .desk").boundingBox())!;
+      const proposal = (await page.locator(".studio-g-assistant").boundingBox())!;
+      expect(title.y + title.height).toBeLessThanOrEqual(photo.y);
+      expect(photo.width).toBe(width);
+      expect(proposal.width).toBeGreaterThan(width * 0.8);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const violations = (await new AxeBuilder({ page }).analyze()).violations;
     expect(violations.map((violation) => [violation.id, violation.nodes[0]?.target])).toEqual([]);
     if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
       path: process.env.ZEN_DISCOVERY_SHOTS + "/studio-proposal-" + width + "-" + theme + ".png",
+      fullPage: width <= 390,
     });
   }
 });

@@ -1,5 +1,40 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
+
+const phoneViews = [[360, "light"], [360, "dark"], [390, "light"], [390, "dark"]] as const;
+
+async function expectPhotoBelowHeading(page: Page, photo: string, width: number) {
+  const header = page.locator(".studio-g > header");
+  const title = page.getByRole("heading", { level: 1 });
+  const image = page.locator(photo);
+  const markers = page.locator(".photo .tag");
+  await expect(image).toBeVisible();
+  await expect(markers.first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const [headerBox, titleBox, photoBox] = await Promise.all([header.boundingBox(), title.boundingBox(), image.boundingBox()]);
+  expect(headerBox!.y + headerBox!.height).toBeLessThanOrEqual(titleBox!.y);
+  expect(titleBox!.y + titleBox!.height).toBeLessThanOrEqual(photoBox!.y);
+  for (const marker of await markers.all()) {
+    const box = (await marker.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(photoBox!.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(photoBox!.y + photoBox!.height);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map(({ id, nodes }) => [id, nodes[0]?.target])).toEqual([]);
+}
+
+test("phone sample keeps the header and title clear of the photo markers", async ({ page }) => {
+  for (const [width, theme] of phoneViews) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/?theme=" + theme);
+    await expect(page.locator(".photo .tag")).toHaveCount(4);
+    await expectPhotoBelowHeading(page, ".studio-g-sample-photo .desk", width);
+    if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
+      path: process.env.ZEN_DISCOVERY_SHOTS + "/studio-" + width + "-" + theme + ".png",
+    });
+  }
+});
 
 test("phone shoppers can review the savings and see every item before adding the set", async ({ page }) => {
   test.skip(process.env.ZEN_INLINE_EDITS !== "1", "Inline edits disabled");
@@ -170,6 +205,7 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
 
 test("failed photo matching preserves edited labels and offers retry and sample recovery", async ({ page }) => {
   test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires local photo and search fixtures");
+  test.setTimeout(60000);
   await page.setViewportSize({ width: 390, height: 844 });
   const { createHash } = await import("node:crypto");
   const { MongoClient } = await import("mongodb");
@@ -181,7 +217,7 @@ test("failed photo matching preserves edited labels and offers retry and sample 
   await page.goto("/");
   await page.context().addCookies([{ url: page.url(), name: "zen", value: token }]);
   try {
-    for (const [width, theme] of [[390, "light"], [1440, "light"], [1440, "dark"]] as const) {
+    for (const [width, theme] of [...phoneViews, [1440, "light"], [1440, "dark"]] as const) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.goto("/?theme=" + theme);
       await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
@@ -193,6 +229,7 @@ test("failed photo matching preserves edited labels and offers retry and sample 
       const editor = page.locator(".studio-g-review");
       const description = editor.getByRole("textbox", { name: "Mô tả" });
       await expect(page.getByRole("link", { name: "Kiểm tra nhãn" })).toBeVisible();
+      if (width <= 390) await expectPhotoBelowHeading(page, ".photo .source > img", width);
       if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
         path: process.env.ZEN_DISCOVERY_SHOTS + "/upload-" + width + "-" + theme + ".png",
       });

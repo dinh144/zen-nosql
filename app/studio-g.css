@@ -651,3 +651,43 @@
 @media (max-width: 900px) {
   .studio-g .photo:not(.uploaded) .photoTools .studio-reference-label { display: none; }
 }
+
+@media (max-width: 480px) {
+  .app.studio-g > header {
+    position: relative;
+    inset: auto;
+    padding: 8px var(--g-edge) 0;
+  }
+  .studio-g .payment-note {
+    position: static;
+    margin-inline: var(--g-edge);
+  }
+  .app.studio-g .studio,
+  .app.studio-g .studio:has(.source) {
+    grid-template: "intro" auto "photo" auto "dock" auto "proposal" auto "purchase" auto / minmax(0, 1fr);
+    padding-top: 0;
+  }
+  .app.studio-g .studio:has(.studio-g-decision):not(:has(.source)),
+  .app.studio-g .studio:has(.studio-g-decision):has(.source) {
+    grid-template: "intro" auto "photo" auto "proposal" auto "dock" auto / minmax(0, 1fr);
+  }
+  .app.studio-g .studio:not(:has(.source)) .intro,
+  .app.studio-g .studio:has(.source) .intro {
+    grid-area: intro;
+    padding: 12px var(--g-edge) 8px;
+    pointer-events: auto;
+  }
+  .studio-g .studio:not(:has(.source)) .intro h1 {
+    max-width: none;
+    font-size: clamp(25px, 7vw, 34px);
+    text-shadow: none;
+  }
+  .studio-g .studio:not(:has(.source)) .intro h1 span { display: inline; }
+  .studio-g .studio:not(:has(.source)) .studio-g-photo-actions {
+    position: static;
+    margin-top: 6px;
+  }
+  .app.studio-g .studio .photo:not(.uploaded) {
+    min-height: clamp(214px, 61vw, 275px);
+  }
+}
