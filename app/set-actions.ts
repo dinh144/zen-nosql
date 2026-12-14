@@ -95,11 +95,12 @@ export async function editSetInline(input: EditInput) {
   return { previous: items, next, decision };
 }
 
-type TextEditInput = SetInput & { request: string; sceneId: string | null; candidates: string[][] };
+type TextEditInput = SetInput & { language?: "vi" | "en"; request: string; sceneId: string | null; candidates: string[][] };
 
 export async function editSetText(input: TextEditInput, revised?: { targets: DeskTarget[]; budget: number; otherCommands: SetCommand[] }) {
   const maxBudget = input?.sceneId ? 12000000 : 5000000;
   if (process.env.ZEN_TEXT_EDITS !== "1" || !validSet(input, maxBudget) ||
+      (input.language !== undefined && input.language !== "vi" && input.language !== "en") ||
       typeof input.request !== "string" || !input.request.trim() || input.request.length > 300 || ambiguousSize(input.request) ||
       (input.sceneId !== null && (typeof input.sceneId !== "string" || !/^[a-f0-9-]{36}$/.test(input.sceneId))) ||
       !Array.isArray(input.candidates) || input.candidates.length !== input.selected.length ||
@@ -150,7 +151,7 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   const commands: SetCommand[] | null = revised
     ? revisedCommands(revised, planningSlots, maxBudget)
     : brief?.commands ?? await planSetEdit(buyer._id, input.request.trim(), planningSlots, maxBudget,
-        { budget: input.budget, total: totalPrice(previous) });
+        { budget: input.budget, total: totalPrice(previous) }, input.language ?? "vi");
   if (!commands?.length) return null;
 
   let budget = input.budget;

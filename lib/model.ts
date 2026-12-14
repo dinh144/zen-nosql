@@ -73,6 +73,7 @@ export const aiOperations = ["photo", "correction", "set-edit", "catalogue"] as 
 export type AiOperation = (typeof aiOperations)[number];
 export type UsageOperation = AiOperation | "comparison" | "index";
 export type Usage = {
+  cacheHit?: boolean;
   unmetered?: boolean;
   admissions?: { ticket: string; at: Date }[];
   operation?: UsageOperation;

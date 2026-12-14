@@ -96,6 +96,7 @@ export async function adminReport(now = new Date(), requestedEnd?: string, exclu
         _id: { day: string; model: string; operation: UsageOperation };
         cost: number;
         unmetered: number;
+        cacheHits: number;
         count: number;
       }>([
         { $match: { created, model: { $ne: "quota" } } },
@@ -104,7 +105,8 @@ export async function adminReport(now = new Date(), requestedEnd?: string, exclu
             _id: { day, model: "$model", operation: { $ifNull: ["$operation", "photo"] } },
             unmetered: { $sum: { $cond: ["$unmetered", 1, 0] } },
             cost: { $sum: "$costUSD" },
-            count: { $sum: 1 },
+            count: { $sum: { $cond: ["$cacheHit", 0, 1] } },
+            cacheHits: { $sum: { $cond: ["$cacheHit", 1, 0] } },
           },
         },
         { $sort: { "_id.day": -1 } },
