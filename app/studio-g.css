@@ -572,3 +572,10 @@
   .app.studio-g .board .studio-g-assistant:has(.desk-plan) { position: relative; top: auto; max-height: none; overflow: visible; }
   .studio-g-assistant:has(.desk-plan) .studio-g-assistant-content { overflow: visible; padding-inline: 0; }
 }
+
+.studio-g .studio-g-photo-actions { align-items: center; gap: 6px; }
+.studio-g .studio-sample-label {
+  background: #20190ff0; color: #fffaf0; font-size: 12px;
+  padding: 7px 10px; border-radius: 99px; font-weight: 650;
+}
+.studio-g .studio-g-set > .studio-g-review-swap { color: var(--g-accent); padding: 6px 2px; }
