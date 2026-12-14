@@ -523,7 +523,7 @@ export default function Workspace({
           <small>{t("Đề xuất trên ảnh tham chiếu", "Proposal on the reference photo")}</small>
           <strong>{selectedChange.index + 1} · {selectedChange.item.name} · {delta(selectedChange.item, selectedChange.previous)}</strong>
         </div>
-        <button type="button" aria-label={t("Đóng xem trước", "Close item preview")} onClick={() => {
+        <button key={selectedChange.index} autoFocus type="button" aria-label={t("Đóng xem trước", "Close item preview")} onClick={() => {
           previewTrigger.current?.focus();
           setPreviewMarker(null);
         }}><X size={18} /></button>

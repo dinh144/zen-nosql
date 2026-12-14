@@ -35,6 +35,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
         {!data?.rows.length && <section className="shop-row">
           <h2>{invalid ? t("Mã sản phẩm không hợp lệ.", "Invalid SKU.") : t("Không tìm thấy sản phẩm.", "No products found.")}</h2>
           {sku && <Link className="shop-link" href={{ pathname, query }}>{t("Xóa bộ lọc", "Clear filter")}</Link>}
+          {!sku && page > 0 && <Link className="shop-link" href={{ pathname, query }}>{t("Xem tất cả sản phẩm", "All products")}</Link>}
         </section>}
         {data?.rows.map((product, i) => (
           <details key={product._id} open={i === 0}>

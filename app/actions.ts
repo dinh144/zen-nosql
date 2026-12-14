@@ -80,7 +80,8 @@ export async function correct(id: string, slots: Slot[], remove?: number) {
     return null;
   }
 }
-import { orders, carts } from "../lib/db";
+import { orders } from "../lib/db";
+import { cartFor } from "../lib/purchases";
 import { addSet, reserve, settle } from "../lib/checkout";
 import { stripeReady, stripeSession } from "../lib/stripe";
 import type { Variant } from "../lib/model";
@@ -92,7 +93,7 @@ export async function historyForBuyer() {
   const user = await current("buyer");
   if (!user) return null;
   return {
-    cart: await carts.findOne({ _id: user._id }),
+    cart: await cartFor(user._id),
     orders: await orders
       .find({ buyer: user._id })
       .sort({ created: -1 })
