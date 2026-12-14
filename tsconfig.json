@@ -28,5 +28,5 @@
     "**/*.ts",
     "**/*.tsx"
   ],
-  "exclude": ["node_modules", "extension"]
+  "exclude": ["node_modules"]
 }
