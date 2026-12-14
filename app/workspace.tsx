@@ -1035,6 +1035,7 @@ export default function Workspace({
             <>
               <p>{user.email}</p>
               {user.role === "buyer" && <Link className="link" href={{ pathname: "/cart", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Mở giỏ hàng", "Open cart")}</Link>}
+              {user.role === "buyer" && <Link className="link" href={{ pathname: "/orders", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Đơn hàng", "Orders")}</Link>}
               <button
                 className="buy"
                 onClick={async () => {
