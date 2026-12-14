@@ -36,17 +36,17 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await expect(page).toHaveURL(/theme=light&exclude=1&notice=date$/);
       await expect(page.locator("main").getByRole("alert")).toContainText("Invalid or future date");
       await expect(date).toHaveValue(latest);
-      await expect(page.getByLabel("Exclude Stripe tests from sales")).toBeChecked();
+      await expect(page.getByLabel("Exclude Stripe test orders from sales")).toBeChecked();
     }
     await expect(page.getByText(/Stripe test orders excluded/)).toBeVisible();
     await expect(page.getByText(/External refunds/)).toBeVisible();
-    await expect(page.getByText(/Manual account deletion/)).toBeVisible();
+    await expect(page.getByText(/Deleting an account manually/)).toBeVisible();
     await page.getByLabel("Week ending").fill("2000-03-01");
     await page.getByRole("button", { name: "View week" }).click();
     await expect(page).toHaveURL(/end=2000-03-01/);
     await expect(page.locator(".market-days small").first()).toHaveText("24/02");
     await expect(page.getByRole("link", { name: "Refresh" })).toHaveAttribute("href", /end=2000-03-01/);
-    await expect(page.getByText(/Index execution check only/)).toBeVisible();
+    await expect(page.getByText(/This checks the search indexes/)).toBeVisible();
     await page.getByRole("button", { name: "Run last-unit race" }).click();
     const race = page.locator(".market-race");
     await expect(race).toContainText("Successful 1 · Conflicts 1");
@@ -58,10 +58,10 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await expect(page.locator(".market-rankings li")).toHaveCount(6, { timeout: 30000 });
     await expect(page.locator(".market-rankings")).toContainText(/Vector \d+/);
     await page.getByRole("link", { name: "VI", exact: true }).click();
-    await expect(page.getByLabel("Loại đơn Stripe thử nghiệm khỏi doanh thu")).toBeChecked();
+    await expect(page.getByLabel("Loại đơn thanh toán thử qua Stripe khỏi doanh thu")).toBeChecked();
     await expect(page.getByText(/Hoàn tiền ngoài hệ thống/)).toBeVisible();
-    await expect(page.getByText(/Xóa thủ công tài khoản/)).toBeVisible();
-    await expect(page.getByLabel("Ngày cuối tuần báo cáo")).toHaveValue("2000-03-01");
+    await expect(page.getByText(/Khi xóa tài khoản thủ công/)).toBeVisible();
+    await expect(page.getByLabel("Ngày kết thúc tuần báo cáo")).toHaveValue("2000-03-01");
     await page.getByRole("link", { name: "Tuần gần nhất có doanh thu" }).click();
     await expect(date).toHaveValue(latest);
     for (const theme of ["dark", "light"]) {

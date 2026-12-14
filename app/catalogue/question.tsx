@@ -114,7 +114,7 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
               </ul>
               <details>
                 <summary>{citations.length} {t("sản phẩm tham khảo", citations.length === 1 ? "catalogue entry" : "catalogue entries")}</summary>
-                {result?.grid ? <p>{t("Trong các sản phẩm đang hiển thị.", "From the displayed products.")}</p> : !result?.hybrid && <p>{t("Kết quả tìm kiếm theo từ khóa.", "Keyword search results.")}</p>}
+                {result?.grid ? <p>{t("Câu trả lời chỉ dựa trên các sản phẩm đang hiển thị.", "This answer covers only the products shown on this page.")}</p> : !result?.hybrid && <p>{t("Kết quả tìm kiếm theo từ khóa.", "Keyword search results.")}</p>}
                 <ul aria-label={t("Nguồn trong danh mục", "Catalogue sources")}>
                   {citations.map((item, index) => (
                     <li key={item._id}><a href={"#nguon-" + index}>{item.seller} · {item.name}<ArrowDownRight aria-hidden="true" /></a></li>

@@ -80,6 +80,8 @@ for (const lang of ["vi", "en"]) test("buyer asks a catalogue question and follo
   expect(response.status()).toBe(200);
   const data = await response.json();
   expect(data.grid).toBe(true);
+  await expect(page.getByText(en ? "This answer covers only the products shown on this page."
+    : "Câu trả lời chỉ dựa trên các sản phẩm đang hiển thị.")).toBeAttached();
   const prices = page.getByRole("list", { name: en ? "Prices and SKUs" : "Giá và mã sản phẩm" });
   const variants = data.citations.flatMap((item: { variants: { sku: string; price: number }[] }) => item.variants)
     .sort((a: { price: number }, b: { price: number }) => a.price - b.price);
