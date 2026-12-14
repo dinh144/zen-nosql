@@ -1,4 +1,6 @@
 import { Button } from "../../components/ui/button";
+import { cartLineInput } from "../../lib/forms/commerce";
+import { formFields } from "../../lib/forms/fields";
 import { localTime, stripeNotice } from "../order-states";
 import { pageTitle } from "../page-title";
 import type { QuantityAction } from "./quantity-form";
@@ -37,12 +39,11 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
     const owner = await requireRole("buyer", query);
     const money = priceFormatter(query.lang === "en");
     const t = (vi: string, english: string) => query.lang === "en" ? english : vi;
-    const action = form.get("action");
-    const quantity = form.get("qty");
-    const ok = revision && (action === "remove" ||
-      (action === "update" && typeof quantity === "string" && /^[1-9]\d*$/.test(quantity))) &&
-      await requote(owner._id, revision, sku, action === "remove" ? "0" : String(quantity));
-    if (action === "remove") redirect("/cart?" + new URLSearchParams(query) + (ok ? "" : "&conflict=1"));
+    const fields = formFields(form, ["action", "qty"]);
+    const parsed = cartLineInput(query.lang).safeParse({ ...fields, revision, sku });
+    const ok = parsed.success && await requote(owner._id, parsed.data.revision, parsed.data.sku,
+      parsed.data.action === "remove" ? "0" : parsed.data.qty);
+    if (fields.action === "remove") redirect("/cart?" + new URLSearchParams(query) + (ok ? "" : "&conflict=1"));
     revalidatePath("/cart");
     const updated = ok ? await cartFor(owner._id) : null;
     const line = updated?.lines.find(line => line.sku === sku);

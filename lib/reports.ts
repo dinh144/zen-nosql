@@ -1,3 +1,4 @@
+import { adminWeekInput } from "./forms/queries.ts";
 import { sellerOrders } from "./seller-orders.ts";
 export { sellerOrders } from "./seller-orders.ts";
 import { orders, usage, products, sellers, inventory } from "./db.ts";
@@ -27,13 +28,13 @@ type Metrics = {
 export async function adminReport(now = new Date(), requestedEnd?: string, excludeTests = false) {
   const deadline = { maxTimeMS: 5000 };
   const today = localDate.format(now);
-  const selected = typeof requestedEnd === "string" && /^[1-9]\d{3}-\d\d-\d\d$/.test(requestedEnd)
-    && requestedEnd <= today && Number.isFinite(Date.parse(requestedEnd))
-    && new Date(requestedEnd).toISOString().slice(0, 10) === requestedEnd;
+  const parsedEnd = adminWeekInput(today).safeParse({ end: requestedEnd });
+  const selectedEnd = parsedEnd.data?.end;
+  const selected = selectedEnd !== undefined;
   const state = { $in: ["paid", "shipped", "held"] as Order["state"][] };
   const latest = selected ? null : await orders.findOne({ state: { $in: ["paid", "shipped"] }, created: { $lte: now } },
     { ...deadline, sort: { created: -1 }, projection: { _id: 0, created: 1 } });
-  const end = selected ? requestedEnd : latest ? localDate.format(latest.created) : today;
+  const end = selectedEnd ?? (latest ? localDate.format(latest.created) : today);
   const midnight = Date.parse(end + "T00:00:00+07:00");
   const start = new Date(midnight - 6 * 86400000);
   const created = { $gte: start, $lte: new Date(Math.min(now.getTime(), midnight + 86400000 - 1)) };

@@ -12,13 +12,19 @@ import { retrieve, SearchUnavailable } from "../lib/search";
 import { current } from "../lib/auth";
 import { scenes } from "../lib/db";
 import { aiUsageAllowed } from "../lib/ai-usage";
-import { normalize, detect, parseSlots } from "../lib/vision";
+import { normalize, detect } from "../lib/vision";
+import { formFields } from "../lib/forms/fields";
+import { photoUploadInput, sceneCorrectionInput } from "../lib/forms/studio";
+import { reserveInput, releaseInput } from "../lib/forms/commerce";
+import { sellerPageInput } from "../lib/forms/queries";
 import type { Scene, Slot } from "../lib/model";
 
 export async function upload(data: FormData): Promise<Scene | null> {
-  const user = await current("buyer"),
-    file = data.get("file");
-  if (!user || !(file instanceof File)) return null;
+  const user = await current("buyer");
+  const fields = formFields(data, ["file", "language"]);
+  const parsed = photoUploadInput(fields.language === "en" ? "en" : "vi").safeParse(fields);
+  if (!user || !parsed.success) return null;
+  const { file, language } = parsed.data;
   const buyer = user._id;
   if (!(await aiUsageAllowed(buyer, "photo"))) return null;
   try {
@@ -27,7 +33,7 @@ export async function upload(data: FormData): Promise<Scene | null> {
       _id: crypto.randomUUID(),
       buyer,
       created: new Date(),
-      slots: await detect(photo, buyer, data.get("language") === "en" ? "en" : "vi"),
+      slots: await detect(photo, buyer, language),
     };
     await mkdir(".photos", { recursive: true, mode: 0o700 });
     const path = ".photos/" + scene._id;
@@ -45,11 +51,10 @@ export async function upload(data: FormData): Promise<Scene | null> {
 }
 export async function correct(id: string, slots: Slot[], remove?: number) {
   const user = await current("buyer");
-  if (!user || typeof id !== "string") return null;
+  const input = sceneCorrectionInput().safeParse({ id, slots, remove });
+  if (!user || !input.success) return null;
+  const parsed = input.data.slots;
   try {
-    const parsed = parseSlots(slots);
-    if (remove !== undefined && (!Number.isInteger(remove) || remove < 0 || remove >= parsed.length))
-      return null;
     const owner = { _id: id, buyer: user._id };
     if (!(await scenes.findOne(owner, { projection: { _id: 1 } })) ||
         !(await aiUsageAllowed(user._id, "correction"))) return null;
@@ -103,12 +108,7 @@ export async function historyForBuyer() {
 }
 export async function confirm(revision: string, prefs?: { lang?: string; theme?: string }) {
   const user = await current("buyer");
-  if (
-    !user ||
-    typeof revision !== "string" ||
-    !/^[-a-f0-9]{36}$/.test(revision)
-  )
-    return null;
+  if (!user || !reserveInput(prefs?.lang === "en" ? "en" : "vi").safeParse({ revision }).success) return null;
   try {
     const order = await reserve(user._id, revision);
     const url = await stripeSession(order).catch(() => null);
@@ -121,13 +121,13 @@ export async function confirm(revision: string, prefs?: { lang?: string; theme?:
 }
 export async function release(id: string) {
   const user = await current("buyer");
-  if (!user || typeof id !== "string" || stripeReady) return null;
+  if (!user || !releaseInput().safeParse({ id }).success || stripeReady) return null;
   return settle(user._id, id, "cancelled");
 }
 import { sellerReport } from "../lib/reports";
 export async function catalogPage(page: number) {
   const seller = await current("seller");
-  if (!seller || !Number.isSafeInteger(page) || page < 0 || page > 500)
+  if (!seller || !sellerPageInput().safeParse(page).success)
     return null;
   return sellerReport(seller._id, page);
 }

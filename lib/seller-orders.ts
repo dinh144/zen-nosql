@@ -1,3 +1,4 @@
+import { sellerCursorInput } from "./forms/queries.ts";
 import type { Filter } from "mongodb";
 import { orders } from "./db.ts";
 import type { Order } from "./model.ts";
@@ -26,12 +27,8 @@ export function sellerReceipt(seller: string, receipt: string) {
 }
 
 export function parseOrderCursor(value?: string) {
-  if (!value || value.length > 154) return;
-  const split = value.indexOf("~");
-  const id = value.slice(split + 1);
-  const created = new Date(value.slice(0, split));
-  if (split !== 24 || !id || !Number.isFinite(created.getTime()) || created.toISOString() !== value.slice(0, split)) return;
-  return { created, id };
+  const parsed = sellerCursorInput().safeParse(value);
+  return parsed.success ? parsed.data : undefined;
 }
 
 export function sellerOrderCursor(seller: string, after?: string) {

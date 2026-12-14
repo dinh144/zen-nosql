@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import { categories, type Slot } from "./model.ts";
+import { photoFileInput, slotsInput } from "./forms/studio.ts";
 import { providerJson } from "./ai-usage.ts";
 
 const model = "claude-haiku-5-5";
@@ -25,31 +26,11 @@ const schema = {
   },
 };
 export function parseSlots(data: unknown): Slot[] {
-  if (!Array.isArray(data) || data.length < 1 || data.length > 8)
-    throw Error("Invalid slot count");
-  return data.map(({ category, box, attributes, uncertain }) => {
-    if (
-      !categories.includes(category) ||
-      !Array.isArray(box) ||
-      box.length !== 4 ||
-      !box.every((v) => Number.isFinite(v) && v >= 0 && v <= 1) ||
-      box[0] >= box[2] ||
-      box[1] >= box[3] ||
-      typeof attributes !== "string" ||
-      !attributes.trim() ||
-      attributes.length > 160 ||
-      typeof uncertain !== "boolean"
-    )
-      throw Error("Invalid slot");
-    return { category, box, attributes: attributes.trim(), uncertain };
-  });
+  return slotsInput().parse(data);
 }
+
 export async function normalize(file: File) {
-  if (
-    file.size > 5000000 ||
-    !["image/webp", "image/jpeg", "image/png"].includes(file.type)
-  )
-    throw Error("Invalid file");
+  photoFileInput().parse(file);
   const source = sharp(Buffer.from(await file.arrayBuffer()), {
     limitInputPixels: 30000000,
   });

@@ -1,3 +1,4 @@
+import { adminExcludeInput } from "../../lib/forms/queries";
 import { Scene } from "../theme";
 import { redirect } from "next/navigation";
 import { pageTitle } from "../page-title";
@@ -24,7 +25,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const { theme } = preferences(params);
   const t = (vi: string, english: string) => en ? english : vi;
   const number = (value: number) => value.toLocaleString(en ? "en-GB" : "vi-VN");
-  const exclude = params.exclude === "1";
+  const exclude = adminExcludeInput.parse(params.exclude);
   const latest = "/admin?lang=" + lang + "&theme=" + theme + (exclude ? "&exclude=1" : "");
   const report = await adminReport(new Date(), params.end, exclude).catch(() => null);
   if (report && params.end !== undefined && !report.selected) redirect(latest + "&notice=date");

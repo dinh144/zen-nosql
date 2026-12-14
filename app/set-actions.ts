@@ -2,12 +2,13 @@
 
 import { inventory, products, scenes, sellers } from "../lib/db";
 import { available, solvePlan, totalPrice, type SetSlot, type Offer } from "../lib/match";
-import { alternativesFor, ambiguousSize, requestedSize, swapOffer, type Decision, type Rejection } from "../lib/set-edits";
+import { alternativesFor, requestedSize, swapOffer, type Decision, type Rejection } from "../lib/set-edits";
 import { current } from "../lib/auth";
 import { aiUsageAllowed } from "../lib/ai-usage";
 import { planSetEdit } from "../lib/set-intent-provider";
 import { example, finishPalettes, productEvidence, retrieve } from "../lib/search";
-import { labels, validSku } from "../lib/model";
+import { labels } from "../lib/model";
+import { applyPreviewInput, inlineSwapInput, revisedBriefInput, textPlanInput } from "../lib/forms/studio";
 import { adc } from "../lib/embed";
 import { colourBrief, parseSetIntent, type DeskTarget, type PlanningSlot, type SetCommand } from "../lib/set-intent";
 
@@ -23,11 +24,6 @@ type EditInput = SetInput & {
   slot: number;
   mode: "cheaper" | "replace";
 };
-
-function skus(value: unknown, max: number): value is string[] {
-  return Array.isArray(value) && value.length > 0 && value.length <= max &&
-    value.every(validSku);
-}
 
 async function catalogueOffers(skus: string[]) {
   const [rows, stock] = await Promise.all([
@@ -55,18 +51,11 @@ async function catalogueOffers(skus: string[]) {
   return offers;
 }
 
-function validSet(input: SetInput, maxBudget: number) {
-  return input && Number.isSafeInteger(input.budget) && input.budget >= 1000000 &&
-    input.budget <= maxBudget && input.budget % 50000 === 0 && skus(input.selected, 8) &&
-    Array.isArray(input.pinned) && input.pinned.length === input.selected.length &&
-    input.pinned.every((value) => typeof value === "boolean");
-}
-
-export async function editSetInline(input: EditInput) {
-  if (process.env.ZEN_INLINE_EDITS !== "1" || !validSet(input, input?.sceneId ? 12000000 : 5000000) ||
-      !skus(input.candidates, 8) || !Number.isInteger(input.slot) || input.slot < 0 ||
-      input.slot >= input.selected.length || input.pinned[input.slot] ||
-      (input.mode !== "cheaper" && input.mode !== "replace")) return null;
+export async function editSetInline(payload: EditInput) {
+  if (process.env.ZEN_INLINE_EDITS !== "1") return null;
+  const parsed = inlineSwapInput().safeParse(payload);
+  if (!parsed.success) return null;
+  const input = parsed.data;
 
   if (input.sceneId === null) {
     const sample = await example();
@@ -75,7 +64,6 @@ export async function editSetInline(input: EditInput) {
         !input.candidates.every((sku) => sample[input.slot].offers.some((item) => item.sku === sku)))
       return null;
   } else {
-    if (typeof input.sceneId !== "string" || !/^[a-f0-9-]{36}$/.test(input.sceneId)) return null;
     const buyer = await current("buyer");
     if (!buyer || !(await scenes.findOne({ _id: input.sceneId, buyer: buyer._id }, { projection: { _id: 1 } })))
       return null;
@@ -97,14 +85,16 @@ export async function editSetInline(input: EditInput) {
 
 type TextEditInput = SetInput & { language?: "vi" | "en"; request: string; sceneId: string | null; candidates: string[][] };
 
-export async function editSetText(input: TextEditInput, revised?: { targets: DeskTarget[]; budget: number; otherCommands: SetCommand[] }) {
-  const maxBudget = input?.sceneId ? 12000000 : 5000000;
-  if (process.env.ZEN_TEXT_EDITS !== "1" || !validSet(input, maxBudget) ||
-      (input.language !== undefined && input.language !== "vi" && input.language !== "en") ||
-      typeof input.request !== "string" || !input.request.trim() || input.request.length > 300 || ambiguousSize(input.request) ||
-      (input.sceneId !== null && (typeof input.sceneId !== "string" || !/^[a-f0-9-]{36}$/.test(input.sceneId))) ||
-      !Array.isArray(input.candidates) || input.candidates.length !== input.selected.length ||
-      !input.candidates.every((group) => skus(group, 8))) return null;
+export async function editSetText(payload: TextEditInput, revised?: { targets: DeskTarget[]; budget: number; otherCommands: SetCommand[] }) {
+  if (process.env.ZEN_TEXT_EDITS !== "1") return null;
+  const locale = payload?.language === "en" ? "en" : "vi";
+  const parsed = textPlanInput(locale).safeParse(payload);
+  if (!parsed.success) return null;
+  const input = parsed.data;
+  const maxBudget = input.sceneId ? 12000000 : 5000000;
+  const briefInput = revisedBriefInput(maxBudget, locale).optional().safeParse(revised);
+  if (!briefInput.success) return null;
+  revised = briefInput.data;
 
   const buyer = await current("buyer");
   if (!buyer) return null;
@@ -312,16 +302,10 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
 }
 
 function revisedCommands(revised: { targets: DeskTarget[]; budget: number; otherCommands: SetCommand[] }, slots: PlanningSlot[], maxBudget: number): SetCommand[] | null {
-  if (!Array.isArray(revised.targets) || revised.targets.length < 1 || revised.targets.length > 4 ||
-      !Number.isSafeInteger(revised.budget) || revised.budget < 1000000 ||
-      revised.budget > maxBudget || revised.budget % 50000) return null;
   const commands: SetCommand[] = [{ tool: "set_budget", budget: revised.budget }];
-  const seen = new Set<number>();
   for (const target of revised.targets) {
-    if (!target || !Number.isInteger(target.slot) || seen.has(target.slot) || typeof target.required !== "boolean") return null;
     const slot = slots[target.slot - 1];
     if (!slot || slot.pinned) return null;
-    seen.add(target.slot);
     if (target.finish === null) commands.push({ tool: "keep", slot: target.slot });
     else {
       const finish = slot.finishes.indexOf(target.finish) + 1;
@@ -329,23 +313,16 @@ function revisedCommands(revised: { targets: DeskTarget[]; budget: number; other
       commands.push({ tool: "finish", slot: target.slot, finish, required: target.required });
     }
   }
-  if (!Array.isArray(revised.otherCommands) ||
-      revised.otherCommands.some(command => !command || !["swap", "search", "add_category"].includes(command.tool))) return null;
   return parseSetIntent({ commands: [...commands, ...revised.otherCommands] }, maxBudget, slots);
 }
 
-export async function checkTextPreview(input: SetInput & { sceneId: string | null; next: { sku: string; price: number }[]; limit: number }) {
-  const maxBudget = input?.sceneId ? 12000000 : 5000000;
-  if (process.env.ZEN_TEXT_EDITS !== "1" || !validSet(input, maxBudget) ||
-      !Array.isArray(input.next) || input.next.some(item => !item || !Number.isSafeInteger(item.price)) ||
-      !skus(input.next.map(item => item.sku), 8) ||
-      input.next.length < input.selected.length ||
-      !Number.isSafeInteger(input.limit) || input.limit < 1000000 || input.limit > maxBudget ||
-      input.limit % 50000 ||
-      input.selected.some((sku, i) => input.pinned[i] && input.next[i].sku !== sku)) return false;
+export async function checkTextPreview(payload: SetInput & { sceneId: string | null; next: { sku: string; price: number }[]; limit: number }) {
+  if (process.env.ZEN_TEXT_EDITS !== "1") return false;
+  const parsed = applyPreviewInput().safeParse(payload);
+  if (!parsed.success) return false;
+  const input = parsed.data;
   const buyer = await current("buyer");
-  if (!buyer || (input.sceneId !== null && (typeof input.sceneId !== "string" ||
-    !/^[a-f0-9-]{36}$/.test(input.sceneId) || !(await scenes.findOne({ _id: input.sceneId, buyer: buyer._id }))))) return false;
+  if (!buyer || (input.sceneId !== null && !(await scenes.findOne({ _id: input.sceneId, buyer: buyer._id })))) return false;
   const offers = await catalogueOffers(input.next.map(item => item.sku));
   const next = input.next.map(item => offers.get(item.sku));
   return next.every((item, i): item is Offer => !!item && item.price === input.next[i].price) &&
