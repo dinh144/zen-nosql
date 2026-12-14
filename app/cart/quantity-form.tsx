@@ -1,11 +1,24 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef } from "react";
+import { useForm } from "react-hook-form";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { cartLineInput } from "@/lib/forms/commerce";
 
 type QuantityResult = { ok: boolean; message: string };
 export type QuantityAction = (previous: QuantityResult | null, form: FormData) => Promise<QuantityResult>;
 
-export function QuantityForm({ action, children }: { action: QuantityAction; children: React.ReactNode }) {
+export function QuantityForm({ action, sku, revision, en, quantity, available }: {
+  action: QuantityAction; sku: string; revision: string; en: boolean; quantity: number; available: number;
+}) {
+  const status = useId();
+  const { register, handleSubmit, setValue, formState: { errors } } = useForm({
+    resolver: zodResolver(cartLineInput(en ? "en" : "vi")),
+    defaultValues: { sku, revision, action: "update", qty: String(quantity) },
+  });
+  const error = "qty" in errors ? errors.qty?.message : undefined;
   const [result, dispatch, pending] = useActionState(action, null);
   const form = useRef<HTMLFormElement>(null);
   const submitted = useRef(false);
@@ -17,11 +30,25 @@ export function QuantityForm({ action, children }: { action: QuantityAction; chi
 
   return (
     <form ref={form} action={dispatch} aria-busy={pending} onSubmit={event => {
-      if (pending) event.preventDefault();
-      else submitted.current = true;
+      if (pending) return event.preventDefault();
+      const submitter = (event.nativeEvent as SubmitEvent).submitter;
+      const mode = submitter instanceof HTMLButtonElement && submitter.value === "remove" ? "remove" : "update";
+      setValue("action", mode);
+      setValue("revision", revision);
+      void handleSubmit(values => {
+        const payload = new FormData();
+        payload.set("action", values.action);
+        if (values.action === "update") payload.set("qty", values.qty);
+        submitted.current = true;
+        startTransition(() => dispatch(payload));
+      })(event);
     }}>
-      {children}
-      <span className={result?.ok === false ? undefined : "visually-hidden"} role="status" aria-atomic="true">{result?.message}</span>
+      <Input {...register("qty")} type="number" inputMode="numeric" min={1} max={available}
+        key={quantity} required defaultValue={quantity} aria-invalid={!!error} aria-describedby={status}
+        aria-label={(en ? "Quantity" : "Số lượng") + " · " + sku} />
+      <Button variant="zen" type="submit" className="purchase-edit" name="action" value="update">{en ? "Update" : "Cập nhật"}</Button>
+      <Button variant="zen" type="submit" className="purchase-edit" name="action" value="remove" formNoValidate>{en ? "Remove" : "Bỏ món"}</Button>
+      <span id={status} className={error || result?.ok === false ? undefined : "visually-hidden"} role="status" aria-atomic="true">{error ?? result?.message}</span>
     </form>
   );
 }
