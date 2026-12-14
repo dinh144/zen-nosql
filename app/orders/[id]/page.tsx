@@ -63,9 +63,6 @@ export default async function Receipt({ params, searchParams }: {
         </section>
         <PurchaseLines lines={order.lines} en={en} stock={stock} />
       </div>
-      <p className="purchase-note">{t(
-        "MongoDB · Giá được lưu trong đơn hàng. Số lượng hiện còn lấy từ kho và không bao gồm hàng đang giữ.",
-        "MongoDB · Order prices are frozen. Current stock excludes reserved quantities.")}</p>
     </BuyerPage>
   );
 }

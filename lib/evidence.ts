@@ -63,13 +63,15 @@ export async function mongoEvidence() {
     seller ? sellerOrders(seller).maxTimeMS(3000).explain("executionStats").catch(() => null) : null,
     previewHold(sku).catch(() => null),
   ]);
+  const afterRollback = stock ? await inventory.findOne({ _id: sku }, { projection: { available: 1, held: 1 } }).catch(() => null) : null;
   const stats = plan?.executionStats;
   // Only expose the actual winning index and counters, never the query or its identifiers.
   let stage = plan?.queryPlanner?.winningPlan;
   stage = stage?.queryPlan ?? stage;
   while (stage?.inputStage && !stage.indexName) stage = stage.inputStage;
   return {
-    sku, stock,
+    sku, stock, observedAt: new Date(),
+    afterRollback: afterRollback ? { available: afterRollback.available, held: afterRollback.held } : null,
     retrieval: hit ? { hybrid: hit.hybrid, words: hit.words, visual: hit.visual } : null,
     plan: stats ? {
       examined: stats.totalDocsExamined as number, returned: stats.nReturned as number,

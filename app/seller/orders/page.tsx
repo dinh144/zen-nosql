@@ -1,3 +1,4 @@
+import { stateNames } from "../../order-states";
 import { ChevronDown } from "lucide-react";
 import { sellers } from "../../../lib/db";
 import { totalPrice } from "../../../lib/match";
@@ -13,11 +14,6 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
     sellers.findOne({ _id: id }),
     sellerOrders(id).toArray(),
   ]);
-  const status = {
-    held: t("Đã giữ hàng", "Reserved"), paid: t("Đã thanh toán", "Paid"),
-    cancelled: t("Đã hủy", "Cancelled"), expired: t("Hết hạn giữ hàng", "Reservation expired"),
-    shipped: t("Đã gửi hàng", "Shipped"),
-  };
   const date = new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-GB", {
     timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
   });
@@ -34,7 +30,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
             <summary>
               <img src={sale.lines[0].image} alt="" />
               <span><strong>#{sale._id.slice(0, 8)}</strong><small>{date.format(sale.created)} (UTC+7)</small></span>
-              <span>{status[sale.state]}</span>
+              <span className="zen-order-status" data-state={sale.state}>{stateNames[sale.state][lang === "en" ? 1 : 0]}</span>
               <strong><small>{t("Tạm tính", "Shop subtotal")}</small>{money(totalPrice(sale.lines))}</strong>
               <ChevronDown />
             </summary>

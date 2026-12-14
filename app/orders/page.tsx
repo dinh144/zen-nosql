@@ -21,12 +21,13 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
             href={{ pathname: "/orders/" + order._id, query }}>
             <img src={order.image} alt="" />
             <span><b>#{order._id.slice(0, 8)}</b><small>{localTime(order.created, en)}</small></span>
-            <span>{stateNames[order.state][en ? 1 : 0]}</span>
+            <span><span className="zen-order-status" data-state={order.state}>{stateNames[order.state][en ? 1 : 0]}</span></span>
             <span><strong>{money(order.total)}</strong><small>{order.quantity} {t("món", order.quantity === 1 ? "item" : "items")}</small></span>
             <ChevronRight />
           </Link>
         )) : <div className="purchase-total">
           <h2>{t("Bạn chưa có đơn hàng.", "No orders yet.")}</h2>
+          <p>{t("Phối bộ sản phẩm trong Studio để bắt đầu.", "Build a set in Studio to get started.")}</p>
           <StudioLink params={query} />
         </div>}
       </div>

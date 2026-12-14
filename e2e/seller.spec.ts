@@ -41,11 +41,13 @@ async function visit(page: Page, path: string) {
   await page.goto(path);
 }
 
-async function checkViews(page: Page, screen: string) {
+async function checkViews(page: Page, screen: string, path = "/seller/" + screen) {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     for (const theme of ["light", "dark"]) {
-      await page.goto("/seller/" + screen + "?theme=" + theme);
+      const url = new URL(path, page.url());
+      url.searchParams.set("theme", theme);
+      await page.goto(url.href);
       await expect(page.locator("main.shop")).toBeVisible();
       await expect(page.locator("main.shop")).toHaveAttribute("data-theme", theme);
       await page.evaluate(() => document.fonts.ready);
@@ -103,6 +105,10 @@ test("shop owner can find a SKU and change only its available count", async ({ p
   await page.getByRole("link", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
   await checkViews(page, "inventory");
+  await page.getByRole("textbox", { name: "Mã sản phẩm" }).fill("no-matching-sku");
+  await page.getByRole("button", { name: "Tìm mã" }).click();
+  await expect(page.getByRole("link", { name: "Xóa bộ lọc" })).toBeVisible();
+  await checkViews(page, "inventory-empty", "/seller/inventory?sku=no-matching-sku");
 });
 
 test("orders show this shop’s subtotal and omit private fields even in the response", async ({ page }) => {
@@ -130,7 +136,7 @@ test("orders show this shop’s subtotal and omit private fields even in the res
     for (const secret of [foreign, buyer, provider]) expect(html).not.toContain(secret);
     await page.getByRole("link", { name: "EN", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
-    await checkViews(page, "orders");
+    await checkViews(page, "seller-orders", "/seller/orders");
   } finally {
     await orders.deleteMany({ _id: { $in: orderIds } });
   }

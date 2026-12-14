@@ -32,6 +32,8 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       const evidence = page.locator(".market-readout");
       await expect(evidence).toContainText("lines.seller_1_created_-1", { timeout: 15000 });
       await expect(evidence).toContainText("Đã hoàn tác");
+      await expect(evidence).toContainText("Trước → trong giao dịch → sau hoàn tác");
+      await expect(page.getByText(/Quan sát lúc/)).toBeVisible();
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
         await expect(page.locator(".market nav svg").first()).toBeVisible();
@@ -46,7 +48,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       }
     }
     await users.updateOne({ _id: id }, { $set: { role: "seller" } });
-    await page.getByRole("button", { name: "Chạy kiểm tra" }).click();
+    await page.getByRole("button", { name: "Chạy lại" }).click();
     await expect(page.locator(".market-readout")).toHaveCount(0);
     await page.reload();
     await expect(page).toHaveURL(/\/seller\/inventory/);

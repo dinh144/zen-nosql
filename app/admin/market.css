@@ -34,3 +34,6 @@
   .market-days, .market-days small { font-size: 11px; }
   .market .market-row { gap: 12px; }
 }
+
+.market-proof .market-readout { gap: 10px; }
+.market-proof .market-readout :is(p, strong) { line-height: 1.45; }

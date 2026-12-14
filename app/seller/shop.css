@@ -72,3 +72,7 @@
   .shop-edit label { width: 100%; }
   .shop-edit input { flex: 1; }
 }
+
+.shop summary { padding-block: 12px; }
+.shop summary > strong, .shop summary > span strong { color: var(--g-ink); }
+.shop a.shop-link { display: inline-grid; align-content: center; min-height: 44px; }
