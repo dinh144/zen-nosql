@@ -24,6 +24,8 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const t = (vi: string, english: string) => en ? english : vi;
   const cart = await cartFor(buyer._id);
   const revision = cart?.revision;
+  const total = cart && money(totalPrice(cart.lines));
+  const holdTime = t(`${holdDuration / 60000} phút`, `${holdDuration / 60000} minutes`);
   const units = cart?.lines.reduce((count, line) => count + line.qty, 0) ?? 0;
   const stock = cart && await cartStock(cart.lines);
   const blocked = cart?.lines.some((line) => (stock?.get(line.sku) ?? 0) < line.qty);
@@ -44,8 +46,8 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
     return updated && line
       ? { ok: true, message: t(`${line.name}: đã cập nhật số lượng thành ${line.qty}. Tổng giỏ hàng ${money(totalPrice(updated.lines))}.`,
           `${line.name}: quantity updated to ${line.qty}. Cart total ${money(totalPrice(updated.lines))}.`) }
-      : { ok: false, message: t("Chưa cập nhật được số lượng. Vui lòng kiểm tra giỏ hàng và thử lại.",
-          "Quantity could not be updated. Check your cart and try again.") };
+      : { ok: false, message: t("Chưa cập nhật được món này. Kiểm tra số lượng còn bán và số lượng đã nhập.",
+          "Couldn’t update this item. Check the available stock and quantity.") };
   }
   async function checkout() {
     "use server";
@@ -65,12 +67,18 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
         <section className="purchase-total purchase-cart-summary dir-g-panel">
           <p>{t(`${units} món`, `${units} ${units === 1 ? "item" : "items"}`)}</p>
           <h2>{t("Tổng cộng", "Total")}</h2>
-          <strong>{money(totalPrice(cart.lines))}</strong>
+          <strong>{total}</strong>
           {blocked ? <p role="alert">{t("Bỏ món không còn bán hoặc giảm số lượng trước khi đặt hàng.",
             "Remove unavailable items or reduce quantities before checkout.")}</p> : <p>{stripeReady ? t("Thanh toán thử qua Stripe. Không thu tiền thật.", "Stripe test checkout. You won’t be charged.")
-            : t(`Giữ hàng ${holdDuration / 60000} phút · Chưa cần thanh toán`, `Reserve for ${holdDuration / 60000} minutes · No payment required`)}</p>}
+            : t(`Giữ hàng ${holdTime} · Chưa cần thanh toán`, `Reserve for ${holdTime} · No payment required`)}</p>}
           <p>{t("Mỗi thay đổi sẽ cập nhật giá của cả giỏ hàng.", "Prices update whenever you change your cart.")}</p>
-          <form action={checkout}><button disabled={blocked} className="dir-g-button">{stripeReady ? t("Thanh toán thử", "Test checkout") : t("Giữ hàng ngay", "Reserve this set")}</button></form>
+          <form action={checkout} className="purchase-reserve">
+            <div className="purchase-reserve-total">
+              <strong>{total}</strong>
+              <small>{stripeReady ? t("Thanh toán thử", "Test payment") : t(`Giữ ${holdTime}`, `${holdTime} hold`)}</small>
+            </div>
+            <button disabled={blocked} className="dir-g-button">{stripeReady ? t("Thanh toán thử", "Test checkout") : t("Giữ hàng ngay", "Reserve this set")}</button>
+          </form>
           <StudioLink params={query} />
         </section>
         <PurchaseLines lines={cart.lines} en={en} edit={edit} stock={stock ?? undefined} />

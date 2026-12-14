@@ -44,3 +44,14 @@
   border: 1px solid var(--g-line); border-radius: 10px; background: var(--g-canvas); color: inherit;
 }
 .browse-login button { min-height: 44px; }
+
+.browse[data-browsing=true] { margin-top: 0; }
+.browse-ask-guest { margin-block: 22px; padding: 16px; }
+.browse-ask-guest h2 { font-size: 18px; }
+@media (max-width: 680px) {
+  .dir-g-page-title[data-browsing=true] h1 { font-size: clamp(29px, 8.5vw, 42px); }
+  .browse[data-browsing=true] nav {
+    flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin: 8px -4px 12px;
+  }
+  .browse[data-browsing=true] nav a { display: grid; align-content: center; min-height: 44px; white-space: nowrap; }
+}

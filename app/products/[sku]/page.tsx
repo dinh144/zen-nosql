@@ -67,7 +67,7 @@ export default async function ProductPage({ params, searchParams }: {
           <Link className="offer-back" href={{ pathname: "/catalogue", query, hash: "browse" }}>
             <ArrowLeft />{labels[category][vi ? 0 : 1]}
           </Link>
-          {!account && <CatalogueSignIn {...query} />}
+          {!account && <CatalogueSignIn {...query} secondary />}
         </div>
         <div className="offer-heading">
           <h1>{second ? t("So sánh sản phẩm", "Compare offers") : first.name}</h1>
@@ -88,7 +88,7 @@ export default async function ProductPage({ params, searchParams }: {
                 <strong>{money(offer.price)}</strong>
                 <dl>
                   <div><dt>{t("Cửa hàng", "Shop")}</dt><dd>{offer.shop ?? t("Chưa rõ", "Unknown")}</dd></div>
-                  <div><dt>{t("Có thể mua", "Available")}</dt>
+                  <div data-different={second && first.available !== second.available}><dt>{t("Có thể mua", "Available")}</dt>
                     <dd>{offer.available === null ? t("Chưa rõ số lượng", "Stock unknown")
                       : offer.available === 0 ? t("Hết hàng", "Out of stock")
                       : t("Còn " + offer.available, offer.available.toLocaleString("en-GB") + " in stock")}</dd></div>
@@ -99,10 +99,12 @@ export default async function ProductPage({ params, searchParams }: {
                     </div>
                   ))}
                 </dl>
-                {!!offer.available && categories.slice(0, 4).includes(category) && <Link className="offer-studio-link"
-                  aria-label={t("Phối món này trong Studio", "Use this item in Studio") + " · " + offer.sku}
+              </div>
+              <div className="offer-actions">
+                {!!offer.available && categories.slice(0, 4).includes(category) && <Link className="dir-g-button offer-studio-link"
+                  aria-label={t("Phối trong Studio · ", "Use this item in Studio · ") + offer.sku}
                   href={{ pathname: "/", query: { lang: query.lang, theme: query.theme, offer: offer.sku } }}>
-                  {t("Phối món này trong Studio", "Use this item in Studio")}
+                  {t("Phối trong Studio", "Use in Studio")}
                 </Link>}
               </div>
             </article>
