@@ -97,7 +97,9 @@ On MongoDB 9.0.9, a disposable collection started with a legacy row whose intege
 
 ## Reproduce the checks
 
-On the seeded database run `pnpm test`, `pnpm build` and `pnpm e2e`. Set LIVE_PHOTO=1 for the live Playwright case, which sends the original prototype photo to Claude and uses Vertex ADC for retrieval. It writes screenshots to test-results and cancels its hold. Browser tests use the missing-Stripe configuration and leave demo accounts and cancelled order history. Vitest removes its temporary race documents.
+On the seeded database run `pnpm test`, `pnpm build` and `pnpm e2e`. Set LIVE_PHOTO=1 for the live Playwright case, which sends the original prototype photo to Claude and uses Vertex ADC for retrieval. It writes screenshots to test-results and cancels its hold. Browser tests remove their generated accounts, orders, carts, scenes and AI usage and reverse their own stock changes. Vitest cleans up its temporary documents. Run write tests on a disposable replica set when possible because a killed worker can bypass teardown.
+
+For historical browser fixtures, stop test traffic and preview with `node --env-file=.env scripts/cleanup-test-data.ts`. Review the matched counts before adding `--apply` to delete in a transaction. Only UUID buyer accounts with UUID addresses at example.test and their linked records qualify. Accounts with open holds, unknown payments or shipped orders are excluded. The script keeps seeded IDs, unlinked records, photo files and all inventory, including historical stock changes.
 
 [Live photo and matches](demo/core.png) · [Phone layout](demo/phone.png) · [Reserved order](demo/reserved.png)
 

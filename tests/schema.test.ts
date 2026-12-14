@@ -7,7 +7,10 @@ test("eight validated collections and nonnegative stock", async () => {
       (c) => c.options?.validator?.$jsonSchema,
     ),
   ).toHaveLength(8);
-  await expect(
-    inventory.insertOne({ _id: crypto.randomUUID(), available: -1, held: 0 }),
-  ).rejects.toMatchObject({ code: 121 });
+  const _id = crypto.randomUUID();
+  try {
+    await expect(inventory.insertOne({ _id, available: -1, held: 0 })).rejects.toMatchObject({ code: 121 });
+  } finally {
+    await inventory.deleteOne({ _id });
+  }
 });

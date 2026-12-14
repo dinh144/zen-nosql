@@ -28,7 +28,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await inventory.deleteMany({ _id: { $in: skus } });
-  await products.deleteMany({ seller: id });
+  await products.deleteMany({ _id: { $in: ids }, seller: id });
   await sellers.deleteOne({ _id: id });
   await users.deleteOne({ _id: id });
   await client.close();

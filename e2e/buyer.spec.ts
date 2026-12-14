@@ -19,6 +19,7 @@ test.beforeAll(async () => {
   });
 });
 test.afterAll(async () => {
+  await db.collection("aiUsage").deleteMany({ buyer });
   await carts.deleteOne({ _id: buyer });
   await users.deleteOne({ _id: buyer });
   await client.close();

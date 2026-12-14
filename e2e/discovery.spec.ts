@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./fixtures";
 import { AxeBuilder } from "@axe-core/playwright";
 
 test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
@@ -27,9 +28,8 @@ async function checkViews(page: Page, path: string, name: string) {
   }
 }
 
-test("signing in keeps the comparison and the selected catalogue category", async ({ page }) => {
+test("signing in keeps the comparison and the selected catalogue category", async ({ page, email }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const email = crypto.randomUUID() + "@example.test";
   const password = crypto.randomUUID();
   const comparison = "/products/G50?with=G50-L&lang=vi&theme=dark";
   await page.goto(comparison);
