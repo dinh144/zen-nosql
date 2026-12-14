@@ -1,12 +1,24 @@
-import { afterAll, expect, test } from "vitest";
-import { client } from "../lib/db.ts";
+import { afterAll, expect, test, vi } from "vitest";
+import * as database from "../lib/db.ts";
+import type { Product } from "../lib/model.ts";
 import { categoryProducts, shopCards, cheapest, validCategory } from "../lib/catalogue.ts";
 
-afterAll(() => client.close());
+afterAll(() => database.client.close());
 
 test("category browse is public, bounded and sorted by the lowest variant price", async () => {
   for (const bad of ["__proto__", ["lamp"], null, { $ne: "" }]) expect(validCategory(bad)).toBe(false);
-  const cards = await shopCards("lamp");
+  // Other tests insert cheap lamps without sellers. Only the seed owns P<number> IDs.
+  const seeded = await database.db.createCollection<Product>(`catalogue_${crypto.randomUUID()}`, {
+    viewOn: database.products.collectionName,
+    pipeline: [{ $match: { _id: /^P[0-9]+$/ } }],
+  });
+  let cards;
+  try {
+    using products = vi.spyOn(database, "products", "get").mockReturnValue(seeded);
+    cards = await shopCards("lamp");
+  } finally {
+    await seeded.drop();
+  }
   expect(cards.every((card) => !!card.shop)).toBe(true);
   expect(cards).toHaveLength(12);
   expect(cards.every((card) => card.category === "lamp" && !("embedding" in card) && !("seller" in card))).toBe(true);
