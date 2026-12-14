@@ -1,0 +1,18 @@
+.shop:has(> .zen-role-shell), .market:has(> .zen-role-shell) { padding: 0; }
+.zen-role-shell .zen-role-content { flex: 1; min-width: 0; padding: 14px var(--g-edge) 60px; }
+.zen-role-sidebar-header { flex-direction: row; align-items: center; justify-content: space-between; }
+.zen-role-brand { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; padding-inline: 8px; font-size: 24px; font-weight: 750; }
+.zen-role-brand img { width: 27px; height: 27px; }
+.zen-role-preferences { display: flex; flex-wrap: wrap; gap: 3px; }
+.zen-role-preferences form { margin: 0; }
+.zen-role-toggle, .zen-role-control, .zen-role-close { min-width: 44px; min-height: 44px; }
+.zen-role-shell .zen-role-menu-button, [data-mobile="true"] .zen-role-menu-button { min-height: 44px; }
+[data-mobile="true"] .zen-role-menu-button { padding-inline: 16px; }
+.zen-role-shell [data-collapsible="icon"] .zen-role-label { display: none; }
+.zen-role-shell [data-collapsible="icon"] .zen-role-menu-button { min-width: 44px; padding: 0 !important; justify-content: center; }
+.zen-role-shell [data-collapsible="icon"] .zen-role-brand { padding-inline: 4px; }
+.zen-role-shell [data-collapsible="icon"] [data-sidebar="footer"] { padding-inline: 0; }
+#market-report, #market-ai { scroll-margin-top: 16px; }
+@media (prefers-reduced-motion: reduce) {
+  .zen-role-shell :is([data-slot="sidebar-gap"], [data-slot="sidebar-container"]) { transition: none; }
+}

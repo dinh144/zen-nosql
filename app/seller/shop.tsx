@@ -1,5 +1,6 @@
 import { Scene } from "../theme";
-import { Navigation, preferences, requireRole } from "../navigation";
+import { RoleShell } from "./role-shell";
+import { preferences, requireRole } from "../navigation";
 import { priceFormatter } from "../catalogue/display";
 import "../dir-g.css";
 import "./shop.css";
@@ -28,17 +29,18 @@ export function Shop({ context, name, section, params, children }: {
   const orders = t("Đơn hàng", "Orders");
   return (
     <Scene className="dir-g shop" lang={lang}>
+      <RoleShell role="seller" path={pathname} query={query}
+        filters={stock
+          ? { ...(params.sku ? { sku: params.sku } : {}), ...(params.page ? { page: params.page } : {}) }
+          : { ...(params.receipt ? { receipt: params.receipt } : {}), ...(params.after ? { after: params.after } : {}) }}>
       <div className="shop-wrap">
-        <Navigation role="seller" path={pathname} params={query}
-          filters={stock
-            ? { ...(params.sku ? { sku: params.sku } : {}), ...(params.page ? { page: params.page } : {}) }
-            : { ...(params.receipt ? { receipt: params.receipt } : {}), ...(params.after ? { after: params.after } : {}) }} />
         <div className="shop-heading">
           <p>{name ?? t("Cửa hàng của bạn", "Your shop")}</p>
           <h1>{stock ? title : orders}</h1>
         </div>
         {children}
       </div>
+      </RoleShell>
     </Scene>
   );
 }

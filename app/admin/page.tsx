@@ -7,7 +7,8 @@ import { ReportValue, SalesChart } from "./sales-chart";
 import { Scene } from "../theme";
 import { redirect } from "next/navigation";
 import { pageTitle } from "../page-title";
-import { Navigation, preferences, requireRole } from "../navigation";
+import { RoleShell } from "../seller/role-shell";
+import { preferences, requireRole } from "../navigation";
 import { RefreshCw } from "lucide-react";
 import { adminReport } from "../../lib/reports";
 import { labels } from "../../lib/model";
@@ -40,8 +41,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const refresh = latest + (filters.end ? "&end=" + filters.end : "");
   if (!report) return (
     <Scene className="dir-g market" lang={lang}>
-      <div className="market-wrap">
-        <Navigation role="admin" path="/admin" filters={filters} params={{ lang, theme }} />
+      <RoleShell role="admin" path="/admin" query={{ lang, theme }} filters={filters}>
+      <div className="market-wrap" id="market-report">
         <div className="market-row market-title">
           <div>
             <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
@@ -50,6 +51,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Thử lại", "Retry")}</a>
         </div>
       </div>
+      </RoleShell>
     </Scene>
   );
   const { days, top, shops, costs, now } = report;
@@ -69,8 +71,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   };
   return (
     <Scene className="dir-g market" lang={lang}>
-      <div className="market-wrap">
-        <Navigation role="admin" path="/admin" filters={filters} params={{ lang, theme }} />
+      <RoleShell role="admin" path="/admin" query={{ lang, theme }} filters={filters}>
+      <div className="market-wrap" id="market-report">
         <div className="market-row market-title">
           <div>
             <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
@@ -150,7 +152,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             </div>)}
           </section>
         </div>
-        <section className="dir-g-panel">
+        <section className="dir-g-panel" id="market-ai">
           <div className="market-row">
             <h2>{t("Chi phí AI ước tính", "Estimated AI spend")}</h2>
             <b>USD {costs.reduce((n, c) => n + c.cost, 0).toFixed(4)}</b>
@@ -165,6 +167,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <p>{t("MongoDB · $facet đếm đơn trước khi $unwind tách từng món. $group tính doanh thu và chi phí AI riêng.",
           "MongoDB · $facet counts orders before $unwind splits lines. Separate $group stages total sales and AI spend.")}</p>
       </div>
+      </RoleShell>
     </Scene>
   );
 }

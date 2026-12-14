@@ -81,26 +81,16 @@ test("an empty inventory page links back to the first page", async ({ page }) =>
 });
 
 test("shop owner can find a SKU and change only its available count", async ({ page }) => {
-  await visit(page, "/seller/inventory?theme=dark");
   await page.setViewportSize({ width: 390, height: 844 });
-  const header = page.locator(".zen-header");
-  const stops = [
-    header.locator(".dir-g-brand"), header.getByRole("link", { name: "EN", exact: true }),
-    header.getByRole("link", { name: "Giao diện sáng" }), header.getByRole("button", { name: "Đăng xuất" }),
-    header.getByRole("link", { name: "Kho hàng" }), header.getByRole("link", { name: "Đơn hàng" }),
-  ];
-  await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator(".shop-pages svg").first()).toBeVisible();
-  await page.keyboard.press("Tab");
-  await expect(stops[0]).toBeFocused();
-  for (const stop of stops.slice(1)) {
-    await page.keyboard.press("Tab");
-    await expect(stop).toBeFocused();
-  }
-  for (const stop of stops.slice(0, -1).reverse()) {
-    await page.keyboard.press("Shift+Tab");
-    await expect(stop).toBeFocused();
-  }
+  await visit(page, "/seller/inventory?theme=dark");
+  const toggle = page.getByRole("button", { name: "Bật/tắt thanh điều hướng" });
+  await expect(toggle).toHaveAttribute("aria-haspopup", "dialog");
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Kho hàng" })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
   await page.getByRole("link", { name: "Trang sau" }).click();
   await expect(page.getByText("2 / 2")).toBeVisible();
   await page.getByRole("textbox").fill(sku);
@@ -114,6 +104,7 @@ test("shop owner can find a SKU and change only its available count", async ({ p
   await expect(page.getByRole("status")).toContainText("Nhập số nguyên mới");
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
   expect(await inventory.findOne({ _id: sku })).toMatchObject({ available: 8, held: 2 });
+  await toggle.click();
   await page.getByRole("link", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
   await checkViews(page, "inventory");
@@ -155,6 +146,9 @@ test("orders show this shop’s subtotal and omit private fields even in the res
     await expect(page.locator(".shop-list")).toContainText("#" + oldest.slice(0, 8));
     const html = await (await page.reload())!.text();
     for (const secret of [foreign, buyer, provider]) expect(html).not.toContain(secret);
+    if (await page.getByRole("button", { name: "Bật/tắt thanh điều hướng" }).getAttribute("aria-haspopup") === "dialog") {
+      await page.getByRole("button", { name: "Bật/tắt thanh điều hướng" }).click();
+    }
     await page.getByRole("link", { name: "EN", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
     await checkViews(page, "seller-orders-vi", "/seller/orders?lang=vi&receipt=" + oldest);

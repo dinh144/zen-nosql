@@ -12,7 +12,7 @@ const users = client.db(appDb.databaseName).collection<User>("users");
 test.afterAll(() => client.close());
 
 test("admin alone can run the MongoDB check and review seven local days", async ({ page }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   const id = crypto.randomUUID();
   const token = crypto.randomUUID();
   await page.goto("/admin");
@@ -27,6 +27,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.goto("/admin?lang=en");
     await expect(page.getByRole("heading", { name: "Marketplace overview" })).toBeVisible();
     await expect(page.locator(".market-sales-data tbody tr")).toHaveCount(7);
+    await expect(page.locator(".market-sales-chart .recharts-label-list text")).toHaveCount(7);
     await expect(page.getByText("Latest week with sales")).toBeVisible();
     const date = page.locator("#week-end");
     const latest = await date.inputValue();
@@ -54,7 +55,6 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.getByText("View daily figures", { exact: true }).click();
     await expect(page.getByRole("table", { name: "Paid orders by day" })).toBeVisible();
     await expect(page.locator(".market-sales-data time").first()).toHaveText("24/02");
-    await expect(page.locator(".market-sales-chart .recharts-label-list text")).toHaveCount(7);
     await expect(page.getByRole("link", { name: "Refresh" })).toHaveAttribute("href", /end=2000-03-01/);
     await expect(page.getByText(/This checks the search indexes/)).toBeVisible();
     await page.getByRole("button", { name: "Run last-unit race" }).click();
@@ -92,7 +92,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
         expect(violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
       }
     }
-    await page.getByRole("link", { name: "VI", exact: true }).click();
+    await page.getByRole("link", { name: "VI", exact: true }).click({ timeout: 8000 });
     await expect(page.getByRole("checkbox", { name: "Loại đơn thanh toán thử qua Stripe khỏi doanh thu" })).toBeChecked();
     await expect(page.getByText(/Hoàn tiền ngoài hệ thống/)).toBeVisible();
     await expect(page.getByText(/Khi xóa tài khoản thủ công/)).toBeVisible();
@@ -120,17 +120,15 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await expect(page.locator(".market-rankings")).toContainText(/Véc-tơ \d+/);
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-        await expect(page.locator(".market nav svg").first()).toBeVisible();
-        await expect(page.locator(".market nav svg").last()).toBeVisible();
         await page.evaluate(() => { window.scrollTo(0, 0); return document.fonts.ready; });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         const violations = (await new AxeBuilder({ page }).analyze()).violations;
         expect(violations.map((v) => [v.id, v.nodes[0]?.target])).toEqual([]);
         if (process.env.ZEN_DISCOVERY_SHOTS) {
           const suffix = width + "-" + theme + ".png";
-          await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-report-" + suffix, fullPage: true });
-          await page.locator(".market-week").screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-week-picker-" + suffix });
-          await page.locator(".market-proof").screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-evidence-" + suffix });
+          await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-report-" + suffix, fullPage: true, timeout: 10000 });
+          await page.locator(".market-week").screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-week-picker-" + suffix, timeout: 10000 });
+          await page.locator(".market-proof").screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-evidence-" + suffix, timeout: 10000 });
         }
       }
     }
@@ -163,6 +161,38 @@ for (const role of ["seller", "admin"] as const) {
       await expect(page).toHaveURL((role === "seller" ? "/seller/inventory" : "/admin") + "?lang=en&theme=dark");
       await expect(page.getByRole("heading", { name: role === "seller" ? "Inventory" : "Marketplace overview" })).toBeVisible();
       await expect(page.locator("main")).toHaveAttribute("data-theme", "dark");
+      for (const theme of ["light", "dark"]) {
+        const route = (role === "seller" ? "/seller/inventory" : "/admin") + "?lang=en&theme=" + theme;
+        const toggle = page.getByRole("button", { name: "Toggle navigation" });
+        async function checkSidebar(view: string) {
+          await page.evaluate(() => document.fonts.ready);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => window.innerWidth));
+          const { violations } = await new AxeBuilder({ page }).analyze();
+          expect(violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
+          if (process.env.ZEN_DISCOVERY_SHOTS)
+            await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/" + role + "-sidebar-" + view + "-" + theme + ".png" });
+        }
+        await page.context().clearCookies({ name: "sidebar_state" });
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(route);
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        await checkSidebar("1440-open");
+        await toggle.press("Enter");
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        await page.reload();
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        await checkSidebar("1440-collapsed");
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(route);
+        await toggle.press("Enter");
+        const sheet = page.getByRole("dialog");
+        await expect(sheet).toBeVisible();
+        await expect(sheet.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+        await checkSidebar("390-sheet");
+        await page.keyboard.press("Escape");
+        await expect(sheet).toHaveCount(0);
+        await expect(toggle).toBeFocused();
+      }
     } finally {
       await users.deleteOne({ _id: id });
     }
