@@ -45,7 +45,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
         </section>}
         <section className="browse" data-browsing={account?.role !== "buyer"} id="browse" aria-labelledby="browse-title">
           <div className="browse-heading">
-            <h2 id="browse-title">{t("Danh mục", "Catalogue")}</h2>
+            <h2 id="browse-title">{t("Sản phẩm trong danh mục", "Catalogue products")}</h2>
             <span>{t("Giá từ thấp đến cao", "Lowest price first")}</span>
           </div>
           <nav aria-label={t("Loại sản phẩm", "Product categories")}>

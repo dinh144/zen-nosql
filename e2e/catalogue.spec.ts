@@ -52,7 +52,8 @@ test("buyer asks a catalogue question and follows a grounded citation", async ({
   await page.click("[value=register]");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.getByRole("link", { name: "Danh mục" }).click();
-  await page.getByLabel("Danh mục").selectOption("mouse");
+  const question = page.getByRole("region", { name: "Hỏi về sản phẩm" }).locator("form");
+  await question.getByRole("combobox", { name: "Danh mục" }).selectOption("mouse");
   await page.getByLabel("Câu hỏi").fill("Cho tôi xem giá và mã SKU của chuột trong kết quả tìm kiếm.");
   const reply = page.waitForResponse("**/api/assistant/qa");
   await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
