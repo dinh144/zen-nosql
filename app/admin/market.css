@@ -7,6 +7,9 @@
 .market-title { margin: 30px 0 12px; }
 .market-title h1 { font-size: clamp(36px, 4vw, 60px); font-weight: 650; }
 .market .dir-g-button { color: var(--g-on-accent); min-height: 44px; }
+.market-week { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+.market-week input[type=date] { background: var(--g-raised); border: 1px solid var(--g-rule); border-radius: 10px; min-height: 44px; padding: 0 10px; color: inherit; font-size: 16px; }
+.market[data-theme=dark] input[type=date] { color-scheme: dark; }
 .market-grid, .market-readout { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
 .market .dir-g-panel { padding: clamp(16px, 2vw, 26px); }
 .market h2 { font-size: 19px; font-weight: 650; }
@@ -40,3 +43,10 @@
 
 .market-evidence-link { display: inline-grid; align-content: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .market-proof { scroll-margin-top: 16px; }
+
+.market-compare { margin-top: 20px; border-top: 1px solid var(--g-rule); padding-top: 16px; }
+.market-compare h3 { font-size: 17px; }
+.market-rankings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; font-size: 14px; }
+.market-rankings ol { list-style: decimal; padding-left: 20px; }
+.market-rankings li { margin-top: 8px; }
+.market-rankings small { display: block; }

@@ -2,12 +2,13 @@
 
 import { useActionState } from "react";
 import { Database } from "lucide-react";
-import { inspect } from "./actions";
+import { compare, inspect } from "./actions";
 import { localTime } from "../order-states";
 
 export default function Evidence({ en }: { en: boolean }) {
   const t = (vi: string, english: string) => en ? english : vi;
   const [result, run, pending] = useActionState(inspect, undefined);
+  const [comparison, search, searching] = useActionState(compare, undefined);
   const fallback = t("Chưa có dữ liệu", "Unavailable");
   return (
     <section className="market-proof dir-g-panel" id="mongodb-evidence" aria-labelledby="mongodb-evidence-title" tabIndex={-1}>
@@ -19,8 +20,8 @@ export default function Evidence({ en }: { en: boolean }) {
           </button>
         </form>
       </div>
-      <p>{t("Tìm từ mô tả của đèn G4 và hiển thị cách tìm đã chạy. Thử giữ một món rồi hoàn tác giao dịch.",
-        "Search using the G4 lamp description to see which method MongoDB uses. The test reserves one unit, then rolls back the reservation.")}</p>
+      <p>{t("Kiểm tra chỉ mục bằng cách tìm lại G4 với véc-tơ đã lưu của chính đèn này. Thử giữ một món rồi hoàn tác giao dịch.",
+        "Index execution check only. The self-match uses G4’s own stored vector. The stock test reserves one unit and rolls back.")}</p>
       <div aria-live="polite">
         {result === null && <p>{t("Chưa kiểm tra được. Hãy thử lại.", "Check unavailable. Try again.")}</p>}
         {result && <>
@@ -54,6 +55,41 @@ export default function Evidence({ en }: { en: boolean }) {
             </> : <p>{t("Không thể thử giữ hàng.", "Could not test the hold.")}</p>}
           </div>
         </div></>}
+      </div>
+      <div className="market-row market-compare">
+        <div>
+          <h3>{t("So sánh thứ hạng", "Compare rankings")}</h3>
+          <p>{t("Mỗi lần chạy, Vertex tạo véc-tơ mới cho truy vấn về chuột, cùng nội dung với tìm kiếm từ khóa.",
+            "Each run asks Vertex to embed the same mouse query used for keyword search.")}</p>
+        </div>
+        <form action={search} onSubmit={event => { if (searching) event.preventDefault(); }}>
+          <button className="dir-g-button" aria-disabled={searching}>
+            {searching ? t("Đang so sánh…", "Comparing…") : t("So sánh trực tiếp", "Compare live")}
+          </button>
+        </form>
+      </div>
+      <div aria-live="polite">
+        {comparison === null && <p>{fallback}</p>}
+        {comparison && !searching && <>
+          <p>“{comparison.query}” · {localTime(comparison.observedAt, en)}</p>
+          <div className="market-rankings">
+            {(["keywords", "hybrid"] as const).map(method => {
+              const hits = comparison[method];
+              return <div key={method}>
+                <h4>{method === "keywords" ? t("Chỉ từ khóa", "Keyword only") : "$rankFusion"}</h4>
+                {!hits ? <p>{method === "keywords" ? fallback : t("Chưa tạo được véc-tơ hoặc chưa chạy được tìm kiếm kết hợp.",
+                  "Embedding or hybrid search unavailable.")}</p>
+                  : !hits.length ? <p>{t("Không có kết quả", "No results")}</p>
+                  : <ol>{hits.map(hit => <li key={hit.sku}>
+                    <b>{hit.sku}</b> · {hit.name}
+                    {method === "hybrid" && <small>{t("Từ khóa", "Keyword")} {hit.words ?? "—"} · {t("Véc-tơ", "Vector")} {hit.visual ?? "—"}</small>}
+                  </li>)}</ol>}
+              </div>;
+            })}
+          </div>
+          {comparison.hybrid?.length ? <p>{t("Các kết quả cùng điểm có cùng hạng. Dấu — nghĩa là không có hạng trong 40 kết quả đầu của nhánh đó.",
+            "Tied scores share a rank. A dash means no rank in that branch’s top 40.")}</p> : null}
+        </>}
       </div>
     </section>
   );

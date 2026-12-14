@@ -12,6 +12,7 @@ const users = client.db(appDb.databaseName).collection<User>("users");
 test.afterAll(() => client.close());
 
 test("admin alone can run the MongoDB check and review seven local days", async ({ page }) => {
+  test.setTimeout(90000);
   const id = crypto.randomUUID();
   const token = crypto.randomUUID();
   await page.goto("/admin");
@@ -26,7 +27,22 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.goto("/admin?lang=en");
     await expect(page.getByRole("heading", { name: "Marketplace overview" })).toBeVisible();
     await expect(page.locator(".market-days > div")).toHaveCount(7);
+    await expect(page.getByText("Latest week with orders")).toBeVisible();
+    const date = page.locator("#week-end");
+    const latest = await date.inputValue();
+    await page.getByLabel("Week ending").fill("2000-03-01");
+    await page.getByRole("button", { name: "View week" }).click();
+    await expect(page).toHaveURL(/end=2000-03-01/);
+    await expect(page.locator(".market-days small").first()).toHaveText("24/02");
+    await expect(page.getByRole("link", { name: "Refresh" })).toHaveAttribute("href", /end=2000-03-01/);
+    await expect(page.getByText(/Index execution check only/)).toBeVisible();
+    await page.getByRole("button", { name: "Compare live" }).click();
+    await expect(page.locator(".market-rankings li")).toHaveCount(6, { timeout: 30000 });
+    await expect(page.locator(".market-rankings")).toContainText(/Vector \d+/);
     await page.getByRole("link", { name: "VI", exact: true }).click();
+    await expect(page.getByLabel("Ngày cuối tuần báo cáo")).toHaveValue("2000-03-01");
+    await page.getByRole("link", { name: "Tuần gần nhất có đơn" }).click();
+    await expect(date).toHaveValue(latest);
     for (const theme of ["dark", "light"]) {
       await page.goto("/admin?theme=" + theme);
       await page.getByRole("button", { name: "Chạy kiểm tra" }).press("Enter");
@@ -36,6 +52,9 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await expect(page.getByRole("button", { name: "Chạy lại" })).toBeFocused();
       await expect(evidence).toContainText("Trước → trong giao dịch → sau hoàn tác");
       await expect(page.getByText(/Quan sát lúc/)).toBeVisible();
+      await page.getByRole("button", { name: "So sánh trực tiếp" }).click();
+      await expect(page.locator(".market-rankings li")).toHaveCount(6, { timeout: 30000 });
+      await expect(page.locator(".market-rankings")).toContainText(/Véc-tơ \d+/);
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
         await expect(page.locator(".market nav svg").first()).toBeVisible();

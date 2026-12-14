@@ -37,7 +37,7 @@ import type { Account, Variant } from "../lib/model";
 
 const samplePins = [[15, 64], [49, 60], [85, 62], [55, 75]];
 
-import { priceFormatter } from "./catalogue/display";
+import { attribute, priceFormatter } from "./catalogue/display";
 export default function Workspace({
   account,
   report,
@@ -205,7 +205,7 @@ export default function Workspace({
   type EditState = { slots: SetSlot[]; pins: typeof pins; budget: number; items: Offer[] };
   const [edited, setEdited] = useState<(EditState & { undo: EditState | null }) | null>(null);
   const [preview, setPreview] = useState<{ previous: Offer[]; next: Offer[]; groups?: SetSlot[]; budget?: number; version: number; quick?: boolean;
-    targets?: DeskTarget[]; planningSlots?: PlanningSlot[]; otherCommands?: SetCommand[] } | null>(null);
+    shops?: Record<string, string>; targets?: DeskTarget[]; planningSlots?: PlanningSlot[]; otherCommands?: SetCommand[] } | null>(null);
   const [brief, setBrief] = useState<DeskTarget[]>([]);
   const [trayHeight, setTrayHeight] = useState<number>();
   const [editRequest, setEditRequest] = useState("");
@@ -468,25 +468,26 @@ export default function Workspace({
             {t(`Xem món ${index + 1} trên ảnh`, `Show item ${index + 1} on photo`)}
           </button>}
           {preview?.targets && (
-            <div className="desk-plan-evidence">
+            <div className="desk-plan-evidence" data-slot={index + 1}>
               <p>{previous ? t(`Đổi ${previous.name} sang ${item.name}`, `Swap ${previous.name} for ${item.name}`) :
                 t(`Thêm ${item.name}`, `Add ${item.name}`)}
                 {item.evidence?.finish && " · " + finishLabel(item.evidence.finish, lang)}
                 {" · "}{previous && item.price > previous.price ? "+" : ""}{money(item.price - (previous?.price ?? 0))}
                 {" · "}{t(`Còn ${item.available}`, `${item.available.toLocaleString("en-GB")} in stock`)}
               </p>
-              <p className="desk-plan-source">{t("Mã", "SKU")} {item.sku} · {t("Cửa hàng", "Shop")} {item.seller}
+              <p className="desk-plan-source">{t("Mã", "SKU")} {item.sku} · {t("Cửa hàng", "Shop")} {preview.shops?.[item.seller] ?? t("Chưa rõ", "Unknown")}
                 {item.evidence?.finish && " · " + t("Màu danh mục", "Catalogue finish") + " " + finishLabel(item.evidence.finish, lang)}
               </p>
               <details>
               <summary>{t("Chi tiết MongoDB", "MongoDB details")} · {item.sku}</summary>
               <dl>
+                <dt>{t("Mã cửa hàng", "Shop ID")}</dt><dd>{item.seller}</dd>
                 <dt>{t("Màu hoặc kiểu mong muốn", "Requested finish")}</dt>
                 <dd>{finishLabel(preview.targets?.find(target => target.slot === index + 1)?.finish ?? t("Không chỉ định", "Unspecified"), lang)}</dd>
                 <dt>{t("Màu hoặc kiểu của món này", "Catalogue finish")}</dt>
                 <dd>{finishLabel(item.evidence?.finish ?? t("Chưa có dữ liệu", "Unavailable"), lang)}</dd>
                 <dt>{t("Thông số danh mục", "Catalogue feature")} · {names[item.category][lang]}</dt>
-                <dd>{item.evidence?.featureValue ?? t("Chưa có dữ liệu", "Unavailable")}</dd>
+                <dd>{item.evidence?.featureValue ? attribute(lang ? "en" : "vi", item.evidence.feature ?? "", item.evidence.featureValue) : t("Chưa có dữ liệu", "Unavailable")}</dd>
                 <dt>{previous ? t("Chênh lệch giá", "Price change") : t("Giá món thêm", "Added item price")}</dt>
                 <dd>{previous && item.price > previous.price ? "+" : ""}{money(item.price - (previous?.price ?? 0))}</dd>
                 <dt>{t("Tồn kho khi kiểm tra", "Stock at preview")}</dt><dd>{item.available}</dd>
@@ -1016,7 +1017,7 @@ export default function Workspace({
                           {changed.map(({ item, previous, index }) => {
                             const name = previous ? previous.name + " → " + item.name : t(`Thêm ${item.name}`, `Add ${item.name}`);
                             const change = <><span>{index + 1} · {name}</span><b>{delta(item, previous)}</b></>;
-                            return <li key={index}>{index < markerCount
+                            return <li key={index} data-slot={index + 1}>{index < markerCount
                               ? <button type="button" aria-label={index + 1 + " · " + name + " " + delta(item, previous) + " · " + t(`Xem món ${index + 1} trên ảnh`, `Show item ${index + 1} on photo`)}
                                   aria-pressed={previewMarker === index} onClick={event => showChange(index, event.currentTarget)}>{change}</button>
                               : change}</li>;

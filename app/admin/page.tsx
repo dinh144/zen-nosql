@@ -12,7 +12,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return pageTitle(await searchParams, "Tổng quan quản trị", "Marketplace overview");
 }
 
-export default async function Admin({ searchParams }: { searchParams: Promise<{ lang?: string; theme?: string }> }) {
+export default async function Admin({ searchParams }: { searchParams: Promise<{ lang?: string; theme?: string; end?: string }> }) {
   const params = await searchParams;
   await requireRole("admin", params);
   const en = params.lang === "en";
@@ -22,12 +22,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const theme = dark ? "dark" : "light";
   const t = (vi: string, english: string) => en ? english : vi;
   const number = (value: number) => value.toLocaleString(en ? "en-GB" : "vi-VN");
-  const refresh = "/admin?lang=" + lang + "&theme=" + theme;
-  const report = await adminReport().catch(() => null);
+  const latest = "/admin?lang=" + lang + "&theme=" + theme;
+  const report = await adminReport(new Date(), params.end).catch(() => null);
+  const end = report ? (report.selected ? report.end : undefined) : params.end;
+  const filters = typeof end === "string" && /^\d{4}-\d\d-\d\d$/.test(end) ? { end } : undefined;
+  const refresh = latest + (filters ? "&end=" + filters.end : "");
   if (!report) return (
     <main className="dir-g market" lang={lang} data-theme={theme}>
       <div className="market-wrap">
-        <Navigation role="admin" path="/admin" params={{ lang, theme }} />
+        <Navigation role="admin" path="/admin" filters={filters} params={{ lang, theme }} />
         <div className="market-row market-title">
           <div>
             <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
@@ -46,9 +49,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const range = en
     ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
       .formatRange(new Date(days[0].date), new Date(days[6].date))
-    : short(days[0].date) + " – " + short(days[6].date) + "/" + days[6].date.slice(0, 4);
+    : [days[0], days[6]].map(day => short(day.date) + "/" + day.date.slice(0, 4)).join(" – ");
   const time = now.toLocaleTimeString(en ? "en-GB" : "vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
-  const empty = t("Chưa có dữ liệu trong 7 ngày qua.", "No data in the last seven days.");
+  const empty = t("Không có dữ liệu trong tuần này.", "No data for the selected week.");
   const operations = {
     photo: t("Phân tích ảnh", "Photo analysis"), correction: t("Sửa nhãn", "Label correction"),
     catalogue: t("Hỏi về sản phẩm", "Product questions"), "set-edit": t("Chỉnh bộ sản phẩm", "Set edits"),
@@ -56,7 +59,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   return (
     <main className="dir-g market" lang={lang} data-theme={theme}>
       <div className="market-wrap">
-        <Navigation role="admin" path="/admin" params={{ lang, theme }} />
+        <Navigation role="admin" path="/admin" filters={filters} params={{ lang, theme }} />
         <div className="market-row market-title">
           <div>
             <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
@@ -65,6 +68,16 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           </div>
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
         </div>
+        <form className="market-week" action="/admin">
+          <input type="hidden" name="lang" value={lang} />
+          <input type="hidden" name="theme" value={theme} />
+          <label htmlFor="week-end">{t("Ngày cuối tuần báo cáo", "Week ending")}</label>
+          <input id="week-end" type="date" name="end" key={report.end} defaultValue={report.end} max={report.today} required />
+          <button className="dir-g-button">{t("Xem tuần", "View week")}</button>
+          {report.selected
+            ? <a className="market-evidence-link" href={latest}>{t("Tuần gần nhất có đơn", "Latest week with orders")}</a>
+            : <span>{report.hasLatest ? t("Tuần gần nhất có đơn", "Latest week with orders") : t("Chưa có đơn · 7 ngày qua", "No orders yet · Last seven days")}</span>}
+        </form>
         <div className="market-grid">
           <section className="dir-g-panel market-chart">
             <h2>{t("Đơn đã thanh toán", "Paid orders")}</h2>
@@ -81,7 +94,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <section className="dir-g-panel market-balance">
             <h2>{t("Doanh thu", "Gross sales")}</h2>
             <strong>{money(days.reduce((n, d) => n + d.amount, 0))}</strong>
-            <p>{t("Theo ngày đặt hàng trong 7 ngày qua", "Orders placed in the past seven days")}</p>
+            <p>{t("Theo ngày đặt hàng trong khoảng đã chọn", "By order date in the selected week")}</p>
             <hr />
             <h2>{t("Đang giữ hàng", "Reserved")} · {number(held)}</h2>
             <b>{money(days.reduce((n, d) => n + d.reserved, 0))}</b>

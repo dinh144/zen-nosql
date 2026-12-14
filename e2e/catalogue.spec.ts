@@ -41,7 +41,7 @@ test("catalogue flag hides the page and API when disabled", async ({ page, reque
   expect((await request.post("/api/assistant/qa", { data: {} })).status()).toBe(404);
 });
 
-test("buyer asks a catalogue question and follows a grounded citation", async ({ page, email, request }) => {
+for (const lang of ["vi", "en"]) test("buyer asks a catalogue question and follows a grounded citation in " + lang, async ({ page, email, request }) => {
   test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Requires live MongoDB Search, Vertex and Claude");
   test.setTimeout(60000);
   expect((await request.post("/api/assistant/qa", { data: {} })).status()).toBe(401);
@@ -52,28 +52,44 @@ test("buyer asks a catalogue question and follows a grounded citation", async ({
   await page.click("[value=register]");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.getByRole("link", { name: "Danh mục" }).click();
-  await page.getByLabel("Danh mục").selectOption("mouse");
-  await page.getByLabel("Câu hỏi").fill("Cho tôi xem giá và mã SKU của chuột trong kết quả tìm kiếm.");
+  const en = lang === "en";
+  if (en) await page.getByRole("link", { name: "EN", exact: true }).click();
+  const form = page.getByRole("region", { name: en ? "Ask about products" : "Hỏi về sản phẩm" }).locator("form");
+  await form.getByRole("combobox", { name: en ? "Category" : "Danh mục", exact: true }).selectOption("mouse");
+  const question = form.getByLabel(en ? "Question" : "Câu hỏi", { exact: true });
+  const ask = form.getByRole("button", { name: en ? "Ask question" : "Gửi câu hỏi" });
+  await question.fill(en ? "Show the prices and SKUs of mice in these results."
+    : "Cho tôi xem giá và mã SKU của chuột trong kết quả tìm kiếm.");
   const reply = page.waitForResponse("**/api/assistant/qa");
-  await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
+  await ask.click();
   const response = await reply;
   expect(response.status()).toBe(200);
-  expect((await response.json()).hybrid).toBe(true);
-  const prices = page.getByRole("list", { name: "Giá và mã sản phẩm" });
   const data = await response.json();
+  expect(data.hybrid).toBe(true);
+  const prices = page.getByRole("list", { name: en ? "Prices and SKUs" : "Giá và mã sản phẩm" });
   const variants = data.citations.flatMap((item: { variants: { sku: string; price: number }[] }) => item.variants)
     .sort((a: { price: number }, b: { price: number }) => a.price - b.price);
+  expect(variants.length).toBeGreaterThan(0);
   await expect(prices.getByRole("link")).toHaveCount(variants.length);
   const link = prices.getByRole("link").first();
   await expect(link).toContainText(variants[0].sku);
-  await expect(link).toContainText(new Intl.NumberFormat("vi-VN").format(variants[0].price));
+  await expect(link).toContainText(new Intl.NumberFormat(en ? "en-GB" : "vi-VN").format(variants[0].price));
   await expect(link).toBeVisible();
+  if (process.env.ZEN_DISCOVERY_SHOTS) {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const theme = await page.locator("main").getAttribute("data-theme");
+      await page.locator(".dir-g-catalogue-grid").screenshot({
+        path: process.env.ZEN_DISCOVERY_SHOTS + "/qa-" + lang + "-" + width + "-" + theme + ".png",
+      });
+    }
+  }
   await link.click();
   await expect(page.locator("article:target")).toContainText(/SKU .+₫/);
   await expect(page.locator("article:target .citation-link").first()).toHaveAttribute("href", /\/products\//);
   await expect(page.locator(".dir-g-evidence img").first()).toHaveAttribute("loading", "lazy");
-  await page.getByLabel("Câu hỏi").fill("Chuột có chịu được tải trọng 300 kg không?");
-  await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
-  await expect(page.getByRole("status")).toContainText("Không đủ thông tin", { timeout: 35000 });
+  await question.fill(en ? "Can these mice support 300 kg?" : "Chuột có chịu được tải trọng 300 kg không?");
+  await ask.click();
+  await expect(page.locator(".dir-g-answer").getByRole("status")).toContainText(en ? "isn’t enough information" : "Không đủ thông tin", { timeout: 35000 });
   await expect(prices).toHaveCount(0);
 });

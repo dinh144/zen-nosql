@@ -1,11 +1,13 @@
 import { orders, usage, products, sellers, inventory } from "./db.ts";
 import type { AiOperation, Category, Order } from "./model.ts";
 import { portraitThumbnails } from "./purchases.ts";
+const timezone = "Asia/Ho_Chi_Minh";
+const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
 const day = {
   $dateToString: {
     format: "%Y-%m-%d",
     date: "$created",
-    timezone: "Asia/Ho_Chi_Minh",
+    timezone,
   },
 };
 type Metrics = {
@@ -19,21 +21,24 @@ type Metrics = {
     image: string;
   }[];
 };
-export async function adminReport(now = new Date()) {
-  const today = new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
-  const end = new Date(today + "T00:00:00+07:00").getTime();
-  const start = new Date(end - 6 * 86400000);
-  const paid = { $in: ["$state", ["paid", "shipped"]] };
+export async function adminReport(now = new Date(), requestedEnd?: string) {
   const deadline = { maxTimeMS: 5000 };
+  const today = localDate.format(now);
+  const selected = typeof requestedEnd === "string" && /^[1-9]\d{3}-\d\d-\d\d$/.test(requestedEnd)
+    && requestedEnd <= today && Number.isFinite(Date.parse(requestedEnd))
+    && new Date(requestedEnd).toISOString().slice(0, 10) === requestedEnd;
+  const state = { $in: ["paid", "shipped", "held"] as Order["state"][] };
+  const latest = selected ? null : await orders.findOne({ state, created: { $lte: now } },
+    { ...deadline, sort: { created: -1 }, projection: { _id: 0, created: 1 } });
+  const end = selected ? requestedEnd : latest ? localDate.format(latest.created) : today;
+  const midnight = Date.parse(end + "T00:00:00+07:00");
+  const start = new Date(midnight - 6 * 86400000);
+  const created = { $gte: start, $lte: new Date(Math.min(now.getTime(), midnight + 86400000 - 1)) };
+  const paid = { $in: ["$state", ["paid", "shipped"]] };
   const [metrics, costs] = await Promise.all([
     orders
       .aggregate<Metrics>([
-        {
-          $match: {
-            created: { $gte: start, $lte: now },
-            state: { $in: ["paid", "shipped", "held"] },
-          },
-        },
+        { $match: { created, state } },
         {
           $facet: {
             daily: [{ $group: {
@@ -82,7 +87,7 @@ export async function adminReport(now = new Date()) {
         cost: number;
         count: number;
       }>([
-        { $match: { created: { $gte: start, $lte: now } } },
+        { $match: { created } },
         {
           $group: {
             _id: { day, model: "$model", operation: { $ifNull: ["$operation", "photo"] } },
@@ -99,9 +104,7 @@ export async function adminReport(now = new Date()) {
     portraitThumbnails((metrics?.top ?? []).map(row => ({ ...row, sku: row._id }))),
   ]);
   const days = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(start.getTime() + 7 * 3600000 + i * 86400000)
-      .toISOString()
-      .slice(0, 10);
+    const date = localDate.format(start.getTime() + i * 86400000);
     const row = metrics?.daily.find((d) => d._id === date);
     return {
       date, count: row?.count ?? 0, held: row?.held ?? 0,
@@ -110,7 +113,7 @@ export async function adminReport(now = new Date()) {
   });
   return {
     kind: "admin" as const,
-    now,
+    now, today, end, selected, hasLatest: !!latest,
     days,
     top,
     shops: (metrics?.shops ?? []).map((shop) => ({
