@@ -214,7 +214,7 @@ async function capture(page, lang, width, theme, changes) {
     await page.keyboard.press("Escape");
     await page.getByRole("slider").press("End");
     await find("[data-zen-buy-set]").click();
-    await expect(find("dialog[open]")).toContainText("UTC+7");
+    await expect(find(".buyer-bag[open]")).toContainText("UTC+7");
     await shot("buyer-stripe-handoff", "Set added before test checkout");
     if (!studioOnly) {
       await visit("/cart");

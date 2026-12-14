@@ -88,6 +88,11 @@ for (const lang of ["vi", "en"] as const) {
       await check("proposal");
       await page.goto("http://127.0.0.1:4419/" + query);
       await page.getByRole("slider").press("End");
+      const cart = page.getByRole("button", { name: lang === "vi" ? "Giỏ hàng" : "Cart", exact: true });
+      await cart.press("Enter");
+      await expect(page.getByRole("dialog").getByRole("button", { name: lang === "vi" ? "Đóng" : "Close", exact: true })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(cart).toBeFocused();
       await page.locator("[data-zen-buy-set]").click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText(lang === "vi" ? "tiếng Anh" : "English");
