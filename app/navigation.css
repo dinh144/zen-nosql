@@ -1,13 +1,15 @@
 .dir-g .zen-header, .dir-g .zen-header nav {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
-.dir-g .zen-header { justify-content: space-between; max-width: 1340px; margin-inline: auto; }
+.dir-g .zen-header { width: 100%; max-width: 1340px; margin-inline: auto; }
+.dir-g .zen-controls { margin-left: auto; }
+.dir-g .zen-controls [aria-current] { background: var(--g-selected); border-color: var(--g-focus); }
 .dir-g .zen-header nav { font-size: 13px; font-weight: 700; }
 .dir-g .zen-header nav svg { display: block; }
 .dir-g .zen-links { border-radius: 24px; padding: 4px; border: 1px solid var(--g-rule); background: var(--g-glass); }
 .dir-g .zen-links a { padding: 9px 14px; border-radius: 99px; color: var(--g-muted); }
 .dir-g .zen-links a:is(:hover, [aria-current]) { color: var(--g-ink); background: var(--g-raised); }
 @media (max-width: 850px) {
-  .dir-g .zen-header .zen-links { order: 3; justify-content: center; width: 100%; gap: 1px; }
-  .dir-g .zen-links a { padding: 10px 9px; }
+  .dir-g .zen-header .zen-links { justify-content: safe center; width: 100%; gap: 1px; flex-wrap: nowrap; overflow-x: auto; }
+  .dir-g .zen-links a { padding: 10px clamp(5px, 2vw, 10px); white-space: nowrap; outline-offset: -2px; }
 }

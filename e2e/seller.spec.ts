@@ -62,6 +62,21 @@ async function checkViews(page: Page, screen: string) {
 test("shop owner can find a SKU and change only its available count", async ({ page }) => {
   await visit(page, "/seller/inventory");
   await page.setViewportSize({ width: 390, height: 844 });
+  const header = page.locator(".zen-header");
+  const stops = [
+    header.locator(".dir-g-brand"), header.getByRole("link", { name: "EN", exact: true }),
+    header.getByRole("link", { name: "Giao diện sáng" }), header.getByRole("button", { name: "Đăng xuất" }),
+    header.getByRole("link", { name: "Kho hàng" }), header.getByRole("link", { name: "Đơn hàng" }),
+  ];
+  await stops[0].focus();
+  for (const stop of stops.slice(1)) {
+    await page.keyboard.press("Tab");
+    await expect(stop).toBeFocused();
+  }
+  for (const stop of stops.slice(0, -1).reverse()) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(stop).toBeFocused();
+  }
   await expect(page.locator(".shop-pages svg").first()).toBeVisible();
   await page.getByRole("link", { name: "Trang sau" }).click();
   await expect(page.getByText("2 / 2")).toBeVisible();
