@@ -1,5 +1,10 @@
 "use client";
 
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { authInput } from "../lib/forms/commerce";
+import { Dialog, DialogTitle, DialogClose, StudioDialogContent } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Button } from "../components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toast";
@@ -151,12 +156,25 @@ export default function Workspace({
   }
 
   const [user, setUser] = useState(account);
-  const login = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (openSignIn && !login.current?.open) login.current?.showModal();
-  }, [openSignIn]);
+  const studio = useRef<HTMLDivElement>(null);
+  const [loginOpen, setLoginOpen] = useState(false);
+  useEffect(() => { if (openSignIn) setLoginOpen(true); }, [openSignIn]);
+  const loginTrigger = useRef<HTMLElement | null>(null);
+  function openLogin() {
+    loginTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setLoginOpen(true);
+  }
   const [error, setError] = useState(false);
   const [lang, setLang] = useState<number>(initialLang);
+  const credentials = useForm({
+    resolver: zodResolver(authInput(lang ? "en" : "vi").pick({ email: true, password: true })),
+  });
+  function closeLogin() {
+    setLoginOpen(false);
+    pendingPhoto.current = null;
+    credentials.reset();
+    setError(false);
+  }
   const { dark, next, setTheme } = useAppearance();
 
   const [labels, setLabels] = useState(true);
@@ -196,7 +214,7 @@ export default function Workspace({
     react("hop");
     if (!user) {
       setAfterLogin(buy ? "buy" : "cart");
-      login.current?.showModal();
+      openLogin();
       return;
     }
     setBag({
@@ -767,6 +785,7 @@ export default function Workspace({
   return (
     <MotionConfig reducedMotion="user">
       <div
+        ref={studio}
         className={"app b live" + (report ? "" : " dir-g studio-g") + (dark ? " dark" : "")}
         data-theme={report ? undefined : dark ? "dark" : "light"}
         data-studio-assistant={!report && (inlineEdits || textEdits || catalogueQa)}
@@ -820,7 +839,7 @@ export default function Workspace({
                 }
                 onClick={() => {
                   setAfterLogin(null);
-                  login.current?.showModal();
+                  openLogin();
                 }}
               >
                 <UserRound />
@@ -828,7 +847,7 @@ export default function Workspace({
               {textEdits && !user && !report && (
                 <Button variant="zen" type="button" className="studio-g-guest-edit" onClick={() => {
                   setAfterLogin(null);
-                  login.current?.showModal();
+                  openLogin();
                 }} aria-label={t("Đăng nhập để nhờ zen chỉnh bộ sản phẩm", "Sign in to ask zen to adjust your set")}>
                   <Sparkles size={16} />
                 </Button>
@@ -892,7 +911,7 @@ export default function Workspace({
                   else {
                     pendingPhoto.current = file;
                     setAfterLogin("photo");
-                    login.current?.showModal();
+                    openLogin();
                   }
                 }}
               />
@@ -1144,18 +1163,15 @@ export default function Workspace({
             </div>
           </main>
         )}
-        <dialog ref={login} onClose={() => { pendingPhoto.current = null; }} aria-labelledby="account" className="account-dialog">
+        <Dialog open={loginOpen} onOpenChange={open => { if (!open) closeLogin(); }}>
+          <StudioDialogContent container={studio} finalFocus={loginTrigger} className="account-dialog">
           <div className="split">
-            <h2 id="account"><ZenMark state={error ? "blocked" : "idle"} />
+            <DialogTitle className="studio-dialog-title"><ZenMark state={error ? "blocked" : "idle"} />
               {user ? t("Tài khoản", "Account") : t("Đăng nhập", "Sign in")}
-            </h2>
-            <Button variant="zen" type="button"
-              className="icon"
-              aria-label={t("Đóng", "Close")}
-              onClick={() => login.current?.close()}
-            >
+            </DialogTitle>
+            <DialogClose render={<Button variant="zen" type="button" className="icon" />} aria-label={t("Đóng", "Close")}>
               <X />
-            </Button>
+            </DialogClose>
           </div>
           {user ? (
             <>
@@ -1175,7 +1191,12 @@ export default function Workspace({
             </>
           ) : (
             <form
-              action={async (data) => {
+              onSubmit={credentials.handleSubmit(async (values, event) => {
+                const submitter = (event?.nativeEvent as SubmitEvent).submitter;
+                const data = new FormData();
+                data.set("email", values.email);
+                data.set("password", values.password);
+                data.set("mode", submitter instanceof HTMLButtonElement ? submitter.value : "login");
                 const result = await signIn(data);
                 setError(!result);
                 if (!result) react("blocked");
@@ -1190,21 +1211,22 @@ export default function Workspace({
                           : null,
                     });
 
-                  login.current?.close();
+
                   if (result.role === "buyer" && afterLogin === "photo" && pendingPhoto.current) {
                     const file = pendingPhoto.current;
                     pendingPhoto.current = null;
                     void readPhoto(file);
                   }
+                  closeLogin();
                 }
-              }}
+              }, () => { setError(true); react("blocked"); })}
             >
               <label>
                 Email
-                <input
+                <Input className="h-auto transition-none aria-invalid:ring-0"
                   type="email"
                   autoComplete="username"
-                  name="email"
+                  {...credentials.register("email")}
                   aria-invalid={error || undefined}
                   aria-describedby={error ? "signin-error" : undefined}
                   required
@@ -1213,13 +1235,13 @@ export default function Workspace({
               </label>
               <label>
                 {t("Mật khẩu", "Password")}
-                <input
+                <Input className="h-auto transition-none aria-invalid:ring-0"
                   type="password"
                   autoComplete="current-password"
                   required
                   minLength={10}
                   maxLength={128}
-                  name="password"
+                  {...credentials.register("password")}
                   aria-invalid={error || undefined}
                   aria-describedby={error ? "signin-error" : undefined}
                 />
@@ -1232,15 +1254,16 @@ export default function Workspace({
                   )}
                 </p>
               )}
-              <Button variant="zen" type="submit" className="buy" name="mode" value="login">
+              <Button variant="zen" type="submit" disabled={credentials.formState.isSubmitting} className="buy" name="mode" value="login">
                 {t("Đăng nhập", "Sign in")}
               </Button>
-              <Button variant="zen" type="submit" name="mode" value="register">
+              <Button variant="zen" type="submit" disabled={credentials.formState.isSubmitting} name="mode" value="register">
                 {t("Tạo tài khoản", "Create account")}
               </Button>
             </form>
           )}
-        </dialog>
+          </StudioDialogContent>
+        </Dialog>
         {proposal && <dialog ref={reasons} className="cart-dialog studio-reasons-dialog" aria-labelledby="studio-reasons-title">
           <div className="split">
             <h2 id="studio-reasons-title">{t("Các phương án khác", "Other options")} · {proposal.decision.rejections.length}</h2>
