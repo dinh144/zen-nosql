@@ -1,4 +1,4 @@
-import { client, db, users, products, orders, scenes, usage } from "./db.ts";
+import type { Db } from "mongodb";
 import { aiOperations, categories, features, skuPattern } from "./model.ts";
 const str = { bsonType: "string", minLength: 1 };
 const count = { bsonType: "int", minimum: 0 };
@@ -100,7 +100,7 @@ const schemas = {
     created: date,
   }, { unmetered: { bsonType: "bool" }, operation: { enum: [...aiOperations, "comparison", "index"] }, admissions: list(object({ ticket: str, at: date }), 12, 0) }),
 };
-try {
+export async function applyDatabaseSchema(db: Db) {
   const existing = await db.listCollections().toArray();
   for (const [name, $jsonSchema] of Object.entries(schemas)) {
     const validator = { $jsonSchema };
@@ -108,27 +108,34 @@ try {
       await db.command({ collMod: name, validator });
     else await db.createCollection(name, { validator });
   }
-  await users.createIndex({ email: 1 }, { unique: true });
-  await users.createIndex({ session: 1 }, { unique: true, sparse: true });
-  await products.createIndex({ "variants.sku": 1 }, { unique: true });
-  await products.createIndex({ seller: 1, _id: 1 });
-  await products.createIndex({ category: 1, "variants.price": 1 });
-  await orders.createIndex({ "lines.seller": 1, created: -1 });
-  await orders.createIndex({ "lines.seller": 1, created: -1, _id: -1 });
-  await orders.createIndex({ buyer: 1, created: -1 });
-  await orders.createIndex({ created: -1, state: 1 });
-  await orders.createIndex(
+  await db.collection("users").createIndex({ email: 1 }, { unique: true });
+  await db.collection("users").createIndex({ session: 1 }, { unique: true, sparse: true });
+  await db.collection("products").createIndex({ "variants.sku": 1 }, { unique: true });
+  await db.collection("products").createIndex({ seller: 1, _id: 1 });
+  await db.collection("products").createIndex({ category: 1, "variants.price": 1 });
+  await db.collection("orders").createIndex({ "lines.seller": 1, created: -1 });
+  await db.collection("orders").createIndex({ "lines.seller": 1, created: -1, _id: -1 });
+  await db.collection("orders").createIndex({ buyer: 1, created: -1 });
+  await db.collection("orders").createIndex({ created: -1, state: 1 });
+  await db.collection("orders").createIndex(
     { created: 1 },
     { partialFilterExpression: { state: "held" }, name: "held_by_age" },
   );
-  await orders.createIndex(
+  await db.collection("orders").createIndex(
     { created: 1, _id: 1 },
     { partialFilterExpression: { state: "held" }, name: "held_by_age_and_id" },
   );
-  await usage.createIndex({ created: -1 });
-  await scenes.createIndex({ buyer: 1, created: -1 });
-  await usage.createIndex({ buyer: 1, operation: 1, created: -1 });
-  console.log("Validated", Object.keys(schemas).length, "collections");
-} finally {
-  await client.close();
+  await db.collection("aiUsage").createIndex({ created: -1 });
+  await db.collection("scenes").createIndex({ buyer: 1, created: -1 });
+  await db.collection("aiUsage").createIndex({ buyer: 1, operation: 1, created: -1 });
+}
+
+if (import.meta.main) {
+  const { client, db } = await import("./db.ts");
+  try {
+    await applyDatabaseSchema(db);
+    console.log("Validated", Object.keys(schemas).length, "collections");
+  } finally {
+    await client.close();
+  }
 }
