@@ -37,7 +37,7 @@ export default function Bag({
 }) {
   const t = (vi: string, en: string) => (lang ? en : vi);
   const query = { lang: t("vi", "en"), theme: dark ? "dark" : "light" };
-  const [data, setData] = useState<Cart | Order | null>(null);
+  const [data, setData] = useState<Pick<Cart, "revision" | "lines"> | Order | null>(null);
   const [history, setHistory] = useState<Order[]>([]);
   const [pending, run] = useTransition();
   const [error, setError] = useState(false);
