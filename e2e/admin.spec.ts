@@ -63,7 +63,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await expect(race).toContainText("Available 1 → 0 · Reserved 0 → 1");
     const sku = (await race.innerText()).match(/race-\d{13}-[a-f0-9-]{36}/)?.[0];
     expect(sku).toBeTruthy();
-    expect(await client.db("goc").collection<{ _id: string }>("inventory").findOne({ _id: sku })).toBeNull();
+    expect(await client.db(users.dbName).collection<{ _id: string }>("inventory").findOne({ _id: sku })).toBeNull();
     await page.getByRole("button", { name: "Run check" }).click();
     await expect(page.locator(".market-readout")).toContainText("Source SKU · G4");
     await expect(page.locator(".market-readout")).toContainText("Winning SKU");
