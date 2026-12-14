@@ -70,7 +70,7 @@ const schemas = {
     created: date,
     lines,
     total: { bsonType: ["int", "long", "double"], minimum: 1, multipleOf: 1 },
-  }, { stripeStarted: { bsonType: "bool" }, stripeSession: str }),
+  }, { stripeStarted: { bsonType: "bool" }, stripeSession: str, stripeRecoveryAfter: str }),
   scenes: object({
     _id: str,
     buyer: str,
@@ -119,6 +119,10 @@ try {
   await orders.createIndex(
     { created: 1 },
     { partialFilterExpression: { state: "held" }, name: "held_by_age" },
+  );
+  await orders.createIndex(
+    { created: 1, _id: 1 },
+    { partialFilterExpression: { state: "held" }, name: "held_by_age_and_id" },
   );
   await usage.createIndex({ created: -1 });
   await scenes.createIndex({ buyer: 1, created: -1 });
