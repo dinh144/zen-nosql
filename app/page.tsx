@@ -5,7 +5,7 @@ import { example } from "../lib/search";
 import { ownedScene } from "../lib/scene-library";
 import { orders } from "../lib/db";
 import { validSku } from "../lib/model";
-import { authenticate, current } from "../lib/auth";
+import { authenticate, current, logout } from "../lib/auth";
 import { qaEnabled } from "../lib/assistant/qa-contract";
 import Workspace from "./workspace";
 import { pageTitle } from "./page-title";
@@ -36,7 +36,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
     redirect(result ? returnUrl : returnUrl + "&invalid=1");
   }
 
+  async function signOut() {
+    "use server";
+    await logout();
+    redirect(returnUrl);
+  }
+
   return <>
+    {account && <noscript>
+      <form action={signOut} className="relative z-50">
+        <button type="submit">{en ? "Sign out" : "Đăng xuất"}</button>
+      </form>
+    </noscript>}
     {!account && <noscript>
       <form action={login} className="studio-no-script">
         <label>Email<input type="email" autoComplete="username" name="email" required maxLength={254} /></label>

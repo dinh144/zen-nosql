@@ -128,6 +128,13 @@ export default function Workspace({
   const pose = busy ? "reading" : matching ? "loading" : dragging ? "drag" :
     pulse !== "idle" ? pulse : waiting ? "waiting" : hover !== "idle" ? hover : idle ? "sleepy" : "idle";
 
+  const focusMatch = useRef(false);
+  useEffect(() => {
+    if (editing || !focusMatch.current) return;
+    focusMatch.current = false;
+    (document.getElementById("offer-" + activeSlot) ??
+      document.querySelector<HTMLButtonElement>(".studio-g-set .boardTitle button"))?.focus();
+  }, [editing, activeSlot]);
   const [failed, setFailed] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const pendingPhoto = useRef<File | null>(null);
@@ -308,7 +315,8 @@ export default function Workspace({
     setPreviewMarker(null);
     setBrief([]);
     setTrayHeight(undefined);
-    setEditStatus("");
+    setEditStatus(editBusy ? t("Đã hủy tìm kiếm vì bộ sản phẩm đã thay đổi. Hãy gửi lại yêu cầu.",
+      "Search cancelled because the set changed. Submit your request again.") : "");
     setPlanFailed(false);
   }
 
@@ -1003,6 +1011,7 @@ export default function Workspace({
                       setSlots(groups);
                       setPins(groups.map(() => null));
                       setHybrid(fused);
+                      focusMatch.current = true;
                       setScene(s);
                       setEditing(false);
                     }}
@@ -1140,7 +1149,10 @@ export default function Workspace({
                             {...requestForm.register("message", { onChange: () => invalidatePreview() })} />
                           <PromptInputSubmit variant="zen" aria-label={undefined} className="buy studio-g-submit-edit"
                             disabled={editBusy || !editRequest.trim() || !items.length}>
-                            {editBusy ? <Shimmer as="span" className="studio-searching">{t("Đang tìm…", "Searching…")}</Shimmer>
+                            {editBusy ? <span className="studio-searching">
+                              {t("Đang tìm", "Searching")}
+                              <span aria-hidden="true"><Shimmer as="span" className="studio-searching">…</Shimmer></span>
+                            </span>
                               : t("Xem đề xuất", "Preview edit")}
                           </PromptInputSubmit>
                         </PromptInput>
@@ -1239,6 +1251,7 @@ export default function Workspace({
                 data.set("password", values.password);
                 data.set("mode", submitter instanceof HTMLButtonElement ? submitter.value : "login");
                 const instance = loginInstance.current;
+                const photo = afterLogin === "photo" ? pendingPhoto.current : null;
                 const result = await signIn(data);
                 if (!result && instance !== loginInstance.current) return;
                 setError(!result);
@@ -1247,7 +1260,11 @@ export default function Workspace({
                   loginTrigger.current = accountButton.current;
                   setUser(result);
                   if (result.role !== "buyer") location.assign("/?lang=" + t("vi", "en") + "&theme=" + (dark ? "dark" : "light"));
-                  else if (afterLogin === "cart" || afterLogin === "buy")
+                  else if (instance !== loginInstance.current) {
+                    // The cookie was set, but the dismissed dialog no longer owns an action.
+                    closeLogin();
+                    return;
+                  } else if (afterLogin === "cart" || afterLogin === "buy")
                     setBag({
                       items:
                         afterLogin === "buy"
@@ -1256,11 +1273,7 @@ export default function Workspace({
                     });
 
 
-                  if (result.role === "buyer" && afterLogin === "photo" && pendingPhoto.current) {
-                    const file = pendingPhoto.current;
-                    pendingPhoto.current = null;
-                    void readPhoto(file);
-                  }
+                  if (result.role === "buyer" && photo) void readPhoto(photo);
                   closeLogin();
                 }
               }, () => { setError(true); react("blocked"); })}

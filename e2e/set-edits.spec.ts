@@ -427,3 +427,34 @@ test("trusted Vietnamese IME input submits only on plain Enter", async ({ page, 
   expect(requests).toBe(1);
   await cdp.detach();
 });
+
+for (const check of ["cancellation", "contrast"]) {
+  test("pending request " + check, async ({ page, email }) => {
+    test.skip(process.env.ZEN_TEXT_EDITS !== "1" || process.env.ZEN_E2E_FIXTURE_HAIKU !== "1");
+    await page.goto("/?lang=en");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.locator("[name=email]").fill(email);
+    await page.locator("[name=password]").fill(crypto.randomUUID());
+    await page.locator("[value=register]").click();
+    const text = page.locator("#set-edit-text");
+    await text.fill("fixture style");
+    const pending = Promise.withResolvers<import("@playwright/test").Route>();
+    await page.route("**/?lang=en", pending.resolve, { times: 1 });
+    await text.press("Enter");
+    const route = await pending.promise;
+    try {
+      if (check === "contrast") {
+        const button = page.locator(".studio-g-submit-edit");
+        await expect(button.locator(":scope > .studio-searching")).toHaveCSS("color", await button.evaluate(el => getComputedStyle(el).color));
+      } else {
+        await page.locator(".products .pin").first().click();
+        await expect(page.locator(".studio-g-assistant [role=status]")).toContainText("Search cancelled");
+      }
+    } finally {
+      await route.continue();
+    }
+    if (check === "contrast") return;
+    await expect(text).toBeEditable();
+    await expect(text).toHaveValue("fixture style");
+  });
+}

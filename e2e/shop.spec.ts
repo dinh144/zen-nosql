@@ -169,9 +169,9 @@ for (const [user, selector, password] of [
       if (user === "u1") {
         await page.getByLabel("Trang sau").click();
         await expect(page.getByText(/^2 \/ /)).toBeVisible();
-      } else await expect(page.locator(".market-days > div")).toHaveCount(7);
-      await page.getByText("EN", { exact: true }).click();
-      await page.getByLabel(/Dark theme|Light theme/).click();
+      } else await expect(page.locator(".market-sales-chart .recharts-label-list text")).toHaveCount(7);
+      await page.getByRole("link", { name: "EN", exact: true }).click();
+      await page.getByLabel(/Dark theme|Light theme/).filter({ visible: true }).click();
       await page.setViewportSize({ width: 390, height: 844 });
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
@@ -341,3 +341,32 @@ test("failed removal preserves the draft and reveals the first invalid label", a
   await expect(description).toHaveValue("draft");
   await expect(editor.getByRole("combobox")).toHaveValue("lamp");
 });
+
+for (const leave of [true, false]) {
+  test(leave ? "sample survives a late label save" : "normal label save focuses the matched item", async ({ page, email }) => {
+    const buyer = crypto.randomUUID(), token = crypto.randomUUID(), id = crypto.randomUUID();
+    await users.insertOne({ _id: buyer, role: "buyer", email,
+      session: createHash("sha256").update(token).digest("hex"), expires: new Date(Date.now() + 300000) });
+    await scenes.insertOne({ _id: id, buyer, created: new Date(), slots: [
+      { category: "lamp", attributes: "orange", box: [0, 0, 0.3, 0.4], uncertain: false },
+    ] });
+    await page.goto("/");
+    await page.context().addCookies([{ url: page.url(), name: "zen", value: token }]);
+    await page.goto("/?lang=en&scene=" + id);
+    const pending = Promise.withResolvers<import("@playwright/test").Route>();
+    await page.route("**/*scene=" + id, pending.resolve, { times: 1 });
+    await page.getByRole("button", { name: "Save and match" }).click();
+    const route = await pending.promise;
+    if (leave) await page.getByRole("button", { name: "Use sample photo" }).click();
+    const response = page.waitForResponse(r => !!r.request().headers()["next-action"]);
+    await route.continue();
+    await (await response).finished();
+    await expect(page.locator(".studio-g-review")).toHaveCount(0);
+    if (leave) {
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator(".studio-sample-label")).toBeVisible();
+    } else {
+      await expect(page.locator("#offer-0")).toBeFocused();
+    }
+  });
+}
