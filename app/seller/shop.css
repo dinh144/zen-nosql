@@ -26,6 +26,7 @@
 }
 .shop .shop-action:hover { filter: brightness(1.1); }
 .shop-pages { justify-content: flex-end; margin-top: 18px; }
+.shop-pages svg { display: block; }
 .shop-pages span { margin: 0 6px; }
 .shop .shop-link { text-decoration: underline; text-underline-offset: 4px; }
 .shop-list { background: var(--g-surface); border: 1px solid var(--g-rule); border-radius: 20px; }

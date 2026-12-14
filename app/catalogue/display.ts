@@ -3,7 +3,7 @@ export type Language = "vi" | "en";
 export const money = (price: number) => price.toLocaleString("vi-VN") + "\u00a0₫";
 
 export const attributeLabels: Record<string, [string, string]> = {
-  finish: ["Bề mặt", "Finish"], shade: ["Chụp đèn", "Shade"], width: ["Chiều rộng", "Width"], fit: ["Kiểu đeo", "Fit"],
+  finish: ["Màu", "Finish"], shade: ["Chụp đèn", "Shade"], width: ["Chiều rộng", "Width"], fit: ["Kiểu đeo", "Fit"],
   layout: ["Bố cục phím", "Keyboard layout"], grip: ["Kiểu cầm", "Grip"], back: ["Tựa lưng", "Backrest"], depth: ["Chiều sâu", "Depth"],
   tiers: ["Số tầng", "Tiers"], species: ["Loại cây", "Species"], surface: ["Chất liệu bề mặt", "Surface material"],
 };

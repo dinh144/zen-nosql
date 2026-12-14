@@ -1,0 +1,36 @@
+.market { padding: 22px var(--g-edge) 60px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.market-wrap { max-width: 1120px; display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; margin: auto; }
+.market .market-row, .market nav, .market h2, .market-line { display: flex; align-items: center; gap: 10px; }
+.market .market-row { justify-content: space-between; flex-wrap: wrap; }
+.market nav { font-weight: 700; }
+.market nav svg { display: block; }
+.market-title { margin: 30px 0 12px; }
+.market-title h1 { font-size: clamp(36px, 4vw, 60px); font-weight: 650; }
+.market .dir-g-button { color: var(--g-on-accent); min-height: 44px; }
+.market-grid, .market-readout { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.market .dir-g-panel { padding: clamp(16px, 2vw, 26px); }
+.market h2 { font-size: 19px; font-weight: 650; }
+.market p, .market small { font-size: 13px; color: var(--g-muted); margin-top: 5px; }
+.market section > strong { display: block; margin-top: 8px; font-size: clamp(25px, 3vw, 40px); letter-spacing: -.045em; }
+.market-days { margin-top: 16px; display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); align-items: end; text-align: center; }
+.market-days span { display: block; margin: 5px auto; width: 62%; background: var(--g-accent); border-radius: 7px 7px 2px 2px; }
+.market-balance hr { border: none; border-top: 1px solid var(--g-rule); margin: 20px 0; }
+.market-balance > b { display: block; font-size: 22px; margin-top: 4px; }
+.market-readout { grid-template-columns: repeat(3, minmax(0,1fr)); margin-top: 14px; }
+.market-readout > div { background: var(--g-raised); border-radius: 14px; padding: 14px; }
+.market-readout h3 { font-size: 14px; margin: 0 0 6px; }
+.market-readout strong { color: var(--g-accent); }
+.market-line { padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--g-rule); min-height: 55px; }
+.market-line b { margin-left: auto; white-space: nowrap; }
+.market-line small { display: block; margin-top: 0; }
+.market-line img { width: 44px; height: 44px; padding: 4px; border-radius: 9px; background: #f3f0e8; object-fit: contain; }
+.market-rail { flex: 1; background: var(--g-raised); }
+.market-rail, .market-rail span { display: block; height: 7px; border-radius: 4px; }
+.market-rail span { background: var(--g-accent); }
+@media (max-width: 760px) {
+  .market { padding-top: 14px; }
+  .market-grid, .market-readout { grid-template-columns: 1fr; gap: 12px; }
+  .market-title { margin: 8px 0; }
+  .market-days, .market-days small { font-size: 11px; }
+  .market .market-row { gap: 12px; }
+}

@@ -1,12 +1,13 @@
 import { afterAll, expect, test } from "vitest";
 import { client } from "../lib/db.ts";
-import { categoryProducts, cheapest, validCategory } from "../lib/catalogue.ts";
+import { categoryProducts, shopCards, cheapest, validCategory } from "../lib/catalogue.ts";
 
 afterAll(() => client.close());
 
 test("category browse is public, bounded and sorted by the lowest variant price", async () => {
   for (const bad of ["__proto__", ["lamp"], null, { $ne: "" }]) expect(validCategory(bad)).toBe(false);
-  const cards = await categoryProducts("lamp").toArray();
+  const cards = await shopCards("lamp");
+  expect(cards.every((card) => !!card.shop)).toBe(true);
   expect(cards).toHaveLength(12);
   expect(cards.every((card) => card.category === "lamp" && !("embedding" in card) && !("seller" in card))).toBe(true);
   const prices = cards.map((p) => cheapest(p).price);

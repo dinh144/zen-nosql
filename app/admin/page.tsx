@@ -1,0 +1,114 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { LogOut, Moon, RefreshCw, Sun } from "lucide-react";
+import { current, logout } from "../../lib/auth";
+import { adminReport } from "../../lib/reports";
+import { labels } from "../../lib/model";
+import { money } from "../catalogue/display";
+import Evidence from "./evidence";
+import "../dir-g.css";
+import "./market.css";
+
+export default async function Admin({ searchParams }: { searchParams: Promise<{ lang?: string; theme?: string }> }) {
+  if (!await current("admin")) redirect("/");
+  const params = await searchParams;
+  const en = params.lang === "en";
+  const dark = params.theme !== "light";
+  const lang = en ? "en" : "vi";
+  const theme = dark ? "dark" : "light";
+  const t = (vi: string, english: string) => en ? english : vi;
+  const number = (value: number) => value.toLocaleString(en ? "en-US" : "vi-VN");
+  const { days, top, shops, costs, now } = await adminReport();
+  const max = Math.max(1, ...days.map((day) => day.count));
+  const paid = days.reduce((n, d) => n + d.count, 0);
+  const held = days.reduce((n, d) => n + d.held, 0);
+  const short = (date: string) => date.slice(8) + "/" + date.slice(5, 7);
+  const time = now.toLocaleTimeString(en ? "en-GB" : "vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+  const empty = t("Chưa có dữ liệu trong 7 ngày qua.", "No data in the last seven days.");
+  const operations = {
+    photo: t("Phân tích ảnh", "Photo analysis"), correction: t("Sửa nhãn", "Label correction"),
+    catalogue: t("Hỏi về sản phẩm", "Product questions"), "set-edit": t("Chỉnh bộ sản phẩm", "Set edits"),
+  };
+  return (
+    <main className="dir-g market" lang={lang} data-theme={theme}>
+      <div className="market-wrap">
+        <header className="market-row">
+          <Link className="dir-g-brand" href="/"><img src="/brand/mark.svg" alt="" />zen</Link>
+          <nav aria-label={t("Quản trị", "Administration")}>
+            <Link className="dir-g-icon" href={{ pathname: "/admin", query: { lang: t("en", "vi"), theme } }}>{t("EN", "VI")}</Link>
+            <Link className="dir-g-icon" aria-label={dark ? t("Giao diện sáng", "Light theme") : t("Giao diện tối", "Dark theme")}
+              href={{ pathname: "/admin", query: { lang, theme: dark ? "light" : "dark" } }}>{dark ? <Sun /> : <Moon />}</Link>
+            <form action={async () => {
+              "use server";
+              await logout();
+              redirect("/");
+            }}><button className="dir-g-icon" aria-label={t("Đăng xuất", "Sign out")}><LogOut /></button></form>
+          </nav>
+        </header>
+        <div className="market-row market-title">
+          <div>
+            <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
+            <p>{short(days[0].date)} – {short(days[6].date)}/{days[6].date.slice(0, 4)} · {t("Cập nhật", "Updated")} {time} (UTC+7)</p>
+          </div>
+          <a className="dir-g-button" href={"/admin?lang=" + lang + "&theme=" + theme}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
+        </div>
+        <div className="market-grid">
+          <section className="dir-g-panel market-chart">
+            <h2>{t("Đơn đã thanh toán", "Paid orders")}</h2>
+            <strong>{number(paid)}</strong>
+            <p>{t("Gồm cả đơn đã gửi hàng", "Includes shipped orders")}</p>
+            <div className="market-days">
+              {days.map((day) => <div key={day.date}>
+                <b>{number(day.count)}</b>
+                <span style={{ height: day.count / max * 80 }} />
+                <small>{short(day.date)}</small>
+              </div>)}
+            </div>
+          </section>
+          <section className="dir-g-panel market-balance">
+            <h2>{t("Doanh thu", "Gross sales")}</h2>
+            <strong>{money(days.reduce((n, d) => n + d.amount, 0))}</strong>
+            <p>{t("Theo ngày đặt hàng trong 7 ngày qua", "By creation date over seven days")}</p>
+            <hr />
+            <h2>{t("Đang giữ hàng", "Reserved")} · {number(held)}</h2>
+            <b>{money(days.reduce((n, d) => n + d.reserved, 0))}</b>
+            <p>{t("Chưa tính vào doanh thu", "Excluded from sales")}</p>
+          </section>
+        </div>
+        <Evidence en={en} />
+        <div className="market-grid">
+          <section className="dir-g-panel">
+            <h2>{t("Sản phẩm bán chạy", "Best sellers")}</h2>
+            {!top.length && <p>{empty}</p>}
+            {top.map((p) => <div className="market-line" key={p._id}>
+              <img src={p.image} alt="" />
+              <div>{p.name}<small>{labels[p.category][en ? 1 : 0]} · {p._id}</small></div>
+              <b>{number(p.count)} {t("đã bán", "sold")}</b>
+            </div>)}
+          </section>
+          <section className="dir-g-panel">
+            <h2>{t("Doanh thu theo cửa hàng", "Sales by shop")}</h2>
+            {!shops.length && <p>{empty}</p>}
+            {shops.map((shop) => <div className="market-line" key={shop._id}>
+              <span>{shop.name}</span><span className="market-rail"><span style={{ width: shop.amount / shops[0].amount * 100 + "%" }} /></span>
+              <b>{money(shop.amount)}</b>
+            </div>)}
+          </section>
+        </div>
+        <section className="dir-g-panel">
+          <div className="market-row">
+            <h2>{t("Chi phí AI ước tính", "Estimated AI spend")}</h2>
+            <b>USD {costs.reduce((n, c) => n + c.cost, 0).toFixed(4)}</b>
+          </div>
+          {!costs.length && <p>{empty}</p>}
+          {costs.map(({ _id, cost, count }) => <div className="market-line" key={JSON.stringify(_id)}>
+            <div>{short(_id.day)} · {operations[_id.operation]}<small>{_id.model}</small></div>
+            <span>× {number(count)}</span><b>USD {cost.toFixed(4)}</b>
+          </div>)}
+        </section>
+        <p>{t("MongoDB · $facet đếm đơn trước khi $unwind tách từng món. $group tính doanh thu và chi phí AI riêng.",
+          "MongoDB · $facet counts orders before $unwind splits lines. Separate $group stages total sales and AI spend.")}</p>
+      </div>
+    </main>
+  );
+}
