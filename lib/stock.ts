@@ -1,16 +1,13 @@
 import { products, inventory } from "./db.ts";
 import type { ClientSession, Filter } from "mongodb";
-import { validSku, type Stock } from "./model.ts";
+import type { Stock } from "./model.ts";
+import { stockEditInput } from "./forms/commerce.ts";
+import { formFields } from "./forms/fields.ts";
 
 export async function changeAvailable(seller: string, form: FormData) {
-  const sku = form.get("sku");
-  const counts = ["available", "held", "next"].map((name) => form.get(name));
-  if (!validSku(sku) || counts.some((n) => typeof n !== "string" || !/^(0|[1-9]\d{0,9})$/.test(n)))
-    return "invalid";
-  const [available, held, next] = counts.map(Number);
-  // Both the edit and a later release of every hold must fit the int validator.
-  if (Math.max(available, next) + held > 2147483647 || available === next)
-    return "invalid";
+  const parsed = stockEditInput().safeParse(formFields(form, ["sku", "available", "held", "next"]));
+  if (!parsed.success) return "invalid";
+  const { sku, available, held, next } = parsed.data;
   if (!await products.findOne({ seller, "variants.sku": sku }, { projection: { _id: 1 } }))
     return "conflict";
   const result = await inventory.updateOne(

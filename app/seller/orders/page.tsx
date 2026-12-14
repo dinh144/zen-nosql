@@ -1,9 +1,11 @@
+import { ValidatedForm } from "../validated-form";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
+import { sellerReceiptInput } from "../../../lib/forms/queries";
 import { pageTitle } from "../../page-title";
 import { stateNames } from "../../order-states";
 import Link from "next/link";
@@ -12,7 +14,7 @@ import { Search } from "lucide-react";
 import { sellers } from "../../../lib/db";
 import { totalPrice } from "../../../lib/match";
 import { labels } from "../../../lib/model";
-import { parseOrderCursor, sellerOrderPage, sellerReceipt } from "../../../lib/seller-orders";
+import { sellerOrderPage, sellerReceipt } from "../../../lib/seller-orders";
 import { Shop, shopContext, type Params } from "../shop";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
@@ -24,10 +26,9 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
   const context = await shopContext(params);
   const { id, lang, t, money, query } = context;
   const pathname = "/seller/orders";
-  if ((params.receipt !== undefined && typeof params.receipt !== "string") ||
-      (params.after !== undefined && (typeof params.after !== "string" || !parseOrderCursor(params.after)))) notFound();
-  const receipt = params.receipt?.trim().replace(/^#/, "");
-  if (receipt && receipt.length > 128) notFound();
+  const parsed = sellerReceiptInput(lang === "en" ? "en" : "vi").safeParse(params);
+  if (!parsed.success) notFound();
+  const { receipt } = parsed.data;
   const [seller, result] = await Promise.all([
     sellers.findOne({ _id: id }),
     receipt ? sellerReceipt(id, receipt).toArray().then(rows => ({ rows, next: undefined }))
@@ -43,13 +44,13 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
         "Status applies to the whole order. Subtotals include only your shop’s items.",
       )}</p>
       <div className="shop-bar">
-        <form className="shop-search" role="search" action={pathname}>
+        <ValidatedForm kind="receipt" lang={lang} className="shop-search" role="search" action={pathname}>
           <input name="lang" type="hidden" value={lang} />
           <input name="theme" type="hidden" value={query.theme} />
           <Input name="receipt" maxLength={128} defaultValue={receipt}
             aria-describedby="seller-receipt-note" aria-label={t("Mã đơn đầy đủ", "Full receipt ID")} placeholder={t("Nhập mã đơn đầy đủ", "Enter full receipt ID")} />
           <Button type="submit" className="shop-action"><Search />{t("Tìm đơn", "Find order")}</Button>
-        </form>
+        </ValidatedForm>
       </div>
       <p className="shop-note" id="seller-receipt-note">{t(
         "Nhờ người mua chọn Sao chép mã đơn trên trang đơn hàng để gửi mã đầy đủ.",

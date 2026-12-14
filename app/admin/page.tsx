@@ -4,9 +4,11 @@ import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { KPI } from "@/components/dashboardblocks/kpi";
 import { ReportValue, SalesChart } from "./sales-chart";
+import { adminExcludeInput } from "../../lib/forms/queries";
 import { Scene } from "../theme";
 import { redirect } from "next/navigation";
 import { pageTitle } from "../page-title";
+import { ValidatedForm } from "../seller/validated-form";
 import { RoleShell } from "../seller/role-shell";
 import { preferences, requireRole } from "../navigation";
 import { RefreshCw } from "lucide-react";
@@ -31,7 +33,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const { theme } = preferences(params);
   const t = (vi: string, english: string) => en ? english : vi;
   const number = (value: number) => value.toLocaleString(en ? "en-GB" : "vi-VN");
-  const exclude = params.exclude === "1";
+  const exclude = adminExcludeInput.parse(params.exclude);
   const latest = "/admin?lang=" + lang + "&theme=" + theme + (exclude ? "&exclude=1" : "");
   const report = await adminReport(new Date(), params.end, exclude).catch(() => null);
   if (report && params.end !== undefined && !report.selected) redirect(latest + "&notice=date");
@@ -82,7 +84,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
         </div>
         {params.notice === "date" && <p role="alert">{t("Ngày đã chọn không hợp lệ hoặc sau hôm nay. Đang xem tuần gần nhất.", "Invalid or future date. Showing the latest week.")}</p>}
-        <form className="market-week" action="/admin">
+        <ValidatedForm kind="week" today={report.today} lang={lang} className="market-week" action="/admin">
           <input type="hidden" name="lang" value={lang} />
           <input type="hidden" name="theme" value={theme} />
           <label htmlFor="week-end">{t("Ngày kết thúc tuần báo cáo", "Week ending")}</label>
@@ -95,7 +97,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               ? <a className="market-evidence-link" href={latest}>{t("Tuần gần nhất có doanh thu", "Latest week with sales")}</a>
               : <span>{report.hasLatest ? t("Tuần gần nhất có doanh thu", "Latest week with sales") : t("Chưa có doanh thu · 7 ngày qua", "No sales yet · Last seven days")}</span>}
           </div>
-        </form>
+        </ValidatedForm>
         <div className="market-grid">
           <section className="dir-g-panel market-chart">
             <h2>{t("Đơn đã thanh toán", "Paid orders")}</h2>

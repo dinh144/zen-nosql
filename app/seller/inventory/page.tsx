@@ -1,13 +1,15 @@
+import { ValidatedForm } from "../validated-form";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
+import { sellerInventoryInput, sellerSkuInput } from "../../../lib/forms/queries";
 import { pageTitle } from "../../page-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { sellerInventory } from "../../../lib/reports";
-import { labels, validSku } from "../../../lib/model";
+import { labels } from "../../../lib/model";
 import { Shop, shopContext, type Params } from "../shop";
 import { Edit } from "./edit";
 
@@ -19,12 +21,10 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const context = await shopContext(params);
   const { t, id, query, lang, money } = context;
-  if ((params.sku !== undefined && typeof params.sku !== "string") ||
-      (params.page !== undefined && (typeof params.page !== "string" || !/^[1-9]\d{0,2}$/.test(params.page)))) notFound();
-  const sku = params.sku?.trim() || undefined;
-  const page = sku ? 0 : Number(params.page ?? 1) - 1;
-  if (page > 500) notFound();
-  const invalid = sku !== undefined && !validSku(sku);
+  const parsed = sellerInventoryInput(lang === "en" ? "en" : "vi").safeParse(params);
+  if (!parsed.success) notFound();
+  const { sku, page } = parsed.data;
+  const invalid = sku !== undefined && !sellerSkuInput(lang === "en" ? "en" : "vi").safeParse(sku).success;
   const data = invalid ? null : await sellerInventory(id, page, sku);
   const pathname = "/seller/inventory";
   return (
@@ -33,12 +33,12 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
         "Available stock is what customers can buy outside existing reservations.")}</p>
       <div className="shop-bar">
         <strong>{data && <>{data.count.toLocaleString(lang === "en" ? "en-GB" : "vi-VN")} {t("sản phẩm", data.count === 1 ? "product" : "products")}</>}</strong>
-        <form className="shop-search" role="search" action={pathname}>
+        <ValidatedForm kind="inventory" lang={lang} className="shop-search" role="search" action={pathname}>
           <input name="lang" type="hidden" value={lang} />
           <input name="theme" type="hidden" value={query.theme} />
           <Input name="sku" maxLength={128} defaultValue={sku} aria-label={t("Mã sản phẩm", "SKU")} placeholder={t("Nhập mã sản phẩm", "Enter SKU")} />
           <Button type="submit" className="shop-action"><Search />{t("Tìm mã", "Find SKU")}</Button>
-        </form>
+        </ValidatedForm>
       </div>
       <h2 className="sr-only">{t("Danh sách sản phẩm", "Product list")}</h2>
       <Accordion className="shop-list" multiple defaultValue={data?.rows?.[0] ? [data?.rows[0]._id] : []}>

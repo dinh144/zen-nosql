@@ -1,5 +1,6 @@
 import { products } from "./db.ts";
-import { validSku, type Product, type Variant } from "./model.ts";
+import type { Product, Variant } from "./model.ts";
+import { productCompareInput } from "./forms/queries.ts";
 
 export type OfferFacts = Pick<Product, "name" | "category" | "attributes"> & Variant & {
   image: string;
@@ -9,7 +10,7 @@ export type OfferFacts = Pick<Product, "name" | "category" | "attributes"> & Var
 };
 
 export function offerQuery(sku: string, peer?: string) {
-  if (!validSku(sku) || (peer !== undefined && (!validSku(peer) || peer === sku))) return null;
+  if (!productCompareInput().safeParse({ sku, with: peer }).success) return null;
   const match = { "variants.sku": { $in: peer ? [sku, peer] : [sku] } };
   return products.aggregate<OfferFacts>([
     { $match: match },
