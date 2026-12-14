@@ -1,38 +1,39 @@
-const LOCALE = 'en-US'
+const DEFAULT_LOCALE = 'vi-VN'
 const MINUS = '−'
 
 const cache = new Map<string, Intl.NumberFormat>()
 
-function numberFormat(options: Intl.NumberFormatOptions) {
-  const key = JSON.stringify(options)
+function numberFormat(options: Intl.NumberFormatOptions, locale = DEFAULT_LOCALE) {
+  const key = JSON.stringify([locale, options])
   let format = cache.get(key)
   if (!format) {
-    format = new Intl.NumberFormat(LOCALE, options)
+    format = new Intl.NumberFormat(locale, options)
     cache.set(key, format)
   }
   return format
 }
 
 interface FormatOptions {
+  locale?: string
   /** @default 1 */
   maximumFractionDigits?: number
   /** @default 0 */
   minimumFractionDigits?: number
 }
 
-function formatNumber(value: number, options: FormatOptions = {}) {
-  return numberFormat({ maximumFractionDigits: 1, ...options }).format(value)
+function formatNumber(value: number, { locale, ...options }: FormatOptions = {}) {
+  return numberFormat({ maximumFractionDigits: 1, ...options }, locale).format(value)
 }
 
 /** A whole count, such as a balance of credits, with a real minus below 0: `−1,250`. */
-function formatCount(value: number) {
+function formatCount(value: number, locale = DEFAULT_LOCALE) {
   const rounded = Math.round(value)
-  const text = numberFormat({ maximumFractionDigits: 0 }).format(Math.abs(rounded))
+  const text = numberFormat({ maximumFractionDigits: 0 }, locale).format(Math.abs(rounded))
   return rounded < 0 ? `${MINUS}${text}` : text
 }
 
-function formatCompact(value: number) {
-  return numberFormat({ maximumFractionDigits: 1, notation: 'compact' }).format(value)
+function formatCompact(value: number, locale = DEFAULT_LOCALE) {
+  return numberFormat({ maximumFractionDigits: 1, notation: 'compact' }, locale).format(value)
 }
 
 /**
@@ -44,6 +45,7 @@ function formatCompact(value: number) {
 type CurrencyPrecision = 'whole' | 'exact' | 'fine'
 
 interface CurrencyOptions {
+  locale?: string
   /** `$48K` instead of `$48,290`. */
   compact?: boolean
   /** Rounds a compact amount to this many significant digits, `3` for `$3.58M` and `$437K`, in place of one decimal. */
@@ -69,9 +71,9 @@ function toMinorUnits(value: number, currency = 'USD') {
 }
 
 /** The symbol written before an amount: `$` for USD, `€` for EUR, `£` for GBP. */
-function getCurrencySymbol(currency = 'USD') {
+function getCurrencySymbol(currency = 'USD', locale = DEFAULT_LOCALE) {
   return (
-    numberFormat({ currency, currencyDisplay: 'narrowSymbol', style: 'currency' })
+    numberFormat({ currency, currencyDisplay: 'narrowSymbol', style: 'currency' }, locale)
       .formatToParts(0)
       .find((part) => part.type === 'currency')?.value ?? currency
   )
@@ -86,7 +88,7 @@ function currencyDigits(value: number, currency: string, precision: CurrencyPrec
 }
 
 function formatCurrency(value: number, options: CurrencyOptions = {}) {
-  const { compact = false, currency = 'USD', precision = 'whole', significant } = options
+  const { compact = false, currency = 'USD', precision = 'whole', significant, locale } = options
   if (compact) {
     return numberFormat({
       currency,
@@ -95,7 +97,7 @@ function formatCurrency(value: number, options: CurrencyOptions = {}) {
       ...(significant
         ? { maximumSignificantDigits: significant }
         : { maximumFractionDigits: 1, minimumFractionDigits: 0 }),
-    }).format(value)
+    }, locale).format(value)
   }
   const digits = currencyDigits(value, currency, precision)
   return numberFormat({
@@ -103,10 +105,9 @@ function formatCurrency(value: number, options: CurrencyOptions = {}) {
     maximumFractionDigits: digits,
     minimumFractionDigits: digits,
     style: 'currency',
-  }).format(value)
+  }, locale).format(value)
 }
 
-const ordinalRules = new Intl.PluralRules(LOCALE, { type: 'ordinal' })
 const ordinalSuffixes: Record<Intl.LDMLPluralRule, string> = {
   few: 'rd',
   many: 'th',
@@ -117,31 +118,30 @@ const ordinalSuffixes: Record<Intl.LDMLPluralRule, string> = {
 }
 
 /** `1st`, `2nd`, `23rd`. */
-function formatOrdinal(value: number) {
-  return `${formatNumber(value, { maximumFractionDigits: 0 })}${ordinalSuffixes[ordinalRules.select(value)]}`
+function formatOrdinal(value: number, locale = DEFAULT_LOCALE) {
+  const number = formatNumber(value, { maximumFractionDigits: 0, locale })
+  const rules = new Intl.PluralRules(locale, { type: 'ordinal' })
+  return rules.resolvedOptions().locale.startsWith('en') ? number + ordinalSuffixes[rules.select(value)] : number
 }
 
-const listFormat = new Intl.ListFormat(LOCALE, { style: 'long', type: 'conjunction' })
-const orListFormat = new Intl.ListFormat(LOCALE, { style: 'long', type: 'disjunction' })
-
-/** `Ada`, `Ada and Lin`, `Ada, Lin, and Sam`. */
-/** Joins with "and", or with "or" for choices: `formatList(['Germany', 'France'], 'or')`. */
-function formatList(items: string[], joiner: 'and' | 'or' = 'and') {
-  return (joiner === 'or' ? orListFormat : listFormat).format(items)
+/** Joins values with the caller's localized conjunction or disjunction. */
+function formatList(items: string[], joiner: 'and' | 'or' = 'and', locale = DEFAULT_LOCALE) {
+  return new Intl.ListFormat(locale, { style: 'long', type: joiner === 'or' ? 'disjunction' : 'conjunction' }).format(items)
 }
 
 /** Takes a ratio: `0.125` is `12.5%`. */
-function formatPercent(ratio: number, options: FormatOptions = {}) {
-  return numberFormat({ maximumFractionDigits: 1, style: 'percent', ...options }).format(
+function formatPercent(ratio: number, { locale, ...options }: FormatOptions = {}) {
+  return numberFormat({ maximumFractionDigits: 1, style: 'percent', ...options }, locale).format(
     ratio,
   )
 }
 
 /** One part's share of a whole: `<0.1%` for a sliver, and a second decimal between 99% and 100%, where `99.5%` can't tell `99.46%` from `99.54%`. */
-function formatShare(ratio: number) {
-  if (ratio > 0 && ratio < 0.001) return `<${formatPercent(0.001)}`
+function formatShare(ratio: number, locale = DEFAULT_LOCALE) {
+  if (ratio > 0 && ratio < 0.001) return `<${formatPercent(0.001, { locale })}`
   return formatPercent(ratio, {
     maximumFractionDigits: ratio > 0.99 && ratio < 1 ? 2 : 1,
+    locale,
   })
 }
 
@@ -152,8 +152,8 @@ function formatSigned(value: number, format: (value: number) => string = formatN
 }
 
 /** A ratio written as a multiple, such as a return on ad spend: `3.0x`, `12.4x`, always one decimal so a column of them lines up. */
-function formatMultiple(value: number) {
-  return `${formatNumber(value, { maximumFractionDigits: 1, minimumFractionDigits: 1 })}x`
+function formatMultiple(value: number, locale = DEFAULT_LOCALE) {
+  return `${formatNumber(value, { maximumFractionDigits: 1, minimumFractionDigits: 1, locale })}x`
 }
 
 /** Percentage points: `1.2 pts`, `1 pt`. */
@@ -164,11 +164,11 @@ function formatPoints(value: number, options: FormatOptions = {}) {
 
 const dateCache = new Map<string, Intl.DateTimeFormat>()
 
-function dateFormat(options: Intl.DateTimeFormatOptions) {
-  const key = JSON.stringify(options)
+function dateFormat(options: Intl.DateTimeFormatOptions, locale = DEFAULT_LOCALE) {
+  const key = JSON.stringify([locale, options])
   let format = dateCache.get(key)
   if (!format) {
-    format = new Intl.DateTimeFormat(LOCALE, options)
+    format = new Intl.DateTimeFormat(locale, options)
     dateCache.set(key, format)
   }
   return format
@@ -208,7 +208,7 @@ function zonedParts(date: DateInput, timeZone: string): ZonedParts {
     second: 'numeric',
     timeZone: isCalendarDay(date) ? 'UTC' : timeZone,
     year: 'numeric',
-  }).formatToParts(toDate(date))
+  }, 'en-US-u-ca-gregory-nu-latn').formatToParts(toDate(date))
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((candidate) => candidate.type === type)?.value)
   return {
@@ -252,10 +252,9 @@ function resolveTimeZone(timeZone?: string) {
 type HourCycle = 'h12' | 'h23'
 
 /**
- * The clock `locale` reads: `h23` for 15:42, `h12` for 3:42 PM. Without one, the runtime's own
- * locale, which differs between a server and a browser: read it after hydration.
+ * The clock `locale` reads: `h23` for 15:42, `h12` for 3:42 PM. The default is Vietnamese.
  */
-function resolveHourCycle(locale?: string): HourCycle {
+function resolveHourCycle(locale = DEFAULT_LOCALE): HourCycle {
   const cycle = new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions()
     .hourCycle
   return cycle === 'h11' || cycle === 'h12' ? 'h12' : 'h23'
@@ -267,8 +266,8 @@ function isTimeZone(timeZone: string) {
 }
 
 /** The zone's offset from GMT at `date`: `GMT-5`, `GMT+5:30`, `GMT`. */
-function formatTimeZoneOffset(date: DateInput, timeZone: string) {
-  const offset = dateFormat({ timeZone, timeZoneName: 'shortOffset' })
+function formatTimeZoneOffset(date: DateInput, timeZone: string, locale = DEFAULT_LOCALE) {
+  const offset = dateFormat({ timeZone, timeZoneName: 'shortOffset' }, locale)
     .formatToParts(toDate(date))
     .find((part) => part.type === 'timeZoneName')?.value
   // ICU 78 (Node 26, Chrome 153) writes a zero offset as `GMT+0`, earlier versions as `GMT`.
@@ -276,11 +275,11 @@ function formatTimeZoneOffset(date: DateInput, timeZone: string) {
 }
 
 /** `Dec 14` in `now`'s year, `Dec 14, 2026` in another or without `now`. An instant is read in `timeZone`; a `YYYY-MM-DD` string is that day. */
-function formatDay(date: DateInput, now?: DateInput, timeZone = 'UTC') {
+function formatDay(date: DateInput, now?: DateInput, timeZone = 'UTC', locale = DEFAULT_LOCALE) {
   const zone = isCalendarDay(date) ? 'UTC' : timeZone
   const year = (value: DateInput) => dayIn(toDate(value), zone).slice(0, 4)
   const sameYear = now !== undefined && year(date) === year(now)
-  return formatDate(date, sameYear ? 'day' : 'date', zone)
+  return formatDate(date, sameYear ? 'day' : 'date', zone, locale)
 }
 
 const DATE_STYLES = {
@@ -397,12 +396,12 @@ const DATE_STYLES = {
 type DateStyle = keyof typeof DATE_STYLES
 
 /** Writes a date in one of the library's styles, read in `timeZone`. A `YYYY-MM-DD` string is that day in any zone. */
-function formatDate(date: DateInput, style: DateStyle, timeZone = 'UTC') {
+function formatDate(date: DateInput, style: DateStyle, timeZone = 'UTC', locale = DEFAULT_LOCALE) {
   return (
     dateFormat({
       ...DATE_STYLES[style],
       timeZone: isCalendarDay(date) ? 'UTC' : timeZone,
-    })
+    }, locale)
       .format(toDate(date))
       // Some ICU versions put a narrow no-break space before AM and PM; the server's and the browser's text must match.
       .replace(/\u202f/g, ' ')
@@ -410,6 +409,7 @@ function formatDate(date: DateInput, style: DateStyle, timeZone = 'UTC') {
 }
 
 interface DateRangeOptions {
+  locale?: string
   /** `' to '` in a sentence. @default ' – ' */
   joiner?: string
   /** @default 'UTC' */
@@ -421,30 +421,28 @@ interface DateRangeOptions {
 /** `Mar 3 – 9`, `Mar 28 – Apr 3`, `Dec 28, 2025 – Jan 3, 2026`. */
 function formatDateRange(
   { end, start }: { end: Date; start: Date },
-  { joiner = ' – ', timeZone = 'UTC', year = false }: DateRangeOptions = {},
+  { joiner = ' – ', timeZone = 'UTC', year = false, locale = DEFAULT_LOCALE }: DateRangeOptions = {},
 ) {
   const from = zonedParts(start, timeZone)
   const to = zonedParts(end, timeZone)
-  if (from.year !== to.year) {
-    return `${formatDate(start, 'date', timeZone)}${joiner}${formatDate(end, 'date', timeZone)}`
+  const full = year || from.year !== to.year
+  if (joiner !== ' – ') {
+    const pattern = full ? 'date' : 'day'
+    const first = formatDate(start, pattern, timeZone, locale)
+    const last = formatDate(end, pattern, timeZone, locale)
+    return first === last ? first : first + joiner + last
   }
-  const first = formatDate(start, 'day', timeZone)
-  const range =
-    from.month !== to.month
-      ? `${first}${joiner}${formatDate(end, 'day', timeZone)}`
-      : from.day !== to.day
-        ? `${first}${joiner}${to.day}`
-        : first
-  return year ? `${range}, ${to.year}` : range
+  return dateFormat({ ...DATE_STYLES[full ? 'date' : 'day'], timeZone }, locale).formatRange(start, end)
 }
 
-/** Two times of day joined by an en dash, such as `16:00 – 17:00`, each in `style`. */
+/** Two times of day joined by an en dash, each in the requested style. */
 function formatTimeRange(
   { end, start }: { end: DateInput; start: DateInput },
   style: 'time' | 'time-24',
   timeZone = 'UTC',
+  locale = DEFAULT_LOCALE,
 ) {
-  return `${formatDate(start, style, timeZone)} – ${formatDate(end, style, timeZone)}`
+  return `${formatDate(start, style, timeZone, locale)} – ${formatDate(end, style, timeZone, locale)}`
 }
 
 const MINUTE = 60_000
@@ -453,11 +451,12 @@ const DAY = 24 * HOUR
 
 const relativeCache = new Map<string, Intl.RelativeTimeFormat>()
 
-function relativeFormat(style: Intl.RelativeTimeFormatStyle) {
-  let format = relativeCache.get(style)
+function relativeFormat(style: Intl.RelativeTimeFormatStyle, locale = DEFAULT_LOCALE) {
+  const key = JSON.stringify([locale, style])
+  let format = relativeCache.get(key)
   if (!format) {
-    format = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto', style })
-    relativeCache.set(style, format)
+    format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style })
+    relativeCache.set(key, format)
   }
   return format
 }
@@ -470,17 +469,18 @@ function daysBetween(now: DateInput, date: DateInput, timeZone: string) {
 }
 
 /** A count of calendar days from today: `today`, `tomorrow`, `in 12 days`, `3 days ago`. */
-function formatRelativeDays(days: number, style: Intl.RelativeTimeFormatStyle = 'long') {
-  return relativeFormat(style).format(days, 'day')
+function formatRelativeDays(days: number, style: Intl.RelativeTimeFormatStyle = 'long', locale = DEFAULT_LOCALE) {
+  return relativeFormat(style, locale).format(days, 'day')
 }
 
 /** A heading for a day of a list or an agenda: `Today`, `Yesterday`, `Tomorrow`, then `Monday, Dec 14`. */
-function formatDayHeading(date: DateInput, now: Date, timeZone = 'UTC') {
+function formatDayHeading(date: DateInput, now: Date, timeZone = 'UTC', locale = DEFAULT_LOCALE) {
   const days = daysBetween(now, toDate(date), isCalendarDay(date) ? 'UTC' : timeZone)
-  if (days === 0) return 'Today'
-  if (days === -1) return 'Yesterday'
-  if (days === 1) return 'Tomorrow'
-  return formatDate(date, 'weekday-long-day', timeZone)
+  if (Math.abs(days) <= 1) {
+    const label = formatRelativeDays(days, 'long', locale)
+    return label[0].toLocaleUpperCase(locale) + label.slice(1)
+  }
+  return formatDate(date, 'weekday-long-day', timeZone, locale)
 }
 
 /**
@@ -488,15 +488,17 @@ function formatDayHeading(date: DateInput, now: Date, timeZone = 'UTC') {
  * the next six days, then `Nov 13 at 1:00 PM`, where a weekday would read as today.
  * Pass a fixed `now`, so the server and the browser write the same text.
  */
-function formatResetTime(date: DateInput, now: Date, timeZone = 'UTC') {
-  const time = formatDate(date, 'time', timeZone)
+function formatResetTime(date: DateInput, now: Date, timeZone = 'UTC', locale = DEFAULT_LOCALE) {
+  const time = formatDate(date, 'time', timeZone, locale)
+  const at = locale.startsWith('vi') ? 'lúc' : 'at'
   const days = daysBetween(now, date, timeZone)
-  if (days <= 0) return `at ${time}`
-  const day = formatDate(date, days < 7 ? 'weekday-long' : 'day', timeZone)
-  return `${day} at ${time}`
+  if (days <= 0) return `${at} ${time}`
+  const day = formatDate(date, days < 7 ? 'weekday-long' : 'day', timeZone, locale)
+  return `${day} ${at} ${time}`
 }
 
 interface RelativeTimeOptions {
+  locale?: string
   /** Counts the last minute in seconds, `12 sec. ago`, for something that updates live, such as when data last arrived. `just now` stays for the first 5. */
   seconds?: boolean
   /** @default 'short' */
@@ -512,32 +514,33 @@ interface RelativeTimeOptions {
 function formatRelativeTime(
   date: DateInput,
   now: Date,
-  { seconds = false, style = 'short', timeZone = 'UTC' }: RelativeTimeOptions = {},
+  { seconds = false, style = 'short', timeZone = 'UTC', locale = DEFAULT_LOCALE }: RelativeTimeOptions = {},
 ) {
   const instant = toDate(date)
   const difference = instant.getTime() - now.getTime()
   const sign = difference < 0 ? -1 : 1
   const elapsed = Math.abs(difference)
-  const format = relativeFormat(style)
+  const format = relativeFormat(style, locale)
   if (seconds && difference <= 0 && elapsed >= 5000 && elapsed < MINUTE)
     return format.format(-Math.floor(elapsed / 1000), 'second')
-  if (elapsed < MINUTE) return difference <= 0 ? 'just now' : format.format(1, 'minute')
+  if (elapsed < MINUTE) return difference <= 0 ? (locale.startsWith('vi') ? 'vừa xong' : 'just now') : format.format(1, 'minute')
   if (elapsed < HOUR) return format.format(sign * Math.floor(elapsed / MINUTE), 'minute')
   if (elapsed < 12 * HOUR) return format.format(sign * Math.floor(elapsed / HOUR), 'hour')
   const days = daysBetween(now, instant, timeZone)
-  if (days === 0) return formatDate(instant, 'time', timeZone)
+  if (days === 0) return formatDate(instant, 'time', timeZone, locale)
   if (Math.abs(days) < 7) return format.format(days, 'day')
-  return formatDay(instant, now, timeZone)
+  return formatDay(instant, now, timeZone, locale)
 }
 
 interface DurationOptions {
+  locale?: string
   /** `minute` drops the seconds, for time tracked on work: `2 h 59 min`, `0 min`. @default 'millisecond' */
   smallest?: 'millisecond' | 'minute'
   /** `rough` gives one unit up to days, with one decimal under 10, for a typical wait such as a median: `6 min`, `4.5 h`, `1.8 days`. @default 'exact' */
   style?: 'exact' | 'rough'
 }
 
-function roughDuration(ms: number) {
+function roughDuration(ms: number, locale: string) {
   const units: [number, string, string][] = [
     [86_400_000, 'day', 'days'],
     [3_600_000, 'h', 'h'],
@@ -547,16 +550,16 @@ function roughDuration(ms: number) {
   const [size, one, many] = units.find(([size]) => ms >= size) ?? units[units.length - 1]
   const amount = ms / size
   const value = amount < 10 ? Math.floor(amount * 10) / 10 : Math.floor(amount)
-  return `${value}\u00a0${value === 1 ? one : many}`
+  return `${formatNumber(value, { locale })}\u00a0${one === 'day' && locale.startsWith('vi') ? 'ngày' : value === 1 ? one : many}`
 }
 
 /** A length of time from milliseconds, for thinking, tool calls and runs: `640 ms`, `4.2 s`, `2 min 5 s`, `1 h 20 min`; or roughly, `1.8 days`. */
 function formatDuration(
   ms: number,
-  { smallest = 'millisecond', style = 'exact' }: DurationOptions = {},
+  { smallest = 'millisecond', style = 'exact', locale = DEFAULT_LOCALE }: DurationOptions = {},
 ) {
-  if (style === 'rough') return roughDuration(ms)
-  const unit = (value: number, name: string) => `${value}\u00a0${name}`
+  if (style === 'rough') return roughDuration(ms, locale)
+  const unit = (value: number, name: string) => `${formatNumber(value, { locale })}\u00a0${name}`
   if (smallest === 'minute' && ms < 60_000) return unit(0, 'min')
   if (ms < 1000) return unit(Math.floor(ms), 'ms')
   if (ms < 10_000) return unit(Math.floor(ms / 100) / 10, 's')
