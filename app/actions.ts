@@ -1,4 +1,5 @@
 "use server";
+import { cookies } from "next/headers";
 import { authenticate, logout } from "../lib/auth";
 export async function signIn(data: FormData) {
   return authenticate(data);
@@ -86,7 +87,7 @@ export async function historyForBuyer() {
       .toArray(),
   };
 }
-export async function confirm(revision: string) {
+export async function confirm(revision: string, prefs?: { lang?: string; theme?: string }) {
   const user = await current("buyer");
   if (
     !user ||
@@ -96,7 +97,10 @@ export async function confirm(revision: string) {
     return null;
   try {
     const order = await reserve(user._id, revision);
-    return { order, url: await stripeSession(order).catch(() => null) };
+    const url = await stripeSession(order).catch(() => null);
+    if (url) (await cookies()).set("zen-return", (prefs?.lang === "en" ? "en" : "vi") + "-" +
+      (prefs?.theme === "dark" ? "dark" : "light"), { path: "/paid", maxAge: 3600, httpOnly: true, sameSite: "lax" });
+    return { order, url };
   } catch {
     return null;
   }

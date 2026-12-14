@@ -1,7 +1,5 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { LogOut, Moon, RefreshCw, Sun } from "lucide-react";
-import { current, logout } from "../../lib/auth";
+import { Navigation, requireRole } from "../navigation";
+import { RefreshCw } from "lucide-react";
 import { adminReport } from "../../lib/reports";
 import { labels } from "../../lib/model";
 import { money } from "../catalogue/display";
@@ -10,8 +8,8 @@ import "../dir-g.css";
 import "./market.css";
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ lang?: string; theme?: string }> }) {
-  if (!await current("admin")) redirect("/");
   const params = await searchParams;
+  await requireRole("admin", params);
   const en = params.lang === "en";
   const dark = params.theme !== "light";
   const lang = en ? "en" : "vi";
@@ -32,19 +30,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   return (
     <main className="dir-g market" lang={lang} data-theme={theme}>
       <div className="market-wrap">
-        <header className="market-row">
-          <Link className="dir-g-brand" href="/"><img src="/brand/mark.svg" alt="" />zen</Link>
-          <nav aria-label={t("Quản trị", "Administration")}>
-            <Link className="dir-g-icon" href={{ pathname: "/admin", query: { lang: t("en", "vi"), theme } }}>{t("EN", "VI")}</Link>
-            <Link className="dir-g-icon" aria-label={dark ? t("Giao diện sáng", "Light theme") : t("Giao diện tối", "Dark theme")}
-              href={{ pathname: "/admin", query: { lang, theme: dark ? "light" : "dark" } }}>{dark ? <Sun /> : <Moon />}</Link>
-            <form action={async () => {
-              "use server";
-              await logout();
-              redirect("/");
-            }}><button className="dir-g-icon" aria-label={t("Đăng xuất", "Sign out")}><LogOut /></button></form>
-          </nav>
-        </header>
+        <Navigation role="admin" path="/admin" params={{ lang, theme }} />
         <div className="market-row market-title">
           <div>
             <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>

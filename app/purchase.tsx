@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { labels, type Line } from "../lib/model";
+import { linesByShop } from "../lib/purchases";
+import { totalPrice } from "../lib/match";
+import { Navigation, preferences, type Preferences } from "./navigation";
+import { money } from "./catalogue/display";
+import "./dir-g.css";
+import "./purchase.css";
+
+export function BuyerPage({ params, path, title, children }: {
+  params: Preferences; path: string; title: string; children: React.ReactNode;
+}) {
+  const query = preferences(params);
+  return (
+    <main className="dir-g purchases" lang={query.lang} data-theme={query.theme}>
+      <div className="purchase-wrap">
+        <Navigation role="buyer" path={path} params={query} />
+        <h1>{title}</h1>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+export async function PurchaseLines({ lines, en, stock, edit }: {
+  lines: Line[]; en: boolean; stock?: Map<string, number>;
+  edit?: (sku: string, form: FormData) => Promise<void>;
+}) {
+  const groups = await linesByShop(lines);
+  return <div className="purchase-groups">
+    {groups.map(({ name, items }) => (
+      <section className="dir-g-panel" key={items[0].seller}>
+        <div className="purchase-row">
+          <h2>{en ? "Shop" : "Cửa hàng"}{name && " · " + name}</h2>
+          <strong>{money(totalPrice(items))}</strong>
+        </div>
+        {items.map((line, index) => (
+          <div className="purchase-item" key={index}>
+          <div className="purchase-line">
+            <img src={line.image} alt="" />
+            <div><b>{line.name}</b><small>{labels[line.category][en ? 1 : 0]} · {line.sku}</small>
+              <small>{line.qty} × {money(line.price)}</small></div>
+            <b>{money(line.price * line.qty)}</b>
+          </div>
+          {stock && <div className="purchase-stock">
+            <small>{stock.has(line.sku)
+              ? (en ? "Now available" : "Hiện còn") + " · " + stock.get(line.sku)!.toLocaleString("vi-VN")
+              : (en ? "Stock unknown" : "Chưa rõ số lượng")}</small>
+            {edit && <form action={edit.bind(null, line.sku)}>
+              <input type="number" inputMode="numeric" name="qty" min={1} max={stock.get(line.sku) ?? 0}
+                key={line.qty} required defaultValue={line.qty} aria-label={(en ? "Quantity" : "Số lượng") + " · " + line.sku} />
+              <button className="purchase-edit" name="action" value="update">{en ? "Update" : "Cập nhật"}</button>
+              <button className="purchase-edit" name="action" value="remove" formNoValidate>{en ? "Remove" : "Bỏ món"}</button>
+            </form>}
+          </div>}
+          </div>
+        ))}
+      </section>
+    ))}
+  </div>;
+}
+
+export function StudioLink({ params }: { params: Preferences }) {
+  return <Link className="purchase-link" href={{ pathname: "/", query: preferences(params) }}>
+    {params.lang === "en" ? "Back to Studio" : "Về Studio"}
+  </Link>;
+}

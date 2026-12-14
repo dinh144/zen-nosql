@@ -26,8 +26,8 @@ const darkStudio = studio + (main ? "?theme=dark" : "");
 const lightStudio = studio + (main ? "" : "?theme=light");
 const roles = [
   ["BUYER", "u21", ".studio"],
-  ["SELLER", "u1", ".overview.seller"],
-  ["ADMIN", "u0", ".overview.admin"],
+  ["SELLER", "u1", ".shop"],
+  ["ADMIN", "u0", ".market"],
 ];
 if (main) {
   for (const [role] of roles) {

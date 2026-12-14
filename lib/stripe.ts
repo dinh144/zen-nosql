@@ -68,7 +68,7 @@ export async function stripeSession(order: Order) {
     mode: "payment",
     client_reference_id: order._id,
     success_url: origin + "/paid?id={CHECKOUT_SESSION_ID}",
-    cancel_url: origin,
+    cancel_url: origin + "/orders/" + encodeURIComponent(order._id),
     expires_at: String(expiry),
     "allowed_payment_method_types[0]": "card",
   });

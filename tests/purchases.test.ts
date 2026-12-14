@@ -1,0 +1,72 @@
+import { afterAll, expect, test } from "vitest";
+import { carts, client, products, inventory, orders } from "../lib/db.ts";
+import { cartFor, linesByShop, requote, recentOrders, receiptFor } from "../lib/purchases.ts";
+import { totalPrice } from "../lib/match.ts";
+
+afterAll(() => client.close());
+
+test("cart reads keep one owner's revision, quantities and per-shop totals", async () => {
+  const buyer = crypto.randomUUID();
+  const revision = crypto.randomUUID();
+  const line = { seller: "U1", name: "Lamp", category: "lamp" as const, price: 5000, sku: "A", qty: 2, image: "/item-0.webp" };
+  const lines = [line, { ...line, seller: "U2", sku: "B", qty: 1 }];
+  try {
+    await carts.insertOne({ _id: buyer, revision, lines });
+    expect(await cartFor(crypto.randomUUID())).toBeNull();
+    expect(await cartFor(buyer)).toEqual({ revision, lines });
+    expect(await cartFor(buyer)).toEqual({ revision, lines });
+    const groups = await linesByShop(lines);
+    expect(groups.map(({ items }) => totalPrice(items))).toEqual([10000, 5000]);
+  } finally {
+    await carts.deleteOne({ _id: buyer });
+  }
+});
+
+test("cart edits reprice, enforce stock, reject stale revisions and remove the last line", async () => {
+  const buyer = crypto.randomUUID();
+  const sku = crypto.randomUUID();
+  const revision = crypto.randomUUID();
+  const line = { seller: "U1", name: "Lamp", category: "lamp" as const, price: 5000, sku, qty: 1, image: "/item-0.webp" };
+  try {
+    await products.insertOne({ _id: sku, name: line.name, category: line.category, seller: line.seller,
+      attributes: { shade: "cone", finish: "oak" }, description: "Test", images: [line.image], variants: [{ sku, price: 7000 }] });
+    await inventory.insertOne({ _id: sku, available: 3, held: 1 });
+    await carts.insertOne({ _id: buyer, revision, lines: [line] });
+    for (const input of ["", "-1", "4", "2e1", "1.5", "2147483648"]) {
+      expect(await requote(buyer, revision, sku, input)).toBe(false);
+    }
+    expect(await requote(crypto.randomUUID(), revision, sku, "0")).toBe(false);
+    expect(await requote(buyer, revision, sku, "3")).toBe(true);
+    expect(await requote(buyer, revision, sku, "0")).toBe(false);
+    const updated = (await cartFor(buyer))!;
+    expect(updated.lines[0]).toMatchObject({ qty: 3, price: 7000 });
+    expect(await requote(buyer, updated.revision, sku, "0")).toBe(true);
+    expect(await cartFor(buyer)).toBeNull();
+    expect(await inventory.findOne({ _id: sku })).toMatchObject({ available: 3, held: 1 });
+  } finally {
+    await carts.deleteOne({ _id: buyer });
+    await inventory.deleteOne({ _id: sku });
+    await products.deleteOne({ _id: sku });
+  }
+});
+
+test("recent orders use buyer index, project summed units and protect receipt ownership", async () => {
+  const buyer = crypto.randomUUID();
+  const id = crypto.randomUUID();
+  const line = { seller: "U1", name: "Lamp", category: "lamp" as const, sku: "A", qty: 2, price: 10, image: "/item-0.webp" };
+  try {
+    await orders.insertOne({ _id: id, buyer, created: new Date(), state: "paid", lines: [line], total: 20, stripeSession: "private" });
+    const [summary] = await recentOrders(buyer).toArray();
+    expect(summary).toMatchObject({ _id: id, quantity: 2, total: 20 });
+    for (const key of ["lines", "buyer", "stripeSession"]) expect(summary).not.toHaveProperty(key);
+    expect(await receiptFor(buyer, id)).not.toHaveProperty("stripeSession");
+    expect(await receiptFor(crypto.randomUUID(), id)).toBeNull();
+    expect(await receiptFor(buyer, "../orders")).toBeNull();
+    const { queryPlanner, executionStats } = await recentOrders("U21").explain("executionStats");
+    expect(JSON.stringify(queryPlanner.winningPlan)).toContain("buyer_1_created_-1");
+    expect(executionStats.totalDocsExamined).toBe(executionStats.nReturned);
+    expect(executionStats.nReturned).toBeLessThanOrEqual(10);
+  } finally {
+    await orders.deleteOne({ _id: id });
+  }
+});

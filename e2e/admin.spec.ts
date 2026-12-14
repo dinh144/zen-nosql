@@ -48,7 +48,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.getByRole("button", { name: "Chạy kiểm tra" }).click();
     await expect(page.locator(".market-readout")).toHaveCount(0);
     await page.reload();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/seller\/inventory/);
   } finally {
     await users.deleteOne({ _id: id });
   }

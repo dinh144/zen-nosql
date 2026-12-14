@@ -1,4 +1,5 @@
-import { adminReport, sellerReport } from "../lib/reports";
+import { redirect } from "next/navigation";
+import { roleHome } from "./navigation";
 import { stripeReady } from "../lib/stripe";
 import { example } from "../lib/search";
 import { orders, scenes } from "../lib/db";
@@ -11,27 +12,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const paid = account?.role === "buyer" && typeof payment === "string" &&
     /^[a-f0-9-]{36}$/.test(payment) &&
     await orders.findOne({ _id: payment, buyer: account._id, state: "paid" }, { projection: { _id: 1 } });
-  const report =
-    account?.role === "admin"
-      ? await adminReport()
-      : account?.role === "seller"
-        ? await sellerReport(account._id)
-        : null;
+  if (account && account.role !== "buyer") redirect(roleHome(account.role, { lang, theme }));
   const latest =
     account?.role === "buyer"
       ? await scenes.findOne({ buyer: account._id }, { sort: { created: -1 } })
       : null;
   return (
     <Workspace
-      report={report}
+      report={null}
       ready={stripeReady}
-      sample={report ? [] : await example()}
+      sample={await example()}
       account={account}
       inlineEdits={process.env.ZEN_INLINE_EDITS === "1"}
       textEdits={process.env.ZEN_TEXT_EDITS === "1"}
       catalogueQa={qaEnabled()}
       latest={latest}
-      initialDark={!report && theme === "dark"}
+      initialDark={theme === "dark"}
       initialLang={lang === "en" ? 1 : 0}
       payment={paid ? "paid" : payment === "unverified" ? "unverified" : null}
     />
