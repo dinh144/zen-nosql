@@ -48,18 +48,28 @@ const queryWords = new Set(words(
 
 function matchingVariants(item: Citation, category: Category, question: string) {
   if (item.category !== category) return [];
-  const query = words(question);
+  const query = words(question).map(word => word === "wide" || word === "widths" ? "width" : word);
   const feature = features[category];
   if (query.some((word) => word === "rong" || word === "width") &&
       (feature !== "width" || !item.attributes.width)) return [];
   if (query.some((word) => word === "sau" || word === "depth") &&
       (feature !== "depth" || !item.attributes.depth)) return [];
   const topic = new Set(words(labels[category].join(" ")));
-  const asksStock = /\b(ton kho|con hang|in stock|available)\b/.test(query.join(" "));
-  const budget = /\b(duoi|under) (\d+) (dong|vnd)\b/.exec(query.join(" "));
-  const constraints = words(query.join(" ")
+  if (topic.has("shelf")) topic.add("shelves");
+  if (query.includes("width")) topic.add("how");
+  const text = query.join(" ");
+  const asksStock = /\b(ton kho|con hang|in stock|available)\b/.test(text);
+  const ceiling = /\b(?:duoi|under) (\d+) (?:dong|vnd)\b/g;
+  const budgets = [...text.matchAll(ceiling)];
+  for (let i = 1; i < budgets.length; i++) {
+    const previous = budgets[i - 1];
+    const connector = text.slice(previous.index + previous[0].length, budgets[i].index);
+    if (connector !== " and " && connector !== " va ") return [];
+  }
+  const budget = Math.min(...budgets.map(match => Number(match[1])));
+  const constraints = words(text
     .replace(/\b(ton kho|con hang|in stock|available)\b/g, "")
-    .replace(/\b(duoi|under) \d+ (dong|vnd)\b/g, ""));
+    .replace(ceiling, ""));
   const qualifiers = constraints.filter((word) => !queryWords.has(word) && !topic.has(word));
   const attributes = new Set(words(
     [item.attributes.finish, item.attributes[features[category]]].filter(Boolean).join(" "),
@@ -68,7 +78,7 @@ function matchingVariants(item: Citation, category: Category, question: string) 
   return item.variants.filter((variant) => {
     const sku = variant.sku.toLowerCase();
     return (!asksStock || (variant.available ?? 0) > 0) &&
-      (!budget || variant.price < Number(budget[2])) &&
+      variant.price < budget &&
       qualifiers.every((word) => attributes.has(word) || sku === word);
   });
 }

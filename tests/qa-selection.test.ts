@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { catalogueAnswer } from "../lib/assistant/qa.ts";
+import { recordAiUsage } from "../lib/ai-usage.ts";
 
 const shelf = {
   _id: "P1041", category: "stand", name: "Kệ", seller: "S1", images: ["/shelf.webp"],
@@ -23,7 +24,7 @@ test("the selector receives both shopper labels and enough room for a shelf spec
     expect(payload.evidence[0].attributes.width).toBe("60 cm");
     expect(payload.category).toEqual({ key: "stand", labels: ["Kệ màn hình", "Monitor shelf"] });
     // The recorded width-and-finish selection needed 225 output tokens.
-    expect(body.max_tokens).toBeGreaterThanOrEqual(225);
+    expect(body.max_tokens).toBe(640);
     return Response.json({ content: [{ type: "text", text: '{"indices":[0]}' }],
       usage: { input_tokens: 701, output_tokens: 225 } });
   });
@@ -38,5 +39,9 @@ test("the selector receives both shopper labels and enough room for a shelf spec
   }
   for (const question of ["Monitor shelf width 80 cm", "Monitor shelf load rating 300 kg"]) {
     expect((await catalogueAnswer("buyer", "stand", question, "en"))?.citations).toEqual([]);
+  }
+  expect(recordAiUsage).toHaveBeenCalledTimes(5);
+  for (let call = 1; call <= 5; call++) {
+    expect(recordAiUsage).toHaveBeenNthCalledWith(call, "buyer", "catalogue", "claude-haiku-5-5", 701, 225);
   }
 });
