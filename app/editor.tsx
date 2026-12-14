@@ -59,6 +59,15 @@ export default function Editor({
     >
       <h2>{t("Kiểm tra các món trong ảnh", "Review the items in your photo")}</h2>
       <p className="form-hint">{t("Chọn số trên ảnh để xem và sửa loại sản phẩm hoặc mô tả.", "Select a number on the photo to review or edit the category and description.")}</p>
+      {error && <div className="studio-recovery">
+        <p role="alert">{error === "search"
+          ? t("Nhãn đã lưu. Tìm kiếm sản phẩm đang gián đoạn.", "Your labels are saved. Product search is temporarily unavailable.")
+          : t("Chưa thể cập nhật bộ sản phẩm.", "We couldn’t update your set.")}</p>
+        <button className="buy" disabled={loading}>{t("Thử lại", "Try again")}</button>
+        <button type="button" className="link studio-g-retry-sample" onClick={onSample}>
+          {t("Phối với ảnh mẫu", "Build with the sample photo")}
+        </button>
+      </div>}
       <div className="review-objects" aria-label={t("Món trong ảnh", "Items in your photo")}>
         {scene.slots.map((slot, index) => (
           <button type="button" key={index} aria-pressed={active === index}
@@ -88,22 +97,9 @@ export default function Editor({
           </label>
         </fieldset>
       ))}
-      {error && (
-        <p role="alert">
-          {error === "search"
-            ? t("Tìm kiếm sản phẩm đang gián đoạn. Nhãn đã lưu. Bạn có thể thử lại hoặc phối với ảnh mẫu.",
-                "Product search is unavailable. Your labels are saved. Try again or build with the sample photo.")
-            : t("Chưa thể cập nhật bộ sản phẩm. Vui lòng thử lại.", "We couldn’t update your set. Please try again.")}
-        </p>
-      )}
-      <button disabled={loading} className="buy">
+      {!error && <button disabled={loading} className="buy">
         {loading && <ZenMark state="loading" />}
-        {loading
-          ? t("Đang tìm…", "Searching…")
-          : error ? t("Thử lại", "Try again") : t("Lưu và phối", "Save and match")}
-      </button>
-      {error && <button type="button" className="link studio-g-retry-sample" onClick={onSample}>
-        {t("Phối với ảnh mẫu", "Build with the sample photo")}
+        {loading ? t("Đang tìm…", "Searching…") : t("Lưu và phối", "Save and match")}
       </button>}
     </form>
   );

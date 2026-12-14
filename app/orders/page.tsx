@@ -27,6 +27,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
           </Link>
         )) : <div className="purchase-total">
           <h2>{t("Bạn chưa có đơn hàng.", "No orders yet.")}</h2>
+          <p>{t("Phối bộ sản phẩm trong Studio để bắt đầu.", "Build a set in Studio to get started.")}</p>
           <StudioLink params={query} />
         </div>}
       </div>

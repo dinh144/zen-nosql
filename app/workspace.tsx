@@ -549,6 +549,10 @@ export default function Workspace({
             ? t("Ảnh tham chiếu · ", "Reference photo · ") + scene.slots.length + t(" món", " detected")
             : t("Ảnh tham chiếu · 4 món", "Reference photo · 4 items")}
         </span>
+        {scene && editing && <a className="studio-review-jump" href="#photo-review"
+          onClick={() => document.getElementById("photo-review")?.focus()}>
+          {t("Kiểm tra nhãn", "Review labels")}
+        </a>}
         <button
           className="icon"
           aria-label={
@@ -853,7 +857,7 @@ export default function Workspace({
             </div>
             <div className="board">
               {scene && editing ? (
-                <div className="studio-g-review dir-g-proposal">
+                <div className="studio-g-review dir-g-proposal" id="photo-review" tabIndex={-1}>
                   <Editor
                     key={scene._id}
                     scene={scene}
