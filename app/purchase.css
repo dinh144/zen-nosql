@@ -27,10 +27,10 @@
 .purchase-stock, .purchase-stock form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .purchase-stock { justify-content: space-between; margin-top: 10px; }
 .purchase-stock input {
-  width: 74px; height: 42px; padding: 6px 8px; color: var(--g-ink);
+  width: 74px; height: 44px; padding: 6px 8px; color: var(--g-ink);
   background: var(--g-canvas); border: 1px solid var(--g-line); border-radius: 10px; font: inherit;
 }
-.purchase-edit { min-height: 42px; padding: 6px 12px; font-size: 13px; border-radius: 12px; background: var(--g-raised); }
+.purchase-edit { min-height: 44px; padding: 6px 12px; font-size: 13px; border-radius: 12px; background: var(--g-raised); }
 .purchase-edit[value=remove] { background: none; text-decoration: underline; text-underline-offset: 4px; }
 .purchase-order {
   display: grid; align-items: center; gap: 14px; padding: 14px 0;

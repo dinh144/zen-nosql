@@ -1,3 +1,4 @@
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("inline edits obey the flag and preview a swap before applying with undo", async ({ page }) => {
@@ -163,6 +164,10 @@ for (const lang of ["vi", "en"]) {
     await expect(plan).toBeFocused({ timeout: 25000 });
     const evidence = page.locator(".desk-plan-evidence");
     await expect(evidence).toHaveCount(2);
+    await evidence.first().getByRole("button", { name: /trên ảnh|on photo/ }).click();
+    await expect(page.locator(".photo .tag[data-proposed=true]")).toHaveCount(1);
+    await page.getByRole("button", { name: t("Đóng xem trước", "Close item preview") }).click();
+    await expect(evidence.first().getByRole("button", { name: /trên ảnh|on photo/ })).toBeFocused();
     await expect(page.getByText(t("Tổng hiện tại", "Current total"), { exact: true }).locator("..")).toContainText(initial);
     await expect(page.locator("[data-zen-buy-set]")).toHaveCount(0);
     await expect(page.locator(".desk-plan")).not.toHaveAttribute("open", "");
@@ -184,3 +189,33 @@ for (const lang of ["vi", "en"]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
 }
+
+test("Studio proposal is accessible at phone and desktop widths in both themes", async ({ page }) => {
+  test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires the local Haiku fixture");
+  test.setTimeout(60000);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await page.locator("[name=email]").fill(crypto.randomUUID() + "@example.test");
+  await page.locator("[name=password]").fill(crypto.randomUUID());
+  await page.locator("[value=register]").click();
+  await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
+  for (const [width, theme] of [[390, "light"], [1440, "light"], [1440, "dark"]] as const) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/?theme=" + theme);
+    if (process.env.ZEN_DISCOVERY_SHOTS) {
+      await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
+      await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/studio-" + width + "-" + theme + ".png" });
+    }
+    const field = page.getByRole("textbox", { name: "Nhờ zen chỉnh bộ sản phẩm" });
+    await field.fill("fixture style");
+    await page.getByRole("button", { name: "Xem đề xuất" }).click();
+    await expect(page.getByRole("heading", { name: "Phối lại góc làm việc" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Áp dụng thay đổi" })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const violations = (await new AxeBuilder({ page }).analyze()).violations;
+    expect(violations.map((violation) => [violation.id, violation.nodes[0]?.target])).toEqual([]);
+    if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
+      path: process.env.ZEN_DISCOVERY_SHOTS + "/studio-proposal-" + width + "-" + theme + ".png",
+    });
+  }
+});

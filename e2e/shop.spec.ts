@@ -175,24 +175,48 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
 test("failed photo matching preserves edited labels and offers retry and sample recovery", async ({ page }) => {
   test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires local photo and search fixtures");
   await page.setViewportSize({ width: 390, height: 844 });
+  const { createHash } = await import("node:crypto");
+  const { MongoClient } = await import("mongodb");
+  const client = new MongoClient(process.env.MONGODB_URI!);
+  const users = client.db("goc").collection<import("../lib/model").User>("users");
+  const id = crypto.randomUUID(), token = crypto.randomUUID();
+  await users.insertOne({ _id: id, role: "buyer", email: id + "@example.test",
+    session: createHash("sha256").update(token).digest("hex"), expires: new Date(Date.now() + 300000) });
   await page.goto("/");
-  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await page.locator("[name=email]").fill(crypto.randomUUID() + "@example.test");
-  await page.locator("[name=password]").fill(crypto.randomUUID());
-  await page.locator("[value=register]").click();
-  await expect(page.getByRole("button", { name: "Tài khoản" })).toBeVisible();
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Tải ảnh của bạn", exact: true }).click();
-  await (await chooser).setFiles({ name: "desk.webp", mimeType: "image/webp",
-    buffer: await import("node:fs/promises").then(fs => fs.readFile("public/desk.webp")) });
-  const editor = page.locator(".studio-g-review");
-  const description = editor.getByRole("textbox", { name: "Mô tả" });
-  await description.fill("fixture search outage");
-  await editor.getByRole("button", { name: "Lưu và phối" }).click();
-  await expect(editor.getByRole("alert")).toContainText("Nhãn đã lưu");
-  await expect(description).toHaveValue("fixture search outage");
-  await expect(editor.getByRole("button", { name: "Thử lại" })).toBeVisible();
-  await editor.getByRole("button", { name: "Phối với ảnh mẫu" }).click();
-  await expect(editor).toHaveCount(0);
-  await expect(page.locator(".products .product")).toHaveCount(4);
+  await page.context().addCookies([{ url: page.url(), name: "zen", value: token }]);
+  try {
+    for (const [width, theme] of [[390, "light"], [1440, "light"], [1440, "dark"]] as const) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.goto("/?theme=" + theme);
+      await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
+      await expect(page.locator("[data-zen-photo-ready]")).toHaveAttribute("data-zen-photo-ready", "true");
+      const chooser = page.waitForEvent("filechooser");
+      await page.getByRole("button", { name: "Tải ảnh của bạn", exact: true }).click();
+      await (await chooser).setFiles({ name: "desk.webp", mimeType: "image/webp",
+        buffer: await import("node:fs/promises").then(fs => fs.readFile("public/desk.webp")) });
+      const editor = page.locator(".studio-g-review");
+      const description = editor.getByRole("textbox", { name: "Mô tả" });
+      await expect(page.getByRole("link", { name: "Kiểm tra nhãn" })).toBeVisible();
+      if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
+        path: process.env.ZEN_DISCOVERY_SHOTS + "/upload-" + width + "-" + theme + ".png",
+      });
+      await description.fill("fixture search outage");
+      await editor.getByRole("button", { name: "Lưu và phối" }).click();
+      await expect(editor.getByRole("alert")).toContainText("Nhãn đã lưu");
+      await expect(description).toHaveValue("fixture search outage");
+      await expect(editor.getByRole("button", { name: "Thử lại" })).toBeVisible();
+      await editor.getByRole("alert").scrollIntoViewIfNeeded();
+      const violations = (await new AxeBuilder({ page }).analyze()).violations;
+      expect(violations.map(violation => [violation.id, violation.nodes[0]?.target])).toEqual([]);
+      if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
+        path: process.env.ZEN_DISCOVERY_SHOTS + "/search-recovery-" + width + "-" + theme + ".png",
+      });
+      await editor.getByRole("button", { name: "Phối với ảnh mẫu" }).click();
+      await expect(editor).toHaveCount(0);
+      await expect(page.locator(".products .product")).toHaveCount(4);
+    }
+  } finally {
+    await users.deleteOne({ _id: id });
+    await client.close();
+  }
 });
