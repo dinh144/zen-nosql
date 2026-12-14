@@ -1,3 +1,6 @@
+import { pageTitle } from "../page-title";
+import type { QuantityAction } from "./quantity-form";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cartFor, cartStock, requote } from "../../lib/purchases";
 import { stripeReady } from "../../lib/stripe";
@@ -7,6 +10,10 @@ import { confirm } from "../actions";
 import { preferences, requireRole, type Preferences } from "../navigation";
 import { BuyerPage, PurchaseLines, StudioLink } from "../purchase";
 import { priceFormatter } from "../catalogue/display";
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+  return pageTitle(await searchParams, "Giỏ hàng", "Cart");
+}
 
 export default async function CartPage({ searchParams }: { searchParams: Promise<Preferences & { conflict?: string }> }) {
   const params = await searchParams;
@@ -20,15 +27,25 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const units = cart?.lines.reduce((count, line) => count + line.qty, 0) ?? 0;
   const stock = cart && await cartStock(cart.lines);
   const blocked = cart?.lines.some((line) => (stock?.get(line.sku) ?? 0) < line.qty);
-  async function edit(sku: string, form: FormData) {
+  async function edit(sku: string, _previous: Parameters<QuantityAction>[0], form: FormData) {
     "use server";
     const owner = await requireRole("buyer", query);
+    const money = priceFormatter(query.lang === "en");
+    const t = (vi: string, english: string) => query.lang === "en" ? english : vi;
     const action = form.get("action");
     const quantity = form.get("qty");
     const ok = revision && (action === "remove" ||
       (action === "update" && typeof quantity === "string" && /^[1-9]\d*$/.test(quantity))) &&
       await requote(owner._id, revision, sku, action === "remove" ? "0" : String(quantity));
-    redirect("/cart?" + new URLSearchParams(query) + (ok ? "" : "&conflict=1"));
+    if (action === "remove") redirect("/cart?" + new URLSearchParams(query) + (ok ? "" : "&conflict=1"));
+    revalidatePath("/cart");
+    const updated = ok ? await cartFor(owner._id) : null;
+    const line = updated?.lines.find(line => line.sku === sku);
+    return updated && line
+      ? { ok: true, message: t(`${line.name}: đã cập nhật số lượng thành ${line.qty}. Tổng giỏ hàng ${money(totalPrice(updated.lines))}.`,
+          `${line.name}: quantity updated to ${line.qty}. Cart total ${money(totalPrice(updated.lines))}.`) }
+      : { ok: false, message: t("Chưa cập nhật được số lượng. Vui lòng kiểm tra giỏ hàng và thử lại.",
+          "Quantity could not be updated. Check your cart and try again.") };
   }
   async function checkout() {
     "use server";
