@@ -5,6 +5,29 @@ import { totalPrice } from "../lib/match.ts";
 
 afterAll(() => client.close());
 
+test("legacy demo thumbnails resolve to portraits without rewriting cart or receipt data", async () => {
+  const buyer = crypto.randomUUID();
+  const revision = crypto.randomUUID();
+  const id = crypto.randomUUID();
+  const line = { sku: "G0", category: "lamp" as const, image: "/item-0.webp",
+    seller: "U1", name: "Nấm", price: 790000, qty: 1 };
+  const custom = { ...line, sku: "G4", image: "/custom.webp" };
+  const unrelated = { ...line, sku: "G1", image: "/item-1.webp" };
+  const lines = [line, custom, unrelated];
+  const expected = [{ ...line, image: "/portraits/v1/lamp-tangerine-dome.webp" }, custom, unrelated];
+  try {
+    await carts.insertOne({ _id: buyer, revision, lines });
+    await orders.insertOne({ _id: id, buyer, created: new Date(), state: "paid", lines, total: totalPrice(lines) });
+    expect(await cartFor(buyer)).toEqual({ revision, lines: expected });
+    expect(await receiptFor(buyer, id)).toMatchObject({ lines: expected, total: totalPrice(lines) });
+    expect((await carts.findOne({ _id: buyer }))?.lines).toEqual(lines);
+    expect((await orders.findOne({ _id: id }))?.lines).toEqual(lines);
+  } finally {
+    await carts.deleteOne({ _id: buyer });
+    await orders.deleteOne({ _id: id });
+  }
+});
+
 test("cart reads keep one owner's revision, quantities and per-shop totals", async () => {
   const buyer = crypto.randomUUID();
   const revision = crypto.randomUUID();

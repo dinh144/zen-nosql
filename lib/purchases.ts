@@ -1,15 +1,38 @@
 import { carts, orders, sellers, inventory, products } from "./db.ts";
 import { validSku, type Line, type Order } from "./model.ts";
+import { seedPortrait } from "./portraits.ts";
+
+export async function portraitThumbnails<T extends Pick<Line, "sku" | "category" | "image">>(lines: T[]) {
+  const legacy = lines.filter(line => /^G\d{1,4}(?:-L)?$/.test(line.sku) &&
+    /^\/(?:item-\d+|category-[a-z]+|desk)\.webp$/.test(line.image));
+  if (!legacy.length) return lines;
+  const matches = await products.find({ "variants.sku": { $in: legacy.map(line => line.sku) } },
+    { projection: { attributes: 1, category: 1, images: 1, variants: 1 }, maxTimeMS: 2000 }).toArray().catch(() => []);
+  const thumbnails = new Map(matches.flatMap(product => {
+    const mapped = seedPortrait(product);
+    if (!mapped || product.images.length !== 1 ||
+        ![mapped.image, mapped.previous].includes(product.images[0])) return [];
+    return product.variants.map(({ sku }) => [sku, { ...mapped, category: product.category }] as const);
+  }));
+  return lines.map(line => {
+    const thumb = thumbnails.get(line.sku);
+    return thumb?.category === line.category && (line.image === thumb.previous ||
+      (line.image === "/desk.webp" && thumb.previous.startsWith("/category-")))
+      ? { ...line, image: thumb.image } : line;
+  });
+}
 
 export async function cartFor(buyer: string) {
-  return carts.findOne({ _id: buyer }, { projection: { revision: 1, lines: 1, _id: 0 } });
+  const cart = await carts.findOne({ _id: buyer }, { projection: { revision: 1, lines: 1, _id: 0 } });
+  return cart && { ...cart, lines: await portraitThumbnails(cart.lines) };
 }
 
 export async function receiptFor(buyer: string, id: string) {
   if (!/^(?:O\d{1,12}|[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12})$/.test(id)) return null;
-  return orders.findOne({ _id: id, buyer }, {
+  const order = await orders.findOne({ _id: id, buyer }, {
     projection: { _id: 1, state: 1, created: 1, lines: 1, total: 1, stripeStarted: 1 },
   });
+  return order && { ...order, lines: await portraitThumbnails(order.lines) };
 }
 
 export async function linesByShop(lines: Line[]) {
