@@ -1,4 +1,4 @@
-import { aiUsageAllowed, recordAiUsage } from "../ai-usage.ts";
+import { aiUsageAllowed, providerJson } from "../ai-usage.ts";
 import { inventory, products, sellers } from "../db.ts";
 import { adc, embed } from "../embed.ts";
 import { features, labels, type Category, type Product } from "../model.ts";
@@ -24,7 +24,7 @@ export async function catalogueAnswer(buyer: string, category: Category, questio
   } else {
     const slot = { category, attributes: question, box: [0, 0, 1, 1], uncertain: false };
     const vector = await adc().then((token) =>
-      embed(category + " " + question, token, "RETRIEVAL_QUERY"),
+      embed(category + " " + question, token, "RETRIEVAL_QUERY", buyer, "catalogue"),
     ).catch(() => undefined);
     const search = (query?: number[]) => products.aggregate<Product>([
       ...ranking(slot, query),
@@ -61,7 +61,7 @@ export async function catalogueAnswer(buyer: string, category: Category, questio
   const result = (selection: unknown) => ({ ...groundedAnswer(selection, evidence, category, question, locale), hybrid, grid });
   if (!evidence.length) return result(null);
 
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const data = await providerJson(buyer, "catalogue", model, fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -91,11 +91,7 @@ export async function catalogueAnswer(buyer: string, category: Category, questio
         category: { key: category, labels: labels[category] },
       }) }],
     }),
-  });
-  if (!response.ok) throw Error("Catalogue HTTP " + response.status);
-  const data = await response.json();
-  const { input_tokens: input, output_tokens: output } = data.usage;
-  await recordAiUsage(buyer, "catalogue", model, input, output);
+  }));
   const content = data.content.find((block: { type: string }) => block.type === "text");
   try {
     return result(JSON.parse(content?.text));

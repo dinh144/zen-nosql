@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { pageTitle } from "../page-title";
 import { Navigation, requireRole } from "../navigation";
 import { RefreshCw } from "lucide-react";
@@ -12,7 +13,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return pageTitle(await searchParams, "Tổng quan quản trị", "Marketplace overview");
 }
 
-export default async function Admin({ searchParams }: { searchParams: Promise<{ lang?: string; theme?: string; end?: string }> }) {
+export default async function Admin({ searchParams }: { searchParams: Promise<{ lang?: string; theme?: string; end?: string; exclude?: string; notice?: string }> }) {
   const params = await searchParams;
   await requireRole("admin", params);
   const en = params.lang === "en";
@@ -22,11 +23,14 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const theme = dark ? "dark" : "light";
   const t = (vi: string, english: string) => en ? english : vi;
   const number = (value: number) => value.toLocaleString(en ? "en-GB" : "vi-VN");
-  const latest = "/admin?lang=" + lang + "&theme=" + theme;
-  const report = await adminReport(new Date(), params.end).catch(() => null);
+  const exclude = params.exclude === "1";
+  const latest = "/admin?lang=" + lang + "&theme=" + theme + (exclude ? "&exclude=1" : "");
+  const report = await adminReport(new Date(), params.end, exclude).catch(() => null);
+  if (report && params.end !== undefined && !report.selected) redirect(latest + "&notice=date");
   const end = report ? (report.selected ? report.end : undefined) : params.end;
-  const filters = typeof end === "string" && /^\d{4}-\d\d-\d\d$/.test(end) ? { end } : undefined;
-  const refresh = latest + (filters ? "&end=" + filters.end : "");
+  const filters: Record<string, string> = exclude ? { exclude: "1" } : {};
+  if (typeof end === "string" && /^\d{4}-\d\d-\d\d$/.test(end)) filters.end = end;
+  const refresh = latest + (filters.end ? "&end=" + filters.end : "");
   if (!report) return (
     <main className="dir-g market" lang={lang} data-theme={theme}>
       <div className="market-wrap">
@@ -54,6 +58,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const empty = t("Không có dữ liệu trong tuần này.", "No data for the selected week.");
   const operations = {
     photo: t("Phân tích ảnh", "Photo analysis"), correction: t("Sửa nhãn", "Label correction"),
+    comparison: t("So sánh tìm kiếm", "Search comparison"), index: t("Lập chỉ mục", "Indexing"),
     catalogue: t("Hỏi về sản phẩm", "Product questions"), "set-edit": t("Chỉnh bộ sản phẩm", "Set edits"),
   };
   return (
@@ -68,15 +73,18 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           </div>
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
         </div>
+        {params.notice === "date" && <p role="alert">{t("Ngày không hợp lệ hoặc ở tương lai. Đang xem tuần gần nhất.", "Invalid or future date. Showing the latest week.")}</p>}
         <form className="market-week" action="/admin">
           <input type="hidden" name="lang" value={lang} />
           <input type="hidden" name="theme" value={theme} />
           <label htmlFor="week-end">{t("Ngày cuối tuần báo cáo", "Week ending")}</label>
           <input id="week-end" type="date" name="end" key={report.end} defaultValue={report.end} max={report.today} required />
+          <label><input type="checkbox" name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn Stripe thử nghiệm khỏi doanh thu", "Exclude Stripe tests from sales")}</label>
           <button className="dir-g-button">{t("Xem tuần", "View week")}</button>
+          <a className="market-evidence-link" href={latest + "&end=" + report.today}>{t("Hôm nay", "Today")}</a>
           {report.selected
-            ? <a className="market-evidence-link" href={latest}>{t("Tuần gần nhất có đơn", "Latest week with orders")}</a>
-            : <span>{report.hasLatest ? t("Tuần gần nhất có đơn", "Latest week with orders") : t("Chưa có đơn · 7 ngày qua", "No orders yet · Last seven days")}</span>}
+            ? <a className="market-evidence-link" href={latest}>{t("Tuần gần nhất có doanh thu", "Latest week with sales")}</a>
+            : <span>{report.hasLatest ? t("Tuần gần nhất có doanh thu", "Latest week with sales") : t("Chưa có doanh thu · 7 ngày qua", "No sales yet · Last seven days")}</span>}
         </form>
         <div className="market-grid">
           <section className="dir-g-panel market-chart">
@@ -94,14 +102,18 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <section className="dir-g-panel market-balance">
             <h2>{t("Doanh thu", "Gross sales")}</h2>
             <strong>{money(days.reduce((n, d) => n + d.amount, 0))}</strong>
-            <p>{t("Theo ngày đặt hàng trong khoảng đã chọn", "By order date in the selected week")}</p>
+            <p>{exclude ? t("Đã loại đơn Stripe thử nghiệm", "Stripe test orders excluded") : t("Gồm đơn Stripe thử nghiệm", "Stripe test orders included")} · {number(report.tests.count)} · {money(report.tests.amount)}</p>
             <hr />
             <h2>{t("Đang giữ hàng", "Reserved")} · {number(held)}</h2>
             <b>{money(days.reduce((n, d) => n + d.reserved, 0))}</b>
             <p>{t("Không tính vào doanh thu đã thanh toán", "Excluded from paid sales")}</p>
           </section>
         </div>
+        <p>{t("Tính theo ngày đặt hàng (UTC+7) và trạng thái hiện tại. Hủy sau đó làm giảm số đơn giữ của tuần đặt hàng. Hoàn tiền ngoài hệ thống không làm giảm doanh thu gộp.",
+          "Orders use creation date (UTC+7) and current status. Later cancellations remove holds from the original week. External refunds do not reduce gross sales.")}</p>
         <Evidence en={en} />
+        <p>{t("Xóa thủ công tài khoản chỉ xóa hồ sơ và phiên. Đơn, giỏ, cảnh, lịch sử AI và ảnh JPEG riêng tư vẫn còn. Ảnh không tự hết hạn. Khôi phục cần cả bản sao MongoDB và thư mục ảnh cùng thời điểm.",
+          "Manual account deletion removes only the profile and session. Orders, carts, scenes, AI history and private JPEGs remain. Photos never expire automatically. Restore requires matching database and photo backups.")}</p>
         <div className="market-grid">
           <section className="dir-g-panel">
             <h2>{t("Sản phẩm bán chạy", "Best sellers")}</h2>
@@ -126,6 +138,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             <h2>{t("Chi phí AI ước tính", "Estimated AI spend")}</h2>
             <b>USD {costs.reduce((n, c) => n + c.cost, 0).toFixed(4)}</b>
           </div>
+          <p>{t("Ghi nhận các yêu cầu Claude và Vertex, kể cả lập chỉ mục. Chỉ ước tính chi phí khi có số token. Số lượt thiếu dữ liệu", "Claude and Vertex requests include indexing. Estimates use reported tokens only. Requests without token counts")} · {number(costs.reduce((n, c) => n + c.unmetered, 0))}</p>
           {!costs.length && <p>{empty}</p>}
           {costs.map(({ _id, cost, count }) => <div className="market-line" key={JSON.stringify(_id)}>
             <div>{short(_id.day)} · {operations[_id.operation]}<small>{_id.model}</small></div>

@@ -333,7 +333,7 @@ test("whole-desk targets are batched, preserve pins and reject wrong-finish back
     expect(quota).toHaveBeenLastCalledWith("buyer", "set-edit");
     expect(retrieve).toHaveBeenCalledTimes(1);
     const revised = await editSetText(input, update);
-    expect(retrieve.mock.calls.at(-1)?.[2]).toMatchObject({ plannerBuyer: "buyer" });
+    expect(retrieve.mock.calls.at(-1)?.[2]).toBe("buyer");
     expect(revised?.next?.map(item => item.sku)).toEqual(["lamp", "oak", "pin"]);
 
     const apply = { ...input, next: result!.next!, limit: 2500000 };

@@ -1,5 +1,5 @@
 import { orders, usage, products, sellers, inventory } from "./db.ts";
-import type { AiOperation, Category, Order } from "./model.ts";
+import type { UsageOperation, Category, Order } from "./model.ts";
 import { portraitThumbnails } from "./purchases.ts";
 const timezone = "Asia/Ho_Chi_Minh";
 const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
@@ -11,6 +11,7 @@ const day = {
   },
 };
 type Metrics = {
+  tests: { count: number; amount: number }[];
   daily: { _id: string; count: number; held: number; amount: number; reserved: number }[];
   shops: { _id: string; amount: number }[];
   top: {
@@ -21,27 +22,32 @@ type Metrics = {
     image: string;
   }[];
 };
-export async function adminReport(now = new Date(), requestedEnd?: string) {
+export async function adminReport(now = new Date(), requestedEnd?: string, excludeTests = false) {
   const deadline = { maxTimeMS: 5000 };
   const today = localDate.format(now);
   const selected = typeof requestedEnd === "string" && /^[1-9]\d{3}-\d\d-\d\d$/.test(requestedEnd)
     && requestedEnd <= today && Number.isFinite(Date.parse(requestedEnd))
     && new Date(requestedEnd).toISOString().slice(0, 10) === requestedEnd;
   const state = { $in: ["paid", "shipped", "held"] as Order["state"][] };
-  const latest = selected ? null : await orders.findOne({ state, created: { $lte: now } },
+  const latest = selected ? null : await orders.findOne({ state: { $in: ["paid", "shipped"] }, created: { $lte: now } },
     { ...deadline, sort: { created: -1 }, projection: { _id: 0, created: 1 } });
   const end = selected ? requestedEnd : latest ? localDate.format(latest.created) : today;
   const midnight = Date.parse(end + "T00:00:00+07:00");
   const start = new Date(midnight - 6 * 86400000);
   const created = { $gte: start, $lte: new Date(Math.min(now.getTime(), midnight + 86400000 - 1)) };
   const paid = { $in: ["$state", ["paid", "shipped"]] };
+  const salesFilter = excludeTests ? [{ $match: { $or: [{ state: "held" }, { stripeTest: { $ne: true } }] } }] : [];
   const [metrics, costs] = await Promise.all([
     orders
       .aggregate<Metrics>([
         { $match: { created, state } },
         {
           $facet: {
-            daily: [{ $group: {
+            tests: [
+              { $match: { stripeTest: true, state: { $ne: "held" } } },
+              { $group: { _id: null, count: { $sum: 1 }, amount: { $sum: "$total" } } },
+            ],
+            daily: [...salesFilter, { $group: {
               _id: day,
               count: { $sum: { $cond: [paid, 1, 0] } },
               held: { $sum: { $cond: [paid, 0, 1] } },
@@ -49,6 +55,7 @@ export async function adminReport(now = new Date(), requestedEnd?: string) {
               reserved: { $sum: { $cond: [paid, 0, "$total"] } },
             } }],
             shops: [
+              ...salesFilter,
               { $match: { state: { $ne: "held" } } },
               { $unwind: "$lines" },
               {
@@ -63,6 +70,7 @@ export async function adminReport(now = new Date(), requestedEnd?: string) {
               { $limit: 5 },
             ],
             top: [
+              ...salesFilter,
               { $match: { state: { $ne: "held" } } },
               { $unwind: "$lines" },
               {
@@ -83,14 +91,16 @@ export async function adminReport(now = new Date(), requestedEnd?: string) {
       .next(),
     usage
       .aggregate<{
-        _id: { day: string; model: string; operation: AiOperation };
+        _id: { day: string; model: string; operation: UsageOperation };
         cost: number;
+        unmetered: number;
         count: number;
       }>([
-        { $match: { created } },
+        { $match: { created, model: { $ne: "quota" } } },
         {
           $group: {
             _id: { day, model: "$model", operation: { $ifNull: ["$operation", "photo"] } },
+            unmetered: { $sum: { $cond: ["$unmetered", 1, 0] } },
             cost: { $sum: "$costUSD" },
             count: { $sum: 1 },
           },
@@ -114,6 +124,7 @@ export async function adminReport(now = new Date(), requestedEnd?: string) {
   return {
     kind: "admin" as const,
     now, today, end, selected, hasLatest: !!latest,
+    tests: metrics?.tests[0] ?? { count: 0, amount: 0 },
     days,
     top,
     shops: (metrics?.shops ?? []).map((shop) => ({
@@ -147,10 +158,10 @@ export async function sellerInventory(id: string, page = 0, sku?: string) {
 }
 
 export function sellerOrders(id: string) {
-  return orders.find<Pick<Order, "_id" | "created" | "state" | "lines">>(
+  return orders.find<Pick<Order, "_id" | "created" | "state" | "lines" | "stripeTest">>(
     { "lines.seller": id },
     { projection: {
-      _id: 1, created: 1, state: 1,
+      _id: 1, created: 1, state: 1, stripeTest: 1,
       lines: { $filter: {
         input: "$lines", as: "line",
         cond: { $eq: ["$$line.seller", { $literal: id }] },

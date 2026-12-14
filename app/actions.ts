@@ -56,7 +56,7 @@ export async function correct(id: string, slots: Slot[], remove?: number) {
     if (remove !== undefined) {
       const remaining = parsed.filter((_, index) => index !== remove);
       // Keep the original review intact if matching fails, so retry cannot remove a second item.
-      const match = remaining.length ? await retrieve(remaining, id) : { groups: [], hybrid: false };
+      const match = remaining.length ? await retrieve(remaining, id, user._id) : { groups: [], hybrid: false };
       const scene = await scenes.findOneAndUpdate(
         { ...owner, slots: { $size: parsed.length } },
         { $set: { slots: remaining } },
@@ -71,7 +71,7 @@ export async function correct(id: string, slots: Slot[], remove?: number) {
     );
     if (!scene) return null;
     try {
-      return { scene, ...(await retrieve(scene.slots, scene._id)) };
+      return { scene, ...(await retrieve(scene.slots, scene._id, user._id)) };
     } catch (error) {
       if (error instanceof SearchUnavailable) return { searchUnavailable: true as const };
       throw error;

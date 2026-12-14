@@ -37,6 +37,7 @@ test("corrections check ownership and admission before saving or embedding", asy
   save.mockImplementation(async (filter, update) => ({ ...filter, ...update.$set }));
   const results = await Promise.all([correct(id, [slot]), correct(id, [slot])]);
   expect(results.every(Boolean)).toBe(true);
+  expect(embed).toHaveBeenCalledWith("lamp orange", "token", "RETRIEVAL_QUERY", "buyer", "correction");
   expect(embed).toHaveBeenCalledTimes(1);
   expect(await correct(id, [slot, { ...slot, attributes: "blue" }])).toBeTruthy();
   expect(embed).toHaveBeenCalledTimes(2);

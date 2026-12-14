@@ -52,6 +52,7 @@ export type Order = {
   stripeStarted?: boolean;
   stripeSession?: string;
   stripeRecoveryAfter?: string;
+  stripeTest?: boolean;
   created: Date;
   lines: Line[];
   total: number;
@@ -70,9 +71,11 @@ export type Scene = {
 };
 export const aiOperations = ["photo", "correction", "set-edit", "catalogue"] as const;
 export type AiOperation = (typeof aiOperations)[number];
+export type UsageOperation = AiOperation | "comparison" | "index";
 export type Usage = {
+  unmetered?: boolean;
   admissions?: { ticket: string; at: Date }[];
-  operation?: AiOperation;
+  operation?: UsageOperation;
   _id: string;
   buyer: string;
   model: string;

@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { categories, type Slot } from "./model.ts";
-import { recordAiUsage } from "./ai-usage.ts";
+import { providerJson } from "./ai-usage.ts";
 
 const model = "claude-haiku-5-5";
 const schema = {
@@ -62,7 +62,7 @@ export async function normalize(file: File) {
     .toBuffer();
 }
 export async function detect(photo: Buffer, buyer: string, language = "vi") {
-  const result = await fetch("https://api.anthropic.com/v1/messages", {
+  const response = await providerJson(buyer, "photo", model, fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -94,11 +94,7 @@ export async function detect(photo: Buffer, buyer: string, language = "vi") {
         },
       ],
     }),
-  });
-  if (!result.ok) throw Error("Vision HTTP " + result.status);
-  const response = await result.json();
-  const { input_tokens: input, output_tokens: output } = response.usage;
-  await recordAiUsage(buyer, "photo", model, input, output);
+  }));
   return parseSlots(
     JSON.parse(
       response.content.find((block: { type: string }) => block.type === "text")

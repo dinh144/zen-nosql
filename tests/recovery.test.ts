@@ -57,6 +57,7 @@ for (const paid of [true, false]) test("10,001 sessions resume without premature
   expect(seen).toEqual(Array.from({ length: 101 }, (_, i) => i * 100));
   const settled = await orders.findOne({ _id: order._id });
   expect(settled?.state).toBe(paid ? "paid" : "expired");
+  expect(settled?.stripeTest).toBe(paid ? true : undefined);
   expect(settled).not.toHaveProperty("stripeRecoveryAfter");
   expect(await inventory.findOne({ _id: order._id })).toMatchObject({ available: paid ? 0 : 1, held: 0 });
 }, 15000);

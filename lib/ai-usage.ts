@@ -1,5 +1,5 @@
 import { usage } from "./db.ts";
-import type { AiOperation } from "./model.ts";
+import type { AiOperation, UsageOperation } from "./model.ts";
 
 const hourlyLimit: Record<AiOperation, number> = {
   photo: 12,
@@ -46,15 +46,32 @@ export async function aiUsageAllowed(buyer: string, operation: AiOperation) {
   return result?.admissions?.some((entry) => entry.ticket === ticket) ?? false;
 }
 
-export async function recordAiUsage(buyer: string, operation: AiOperation, model: string, input: number, output: number) {
+async function recordAiUsage(buyer: string, operation: UsageOperation, model: string, input: number, output: number) {
+  const measured = Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0;
   await usage.insertOne({
     _id: crypto.randomUUID(),
     buyer,
     operation,
     model,
-    input,
-    output,
-    costUSD: (input * (model === "gemini-embedding-001" ? 0.15 : 0.1) + output * 0.5) / 1e6,
+    ...(measured ? { input, output } : { input: 0, output: 0, unmetered: true }),
+    costUSD: measured ? (input * (model === "gemini-embedding-001" ? 0.15 : 0.1) + output * 0.5) / 1e6 : 0,
     created: new Date(),
   });
+}
+
+// Record one attempt even when a provider fails or omits its token counts.
+export async function providerJson(buyer: string, operation: UsageOperation, model: string, request: Promise<Response>) {
+  let data;
+  try {
+    const response = await request;
+    if (!response.ok) throw Error(operation + " HTTP " + response.status);
+    data = await response.json();
+    return data;
+  } finally {
+    if (model === "gemini-embedding-001") {
+      await recordAiUsage(buyer, operation, model, data?.predictions?.[0]?.embeddings?.statistics?.token_count, 0);
+    } else {
+      await recordAiUsage(buyer, operation, model, data?.usage?.input_tokens, data?.usage?.output_tokens);
+    }
+  }
 }

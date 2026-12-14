@@ -90,7 +90,7 @@ export default function Overview({
           {data.sales.map((o) => (
             <div className="rank" key={o._id}>
               <div>
-                {o._id.slice(0, 8)} · {stateNames[o.state][lang]}
+                {o._id.slice(0, 8)} · {stateNames[o.state][lang]}{o.stripeTest && t(" · Stripe thử nghiệm", " · Stripe test")}
                 <small>
                   {o.lines.map((l) => l.sku + " × " + l.qty).join(", ")}
                 </small>
@@ -128,6 +128,7 @@ export default function Overview({
             .toLocaleString(lang ? "en-US" : "vi-VN")}{" "}
           <small>{t("đơn hàng", "orders")}</small>
         </div>
+        <p>{t("Đơn Stripe thử nghiệm", "Stripe test orders")} · {data.tests.count} · {money(data.tests.amount)}</p>
         <div className="chart">
           {data.days.map((d) => (
             <div
@@ -176,6 +177,7 @@ export default function Overview({
                   photo: t("Phân tích ảnh", "Photo analysis"),
                   correction: t("Sửa nhãn", "Label correction"),
                   "set-edit": t("Điều chỉnh bộ sản phẩm", "Set adjustments"),
+                  comparison: t("So sánh tìm kiếm", "Search comparison"), index: t("Lập chỉ mục", "Indexing"),
                   catalogue: t("Hỏi về sản phẩm", "Product questions"),
                 }[c._id.operation]}
               </span>

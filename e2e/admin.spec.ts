@@ -27,9 +27,21 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.goto("/admin?lang=en");
     await expect(page.getByRole("heading", { name: "Marketplace overview" })).toBeVisible();
     await expect(page.locator(".market-days > div")).toHaveCount(7);
-    await expect(page.getByText("Latest week with orders")).toBeVisible();
+    await expect(page.getByText("Latest week with sales")).toBeVisible();
     const date = page.locator("#week-end");
     const latest = await date.inputValue();
+    await page.getByRole("link", { name: "Today", exact: true }).click();
+    await expect(date).toHaveValue((await date.getAttribute("max"))!);
+    for (const end of ["2000-02-31", "9999-01-01"]) {
+      await page.goto("/admin?lang=en&theme=light&exclude=1&end=" + end);
+      await expect(page).toHaveURL(/theme=light&exclude=1&notice=date$/);
+      await expect(page.locator("main").getByRole("alert")).toContainText("Invalid or future date");
+      await expect(date).toHaveValue(latest);
+      await expect(page.getByLabel("Exclude Stripe tests from sales")).toBeChecked();
+    }
+    await expect(page.getByText(/Stripe test orders excluded/)).toBeVisible();
+    await expect(page.getByText(/External refunds/)).toBeVisible();
+    await expect(page.getByText(/Manual account deletion/)).toBeVisible();
     await page.getByLabel("Week ending").fill("2000-03-01");
     await page.getByRole("button", { name: "View week" }).click();
     await expect(page).toHaveURL(/end=2000-03-01/);
@@ -47,8 +59,11 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await expect(page.locator(".market-rankings li")).toHaveCount(6, { timeout: 30000 });
     await expect(page.locator(".market-rankings")).toContainText(/Vector \d+/);
     await page.getByRole("link", { name: "VI", exact: true }).click();
+    await expect(page.getByLabel("Loại đơn Stripe thử nghiệm khỏi doanh thu")).toBeChecked();
+    await expect(page.getByText(/Hoàn tiền ngoài hệ thống/)).toBeVisible();
+    await expect(page.getByText(/Xóa thủ công tài khoản/)).toBeVisible();
     await expect(page.getByLabel("Ngày cuối tuần báo cáo")).toHaveValue("2000-03-01");
-    await page.getByRole("link", { name: "Tuần gần nhất có đơn" }).click();
+    await page.getByRole("link", { name: "Tuần gần nhất có doanh thu" }).click();
     await expect(date).toHaveValue(latest);
     for (const theme of ["dark", "light"]) {
       await page.goto("/admin?theme=" + theme);
@@ -84,6 +99,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.reload();
     await expect(page).toHaveURL(/\/seller\/inventory/);
   } finally {
+    await client.db(users.dbName).collection("aiUsage").deleteMany({ buyer: id });
     await users.deleteOne({ _id: id });
   }
 });

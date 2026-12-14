@@ -51,7 +51,7 @@ function rank(hit: Hit, name: string) {
   return typeof value === "number" ? value : null;
 }
 
-export async function compareSearch() {
+export async function compareSearch(admin: string) {
   const slot: Slot = { category: "mouse", attributes: "graphite claw grip", uncertain: false, box: [0, 0, 1, 1] };
   const query = slot.attributes + " " + labels[slot.category][1];
   const run = async (vector?: number[]) => {
@@ -67,7 +67,7 @@ export async function compareSearch() {
   };
   const [keywords, hybrid] = await Promise.all([
     run().catch(() => null),
-    adc().then(token => embed(query, token, "RETRIEVAL_QUERY")).then(run).catch(() => null),
+    adc().then(token => embed(query, token, "RETRIEVAL_QUERY", admin, "comparison")).then(run).catch(() => null),
   ]);
   return { query, keywords, hybrid, observedAt: new Date() };
 }

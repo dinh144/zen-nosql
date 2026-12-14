@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { catalogueAnswer } from "../lib/assistant/qa.ts";
-import { recordAiUsage } from "../lib/ai-usage.ts";
+const insertOne = vi.hoisted(() => vi.fn());
 
 const shelf = {
   _id: "P1041", category: "stand", name: "Kệ", seller: "S1", images: ["/shelf.webp"],
@@ -13,11 +13,15 @@ vi.mock("../lib/catalogue.ts", () => ({ shopCards: async () => [{
   shop: "Shop", quantity: 2, availability: "in-stock",
 }] }));
 vi.mock("../lib/db.ts", () => ({
+  usage: { insertOne },
   products: { aggregate: () => ({ toArray: async () => [shelf] }) },
   inventory: { find: () => ({ toArray: async () => [{ _id: "G1041", available: 2 }] }) },
   sellers: { find: () => ({ toArray: async () => [{ _id: "S1", name: "Shop" }] }) },
 }));
-vi.mock("../lib/ai-usage.ts", () => ({ aiUsageAllowed: async () => true, recordAiUsage: vi.fn() }));
+
+vi.mock("../lib/ai-usage.ts", async (original) => ({
+  ...await original<typeof import("../lib/ai-usage.ts")>(), aiUsageAllowed: async () => true,
+}));
 vi.mock("../lib/embed.ts", () => ({ adc: async () => "fixture", embed: async () => [1] }));
 afterEach(() => vi.unstubAllGlobals());
 
@@ -44,9 +48,9 @@ test("the selector receives both shopper labels and enough room for a shelf spec
   for (const question of ["Monitor shelf width 80 cm", "Monitor shelf load rating 300 kg"]) {
     expect((await catalogueAnswer("buyer", "stand", question, "en"))?.citations).toEqual([]);
   }
-  expect(recordAiUsage).toHaveBeenCalledTimes(5);
+  expect(insertOne).toHaveBeenCalledTimes(5);
   for (let call = 1; call <= 5; call++) {
-    expect(recordAiUsage).toHaveBeenNthCalledWith(call, "buyer", "catalogue", "claude-haiku-5-5", 701, 225);
+    expect(insertOne).toHaveBeenNthCalledWith(call, expect.objectContaining({ buyer: "buyer", operation: "catalogue", model: "claude-haiku-5-5", input: 701, output: 225 }));
   }
 });
 
