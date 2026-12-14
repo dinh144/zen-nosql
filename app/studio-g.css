@@ -579,3 +579,17 @@
   padding: 7px 10px; border-radius: 99px; font-weight: 650;
 }
 .studio-g .studio-g-set > .studio-g-review-swap { color: var(--g-accent); padding: 6px 2px; }
+
+.studio-g .studio-g-decision { display: grid; gap: 8px; flex: none; }
+.studio-g .studio-g-decision h3 { margin: 0; font-size: 16px; }
+.studio-g .studio-g-decision .set-edit-ledger {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.studio-g .set-edit-ledger dt { font-size: 12px; color: var(--g-muted); }
+.studio-g .set-edit-ledger dd { margin: 0; color: var(--g-ink); font-size: 14px; font-weight: 700; }
+.studio-g .desk-plan summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 650; }
+.studio-g .desk-plan-fields { display: grid; gap: 8px; }
+@media (max-width: 900px) {
+  .app.studio-g .board:has(.studio-g-decision) { grid-template-areas: "proposal" "dock" "purchase"; }
+}

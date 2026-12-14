@@ -163,7 +163,10 @@ for (const lang of ["vi", "en"]) {
     await expect(plan).toBeFocused({ timeout: 25000 });
     const evidence = page.locator(".desk-plan-evidence");
     await expect(evidence).toHaveCount(2);
-    await expect(total).toHaveText(initial);
+    await expect(page.getByText(t("Tổng hiện tại", "Current total"), { exact: true }).locator("..")).toContainText(initial);
+    await expect(page.locator("[data-zen-buy-set]")).toHaveCount(0);
+    await expect(page.locator(".desk-plan")).not.toHaveAttribute("open", "");
+    await page.locator(".desk-plan > summary").click();
     await page.getByLabel("1 · " + t("Đèn bàn", "Lamp")).selectOption("");
     await expect(apply).toBeDisabled();
     await page.getByRole("button", { name: t("Cập nhật theo lựa chọn", "Update preview") }).click();

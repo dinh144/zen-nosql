@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
 import { Slider } from "@base-ui/react/slider";
-import { motion, MotionConfig } from "motion/react";
+import { MotionConfig } from "motion/react";
 import {
   Sparkles,
   Moon,
@@ -464,6 +464,9 @@ export default function Workspace({
       ))}
     </ul>
   );
+  const proposal = preview && !preview.quick ? preview : null;
+  const proposedTotal = proposal ? totalPrice(proposal.next) : 0;
+  const proposedBudget = proposal?.budget ?? budget;
   const previewActions = preview && (
     <div className="set-edit-controls">
       <button className="buy" ref={applyButton} disabled={editBusy || briefDirty || noDeskChange} onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
@@ -934,6 +937,17 @@ export default function Workspace({
                       <div className="dir-g-panel-head"><h2 id="studio-proposal-title" ref={proposalHeading} tabIndex={-1}>
                         {t("Đề xuất của zen", "Suggestions from zen")}
                       </h2></div>
+                      {proposal && <div className="studio-g-decision">
+                        {proposal.targets?.length ? <h3 id="desk-plan-title" ref={briefHeading} tabIndex={-1}>
+                          {t("Phối lại góc làm việc", "Desk style plan")}
+                        </h3> : null}
+                        <dl className="set-edit-ledger" aria-live="polite">
+                          <div><dt>{t("Tổng hiện tại", "Current total")}</dt><dd>{money(total)}</dd></div>
+                          <div><dt>{t("Tổng đề xuất", "Proposed total")}</dt><dd>{money(proposedTotal)}</dd></div>
+                          <div><dt>{t("Còn trong ngân sách", "Budget remaining")}</dt><dd>{money(proposedBudget - proposedTotal)}</dd></div>
+                        </dl>
+                        {previewActions}
+                      </div>}
                       <div className="studio-g-assistant-content">
                       {textEdits && (user ? (
                         <form className="set-edit-request" onSubmit={(event) => {
@@ -965,8 +979,9 @@ export default function Workspace({
                         {!scene && <small>{t("Bạn vẫn có thể phối các món trong ảnh mẫu ở đây.", "You can still build with the sample photo here.")}</small>}
                       </div>}
                       {preview?.planningSlots && brief.length > 0 && (
-                        <section className="desk-plan" aria-labelledby="desk-plan-title">
-                          <h3 id="desk-plan-title" ref={briefHeading} tabIndex={-1}>{t("Phối lại góc làm việc", "Desk style plan")}</h3>
+                        <details className="desk-plan">
+                          <summary>{t("Chỉnh yêu cầu phối", "Edit plan constraints")}</summary>
+                          <div className="desk-plan-fields">
                           {preview.planningSlots.map(({ pinned, category }, index) => pinned &&
                             <small key={index}>{index + 1} · {names[category][lang]} · {t("Giữ món đã ghim", "Keep pinned item")}</small>)}
                           {brief.map((target, index) => {
@@ -994,41 +1009,14 @@ export default function Workspace({
                           <button type="button" className="link" disabled={!briefDirty || editBusy} onClick={() => requestTextEdit(true)}>
                             {t("Cập nhật theo lựa chọn", "Update preview")}
                           </button>
-                        </section>
+                          </div>
+                        </details>
                       )}
                       {!quickSwap && comparison}
-                      {preview && !preview.quick && (
-                        <motion.div className="set-edit-preview" initial={{ x: -5, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.16 }}>
-                          {preview.budget !== undefined && preview.budget !== budget && (
-                            <p>{t("Ngân sách mới", "New budget")} {money(preview.budget)}</p>
-                          )}
-                          {preview.next.length === preview.previous.length &&
-                            preview.next.every((item, i) => item.sku === preview.previous[i].sku) && (
-                            <p>{t("Các món đã chọn vẫn nằm trong ngân sách mới.", "Your current selection still fits the new budget.")}</p>
-                          )}
-                          <div className="set-edit-ledger">
-                            <span>{t("Tổng mới", "New total")}</span>
-                            <strong>
-                              {totalPrice(preview.previous) !== totalPrice(preview.next) && <><del>{money(totalPrice(preview.previous))}</del> → </>}
-                              {money(totalPrice(preview.next))}
-                            </strong>
-                            {preview.budget !== undefined && preview.budget >= totalPrice(preview.next) && (
-                              <small>{t("Còn ", "Remaining ")}{money(preview.budget - totalPrice(preview.next))}</small>
-                            )}
-                            {totalPrice(preview.previous) !== totalPrice(preview.next) && (
-                              <small>{t("Chênh lệch ", "Difference ")}
-                                {totalPrice(preview.next) > totalPrice(preview.previous) ? "+" : "−"}{money(Math.abs(totalPrice(preview.next) - totalPrice(preview.previous)))}
-                              </small>
-                            )}
-                            <small><Pin size={12} />{t("Giữ nguyên các món đã ghim", "Pinned items stay the same")}</small>
-                          </div>
-                        </motion.div>
-                      )}
                       </div>
-                      {preview && !preview.quick && <div className="studio-g-assistant-actions">{previewActions}</div>}
                     </section>
                   )}
-                  {checkout}
+                  {!proposal && checkout}
                 </>
               )}
             </div>
