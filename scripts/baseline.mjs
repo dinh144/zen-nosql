@@ -230,7 +230,7 @@ async function capture(page, lang, width, theme, changes) {
       await shot("buyer-orders", "Shipped order");
       await visit("/orders/" + id);
       await shot("buyer-receipt", "Shipped receipt");
-      await find(".purchase-total summary").click();
+      await find(".purchase-total [data-slot=collapsible-trigger]").click();
       await shot("buyer-receipt-expanded", "Full receipt ID");
     }
     await visit("/");

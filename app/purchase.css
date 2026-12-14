@@ -35,7 +35,7 @@
   display: grid; align-items: center; gap: 14px; padding: 14px 0;
   grid-template-columns: 66px minmax(0,1fr) 23% 22% 20px;
 }
-.purchase-order + .purchase-order { border-top: 1px solid var(--g-rule); }
+.purchases [data-slot=card] + [data-slot=card] > .purchase-order { border-top: 1px solid var(--g-rule); }
 .purchase-order img { width: 64px; height: 64px; padding: 4px; border-radius: 12px; background: #f3f0e8; object-fit: contain; }
 .purchase-order:hover b { text-decoration: underline; text-underline-offset: 4px; }
 .purchase-order strong { font-size: 16px; }
@@ -78,3 +78,7 @@
 
 .purchase-receipt-reference { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
 .purchase-copy-status:not(:empty) { flex-basis: 100%; color: var(--g-muted); }
+
+.purchase-total [data-slot=collapsible-trigger] { color: var(--g-accent); font-size: 13px; font-weight: 730; min-height: 24px; }
+.purchase-total [data-slot=collapsible-trigger]::before { content: "▸" / ""; margin-right: 5px; }
+.purchase-total [data-slot=collapsible-trigger][aria-expanded=true]::before { content: "▾" / ""; }

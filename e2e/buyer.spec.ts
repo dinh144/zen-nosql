@@ -288,3 +288,45 @@ test("a buyer can remove a mistaken label and rematch with one keyboard action",
     await db.collection("aiUsage").deleteMany({ buyer, operation: "correction" });
   }
 });
+
+test("native comparison, quantity and checkout submissions work without JavaScript", async ({ browser, baseURL }) => {
+  test.setTimeout(60000);
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const id = crypto.randomUUID();
+  const session = crypto.randomUUID();
+  const item = (await db.collection<Product>("products").findOne({ _id: "P0" }))!;
+  const line = { ...item.variants[0], qty: 1, name: item.name, category: item.category, seller: item.seller, image: item.images[0] };
+  try {
+    await users.insertOne({ _id: id, email: id + "@example.test", role: "buyer",
+      session: createHash("sha256").update(session).digest("hex"), expires: new Date(Date.now() + 300000) });
+    await context.addCookies([{ url: baseURL!, name: "zen", value: session }]);
+    if (process.env.ZEN_CATALOGUE_QA === "1") {
+      await page.goto("/catalogue?lang=en&category=mouse");
+      await page.locator(".catalogue-query textarea").fill("   ");
+      await page.locator(".catalogue-query button").click();
+      await expect(page.locator(".dir-g-answer")).toContainText("Choose a category and enter a question.");
+      await page.goto("/products/G0?lang=en");
+      await page.locator("#peer").fill("G4");
+      await page.getByRole("button", { name: "Compare" }).click();
+      await expect(page.locator(".offer-grid article")).toHaveCount(2);
+    }
+    await carts.insertOne({ _id: id, revision: crypto.randomUUID(), lines: [line] });
+    await page.goto("/cart?lang=en");
+    await page.getByRole("spinbutton").fill("2");
+    await page.getByRole("button", { name: "Update" }).click();
+    await expect.poll(async () => (await carts.findOne({ _id: id }))?.lines[0].qty).toBe(2);
+    // A stale revision exercises the real native checkout action without creating a hold.
+    await page.reload();
+    await carts.updateOne({ _id: id }, { $set: { revision: crypto.randomUUID() } });
+    await page.getByRole("button", { name: "Reserve this set" }).click();
+    await expect(page.locator(".purchase-alert")).toBeVisible();
+    await page.getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByText("Your cart is empty")).toBeVisible();
+  } finally {
+    await carts.deleteOne({ _id: id });
+    await users.deleteOne({ _id: id });
+    await context.close();
+  }
+});
