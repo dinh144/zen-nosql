@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PrimaryLinks } from "./primary-links";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
 import { Slider } from "@base-ui/react/slider";
 import { MotionConfig } from "motion/react";
@@ -708,7 +709,7 @@ export default function Workspace({
         <a className="skip" href="#main">
           {t("Đến nội dung chính", "Skip to content")}
         </a>
-        <header>
+        <header data-role={user?.role}>
           <div className="nav">
             <div className="brand">
               <ZenMark state={pose} />
@@ -720,14 +721,7 @@ export default function Workspace({
                   ? t("Quản trị", "Admin")
                   : t("Bán hàng", "Seller")}
               </strong>
-            ) : catalogueQa ? (
-              <nav aria-label={t("Điều hướng Studio", "Studio navigation")}>
-                <Link href={{ pathname: "/catalogue", query: { lang: t("vi", "en"), ...(dark && { theme: "dark" }) } }}
-                  className="studio-g-catalogue-link">
-                  {t("Hỏi về sản phẩm", "Ask about products")}
-                </Link>
-              </nav>
-            ) : <span />}
+            ) : null}
             <div className="tools">
               {(!user || user.role === "buyer") && (
                 <button
@@ -771,6 +765,8 @@ export default function Workspace({
                 {dark ? <Sun /> : <Moon />}
               </button>
             </div>
+            {!report && <PrimaryLinks role={user?.role} path="/" catalogue={catalogueQa}
+              query={{ lang: lang ? "en" : "vi", theme: dark ? "dark" : "light" }} />}
           </div>
         </header>
         {payment && (

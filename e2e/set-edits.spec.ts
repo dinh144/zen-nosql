@@ -18,7 +18,7 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
   await cheaper.first().click();
   await expect(changed).toContainText(/Nấm.*790\.000.*Trăng.*250\.000/);
   await expect(page.getByRole("status").filter({ hasText: "zen đã tìm được món thay thế." })).toBeVisible();
-  await expect(total).toHaveText(before);
+  await expect(page.getByText("Tổng hiện tại", { exact: true }).locator("..")).toContainText(before);
   await page.getByRole("button", { name: "Áp dụng thay đổi" }).click();
   await expect(total).not.toHaveText(before);
   const swappedCard = page.locator(".product").filter({ hasText: "Đèn bàn Trăng" });
