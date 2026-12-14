@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { labels, type Line } from "../lib/model";
 import { linesByShop } from "../lib/purchases";
 import { totalPrice } from "../lib/match";
@@ -37,7 +38,7 @@ export async function PurchaseLines({ lines, en, stock, edit }: {
         {items.map((line, index) => (
           <div className="purchase-item" key={index}>
           <div className="purchase-line">
-            <img src={line.image} alt="" />
+            <Image src={line.image} alt="" width={68} height={68} sizes="(max-width: 820px) 48px, 68px" />
             <div><b>{line.name}</b><small>{labels[line.category][en ? 1 : 0]} · {line.sku}</small>
               <small>{line.qty} × {money(line.price)}</small></div>
             <b>{money(line.price * line.qty)}</b>
