@@ -1,3 +1,4 @@
+import CopyReceipt from "../copy-receipt";
 import { pageTitle } from "../../page-title";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -57,7 +58,10 @@ export default async function Receipt({ params, searchParams }: {
           {held && !pending ? <div role="status"><h2>{t("Giữ đến", "Held until")} · {localTime(deadline, en)}</h2>
             <p>{holdNotice[en ? 1 : 0]}</p></div> :
             <div role="status"><h2>{order.state === "paid" ? orderPaid[en ? 1 : 0] : stateNames[order.state][en ? 1 : 0]}</h2></div>}
-          <p>{t("Mã đơn", "Order number")} · #{id.slice(0, 8)}</p>
+          <div className="purchase-receipt-reference">
+            <p>{t("Mã đơn", "Order number")} · #{id.slice(0, 8)}</p>
+            <CopyReceipt id={id} en={en} />
+          </div>
           <details>
             <summary>{t("Mã đơn đầy đủ", "Full receipt ID")}</summary>
             <p style={{ overflowWrap: "anywhere" }}>{id}</p>

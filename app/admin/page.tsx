@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react";
 import { adminReport } from "../../lib/reports";
 import { labels } from "../../lib/model";
 import { priceFormatter } from "../catalogue/display";
+import WeekEnd from "./week-end";
 import Evidence from "./evidence";
 import "../dir-g.css";
 import "./market.css";
@@ -78,13 +79,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <input type="hidden" name="lang" value={lang} />
           <input type="hidden" name="theme" value={theme} />
           <label htmlFor="week-end">{t("Ngày kết thúc tuần báo cáo", "Week ending")}</label>
-          <input id="week-end" type="date" name="end" key={report.end} defaultValue={report.end} max={report.today} required />
-          <label><input type="checkbox" name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn thanh toán thử qua Stripe khỏi doanh thu", "Exclude Stripe test orders from sales")}</label>
+          <WeekEnd key={report.end} end={report.end} today={report.today} en={en} />
+          <label className="market-exclude"><input type="checkbox" name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn thanh toán thử qua Stripe khỏi doanh thu", "Exclude Stripe test orders from sales")}</label>
           <button className="dir-g-button">{t("Xem tuần", "View week")}</button>
-          <a className="market-evidence-link" href={latest + "&end=" + report.today}>{t("Hôm nay", "Today")}</a>
-          {report.selected
-            ? <a className="market-evidence-link" href={latest}>{t("Tuần gần nhất có doanh thu", "Latest week with sales")}</a>
-            : <span>{report.hasLatest ? t("Tuần gần nhất có doanh thu", "Latest week with sales") : t("Chưa có doanh thu · 7 ngày qua", "No sales yet · Last seven days")}</span>}
+          <div className="market-presets">
+            <a className="market-evidence-link" href={latest + "&end=" + report.today}>{t("Hôm nay", "Today")}</a>
+            {report.selected
+              ? <a className="market-evidence-link" href={latest}>{t("Tuần gần nhất có doanh thu", "Latest week with sales")}</a>
+              : <span>{report.hasLatest ? t("Tuần gần nhất có doanh thu", "Latest week with sales") : t("Chưa có doanh thu · 7 ngày qua", "No sales yet · Last seven days")}</span>}
+          </div>
         </form>
         <div className="market-grid">
           <section className="dir-g-panel market-chart">
@@ -140,9 +143,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           </div>
           <p>{t("Hệ thống ghi nhận các yêu cầu gửi đến Claude và Vertex, kể cả khi lập chỉ mục. Chi phí chỉ tính những lượt có số liệu sử dụng. Số lượt thiếu số liệu", "We record requests to Claude and Vertex, including indexing. Estimates cover only requests with reported usage. Requests missing usage data")} · {number(costs.reduce((n, c) => n + c.unmetered, 0))}</p>
           {!costs.length && <p>{empty}</p>}
-          {costs.map(({ _id, cost, count }) => <div className="market-line" key={JSON.stringify(_id)}>
+          {costs.map(({ _id, cost, count, cacheHits }) => <div className="market-line" key={JSON.stringify(_id)}>
             <div>{short(_id.day)} · {operations[_id.operation]}<small>{_id.model}</small></div>
-            <span>× {number(count)}</span><b>USD {cost.toFixed(4)}</b>
+            <span>× {number(count)}{cacheHits > 0 && <small>{t("Dùng lại kết quả", "Cache hits")} · {number(cacheHits)}</small>}</span><b>USD {cost.toFixed(4)}</b>
           </div>)}
         </section>
         <p>{t("MongoDB · $facet đếm đơn trước khi $unwind tách từng món. $group tính doanh thu và chi phí AI riêng.",

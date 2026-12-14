@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import { providerJson } from "./ai-usage.ts";
-import { parseSetIntent, setIntentSchema, type PlanningSlot } from "./set-intent.ts";
+import { db } from "./db.ts";
+import { providerJson, recordIntentHit } from "./ai-usage.ts";
+import { parseSetIntent, setIntentSchema, type PlanningSlot, type SetCommand } from "./set-intent.ts";
 
-// Reuse only the interpretation. Every preview still reads current prices and stock.
-const intents = new Map<string, Promise<ReturnType<typeof parseSetIntent>>>();
 const model = "claude-haiku-5-5";
 
 export async function planSetEdit(
@@ -12,22 +11,30 @@ export async function planSetEdit(
   slots: PlanningSlot[],
   maxBudget: number,
   context: { budget: number; total: number },
+  language: "vi" | "en",
 ) {
-  const content = JSON.stringify({ request, slots, ...context, minBudget: 1000000, maxBudget });
-  const key = createHash("sha256").update(JSON.stringify([buyer, content])).digest("hex");
-  const prior = intents.get(key);
-  if (prior) return prior;
-  const pending = interpret(buyer, content, slots, maxBudget);
-  if (intents.size >= 256) intents.delete(intents.keys().next().value!);
-  intents.set(key, pending);
-  let usable = false;
-  try {
-    const commands = await pending;
-    usable = !!commands?.length;
-    return commands;
-  } finally {
-    if (!usable && intents.get(key) === pending) intents.delete(key);
+  const normalized = request.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
+  const content = JSON.stringify({ request: normalized, slots, ...context, minBudget: 1000000, maxBudget });
+  const revision = process.env.CATALOGUE_REVISION || "1";
+  const _id = createHash("sha256").update(JSON.stringify([model, buyer, language, revision, content])).digest("hex");
+  const cache = db.collection<{ _id: string; commands: SetCommand[]; expiresAt: Date }>("studioIntents");
+  const entry = await cache.findOne({ _id });
+  if (entry) {
+    const parsed = parseSetIntent({ commands: entry.commands }, maxBudget, slots);
+    if (entry.expiresAt > new Date() && parsed?.length) {
+      await recordIntentHit(buyer, model);
+      return parsed;
+    }
+    // TTL deletion is asynchronous. Never remove a newer interpretation.
+    await cache.deleteOne({ _id, expiresAt: entry.expiresAt });
   }
+  const commands = await interpret(buyer, content, slots, maxBudget);
+  if (!commands?.length) return commands;
+  // Concurrent misses use the first valid result. Each real call remains billable.
+  const saved = await cache.findOneAndUpdate({ _id }, {
+    $setOnInsert: { commands, expiresAt: new Date(Date.now() + 7 * 86400000) },
+  }, { upsert: true, returnDocument: "after" });
+  return parseSetIntent({ commands: saved?.commands }, maxBudget, slots);
 }
 
 async function interpret(buyer: string, content: string, slots: PlanningSlot[], maxBudget: number) {

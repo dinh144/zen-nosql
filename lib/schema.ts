@@ -3,6 +3,7 @@ import { aiOperations, categories, features, skuPattern } from "./model.ts";
 const str = { bsonType: "string", minLength: 1 };
 const count = { bsonType: "int", minimum: 0 };
 const positive = { ...count, minimum: 1 };
+const slot = { ...positive, maximum: 8 };
 const date = { bsonType: "date" };
 const category = { enum: categories };
 const object = (props: Record<string, unknown>, optional = {}) => ({
@@ -90,6 +91,18 @@ const schemas = {
       0,
     ),
   }),
+  studioIntents: object({
+    _id: { bsonType: "string", pattern: "^[a-f0-9]{64}$" },
+    expiresAt: date,
+    commands: list({ oneOf: [
+      object({ tool: { enum: ["keep"] }, slot }),
+      object({ tool: { enum: ["swap"] }, slot, mode: { enum: ["cheaper", "replace"] } }),
+      object({ tool: { enum: ["search"] }, slot, query: { ...str, maxLength: 80 } }),
+      object({ tool: { enum: ["finish"] }, slot, finish: { ...positive, maximum: 24 }, required: { bsonType: "bool" } }),
+      object({ tool: { enum: ["add_category"] }, category }),
+      object({ tool: { enum: ["set_budget"] }, budget: { ...positive, minimum: 1000000, maximum: 12000000, multipleOf: 50000 } }),
+    ] }, 5),
+  }),
   aiUsage: object({
     _id: str,
     buyer: str,
@@ -98,7 +111,7 @@ const schemas = {
     output: count,
     costUSD: { bsonType: ["double", "int"], minimum: 0 },
     created: date,
-  }, { unmetered: { bsonType: "bool" }, operation: { enum: [...aiOperations, "comparison", "index"] }, admissions: list(object({ ticket: str, at: date }), 12, 0) }),
+  }, { cacheHit: { bsonType: "bool" }, unmetered: { bsonType: "bool" }, operation: { enum: [...aiOperations, "comparison", "index"] }, admissions: list(object({ ticket: str, at: date }), 12, 0) }),
 };
 export async function applyDatabaseSchema(db: Db) {
   const existing = await db.listCollections().toArray();
@@ -125,6 +138,7 @@ export async function applyDatabaseSchema(db: Db) {
     { created: 1, _id: 1 },
     { partialFilterExpression: { state: "held" }, name: "held_by_age_and_id" },
   );
+  await db.collection("studioIntents").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
   await db.collection("aiUsage").createIndex({ created: -1 });
   await db.collection("scenes").createIndex({ buyer: 1, created: -1 });
   await db.collection("aiUsage").createIndex({ buyer: 1, operation: 1, created: -1 });

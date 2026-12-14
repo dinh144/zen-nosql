@@ -193,3 +193,16 @@ test("catalogue puts buyable variants first and labels sold-out and matching-nam
     ]);
   }
 });
+
+test("a late catalogue chip is visible on direct 390px load without scrolling the page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/catalogue?category=mat&lang=en");
+  const tabs = page.getByRole("navigation", { name: "Product categories" });
+  await expect(tabs.locator("[aria-current=page]")).toHaveText("Mat");
+  await expect.poll(() => tabs.evaluate(nav => {
+    const tab = nav.querySelector("[aria-current=page]")!.getBoundingClientRect();
+    const box = nav.getBoundingClientRect();
+    return tab.left >= box.left && tab.right <= box.right;
+  })).toBe(true);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});

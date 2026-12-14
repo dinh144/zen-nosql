@@ -41,10 +41,14 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
           <input name="lang" type="hidden" value={lang} />
           <input name="theme" type="hidden" value={query.theme} />
           <input name="receipt" maxLength={128} defaultValue={receipt}
-            aria-label={t("Mã đơn đầy đủ", "Full receipt ID")} placeholder={t("Nhập mã đơn đầy đủ", "Enter full receipt ID")} />
+            aria-describedby="seller-receipt-note" aria-label={t("Mã đơn đầy đủ", "Full receipt ID")} placeholder={t("Nhập mã đơn đầy đủ", "Enter full receipt ID")} />
           <button className="shop-action"><Search />{t("Tìm đơn", "Find order")}</button>
         </form>
       </div>
+      <p className="shop-note" id="seller-receipt-note">{t(
+        "Nhờ người mua chọn Sao chép mã đơn trên trang đơn hàng để gửi mã đầy đủ.",
+        "Ask the buyer to choose Copy receipt ID on their order page to share the full ID.",
+      )}</p>
       <div className="shop-list">
         {!result.rows.length && <p className="shop-row">{receipt
           ? t("Không tìm thấy đơn của cửa hàng.", "No matching order for your shop.")

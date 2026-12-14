@@ -46,12 +46,21 @@ export default function Evidence({ en }: { en: boolean }) {
             </> : <p>{t("Không có kết quả. Dùng G4 để thử kho.", "No result. Using G4 for the stock test.")}</p>}
           </div>
           <div>
-            <h3>{t("Đơn hàng của cửa hàng", "Shop orders")} · explain</h3>
+            <h3>{t("Đơn gần đây của cửa hàng", "Recent shop orders")} · explain</h3>
             {result.plan ? <>
               <strong>{result.plan.index ?? t("Không thấy chỉ mục", "No index reported")}</strong>
               <p>{t(`${result.plan.examined} tài liệu đã đọc → ${result.plan.returned} kết quả`,
                 `${result.plan.examined} documents examined → ${result.plan.returned} results`)}</p>
             </> : <p>{fallback}</p>}
+          </div>
+          <div className="market-cursor-plan">
+            <h3>{t("Trang đơn cũ hơn của cửa hàng", "Older shop orders page")} · explain</h3>
+            {result.cursorPlan ? <>
+              <strong>{result.cursorPlan.index ?? t("Không thấy chỉ mục", "No index reported")}</strong>
+              <p>{t(`${result.cursorPlan.returned} kết quả · ${result.cursorPlan.keys} khóa chỉ mục đã đọc · ${result.cursorPlan.examined} tài liệu đã đọc`,
+                `${result.cursorPlan.returned} results · ${result.cursorPlan.keys} index keys examined · ${result.cursorPlan.examined} documents examined`)}</p>
+              <p>{t("Bước sắp xếp riêng", "Blocking sort")} · {result.cursorPlan.blockingSort ? t("Có", "Yes") : t("Không", "No")}</p>
+            </> : <p>{t("Chưa kiểm chứng được trang đơn cũ hơn.", "Could not check an older orders page.")}</p>}
           </div>
           <div>
             <h3>{t("Thử giữ hàng", "Test reservation")} · {result.sku}</h3>
