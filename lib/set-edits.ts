@@ -43,15 +43,28 @@ export type Decision = {
   rejections: Rejection[];
 };
 
+export function ambiguousSize(request: string) {
+  return /\d\s*cm\b/iu.test(request) && /(?:^|[\s,;])(?:or|hoặc|hay)(?=[\s,;]|$)/iu.test(request);
+}
+
 // Only explicit, single measurements on the matching catalogue axis are constraints.
 // A photo cue, a range or the size of the old item is not a requested dimension.
 export function requestedSize(category: Category, request: string) {
-  const axis = features[category];
-  if (axis !== "width" && axis !== "depth") return;
-  const pattern = axis === "width" ? /^(?:width|rộng|chiều rộng)\s*:?\s*(\d{1,3})\s*cm$/iu
-    : /^(?:depth|sâu|chiều sâu)\s*:?\s*(\d{1,3})\s*cm$/iu;
-  const measurements = request.split(/[,;.\n]/).map(part => part.trim().match(pattern)?.[1]).filter(Boolean);
-  if (measurements.length === 1) return Number(measurements[0]) + " cm";
+  if (category !== "stand" && category !== "desk") return;
+  const normalized = request.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
+  if (ambiguousSize(request)) return;
+  const subject = category === "stand" ? /\b(?:monitor shelf|shelf|ke man hinh)\b/ : /\b(?:desk|ban(?: lam viec)?)\b/;
+  const pattern = category === "stand" ? /^(?:width|rong|chieu rong)\s*:?\s*(\d{1,3})\s*cm$/
+    : /^(?:depth|sau|chieu sau)\s*:?\s*(\d{1,3})\s*cm$/;
+  const clauses = normalized.split(/[,;.\n]/).map(part => part.trim());
+  const measurements = clauses.flatMap((part, i) => {
+    const size = part.match(pattern);
+    const item = clauses[i - 1]?.replace(/\b(?:den ban|ban phim|desk lamp|desk mat)\b/g, "");
+    if (!size || !item || !subject.test(item)) return [];
+    if (/\b(?:shelf|ke man hinh)\b/.test(item) && /\b(?:desk|ban)\b/.test(item)) return [];
+    return [Number(size[1]) + " cm"];
+  });
+  if (measurements.length === 1) return measurements[0];
 }
 
 // A one-item substitution explains why a candidate does not fit this proposal.

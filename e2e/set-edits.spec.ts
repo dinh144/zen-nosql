@@ -123,6 +123,11 @@ for (const lang of ["vi", "en"]) {
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(crypto.randomUUID());
     await page.locator("[value=register]").click();
+    const pinnedRequest = page.locator("#set-edit-text");
+    await pinnedRequest.fill(t("Đổi kệ màn hình, rộng 80 cm", "Replace the monitor shelf, width 80 cm"));
+    await page.locator(".studio-g-submit-edit").click();
+    await expect(page.locator(".studio-g-assistant .zen-status")).toContainText("80 cm");
+    await expect(page.locator(".studio-g-assistant .zen-status")).toContainText(t("Bỏ ghim", "Unpin"));
     const rail = page.locator(".products");
     await rail.getByRole("button", { name: t("Bỏ ghim Kệ màn hình", "Unpin Monitor shelf"), exact: true }).click();
     await rail.getByRole("button", { name: t("Ghim Bàn phím", "Pin Keyboard"), exact: true }).click();
