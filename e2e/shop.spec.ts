@@ -1,4 +1,7 @@
-import { test, expect, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./fixtures";
+import { createHash } from "node:crypto";
+import { client, users } from "../lib/db.ts";
 import { AxeBuilder } from "@axe-core/playwright";
 
 const phoneViews = [[360, "light"], [360, "dark"], [390, "light"], [390, "dark"]] as const;
@@ -96,13 +99,13 @@ test("Studio supports keyboard, English and dark mode", async ({ page }) => {
     (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
   ).toEqual([]);
 });
-test("buy pinned set, reserve and release without Stripe", async ({ page }) => {
+test("buy pinned set, reserve and release without Stripe", async ({ page, email }) => {
   await page.goto("/");
   await page.getByRole("slider").press("Home");
   await expect(page.locator("[data-zen-buy-set]")).toBeDisabled();
   await page.getByRole("slider").press("End");
   await page.getByRole("button", { name: "Giỏ hàng", exact: true }).click();
-  await page.fill("[name=email]", crypto.randomUUID() + "@example.test");
+  await page.fill("[name=email]", email);
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");
   const emptyCart = page.getByRole("dialog", { name: "Giỏ hàng" });
@@ -126,29 +129,43 @@ for (const [user, selector, password] of [
 ] as const) {
   test(user + " sees the right report in both languages", async ({ page }) => {
     test.skip(!password, "Demo account disabled");
-    await page.goto("/");
-    await page.click(".tools .icon:nth-child(2)");
-    await page.fill("[name=email]", user + "@zen.example");
-    await page.fill("[name=password]", password!);
-    await page.click("[value=login]");
-    await expect(page.locator(selector)).toBeVisible();
-    await expect(page.locator(".checkout")).toHaveCount(0);
-    if (user === "u1") {
-      await page.getByLabel("Trang sau").click();
-      await expect(page.getByText(/^2 \/ /)).toBeVisible();
-    } else await expect(page.locator(".market-days > div")).toHaveCount(7);
-    await page.getByText("EN", { exact: true }).click();
-    await page.getByLabel(/Dark theme|Light theme/).click();
-    await page.setViewportSize({ width: 390, height: 844 });
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(390);
-    expect(
-      (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
-    ).toEqual([]);
+    await using connection = await client.connect();
+    const _id = user.toUpperCase();
+    const prior = await users.findOne({ _id }, { projection: { session: 1, expires: 1 } });
+    try {
+      await page.goto("/");
+      await page.click(".tools .icon:nth-child(2)");
+      await page.fill("[name=email]", user + "@zen.example");
+      await page.fill("[name=password]", password!);
+      await page.click("[value=login]");
+      await expect(page.locator(selector)).toBeVisible();
+      await expect(page.locator(".checkout")).toHaveCount(0);
+      if (user === "u1") {
+        await page.getByLabel("Trang sau").click();
+        await expect(page.getByText(/^2 \/ /)).toBeVisible();
+      } else await expect(page.locator(".market-days > div")).toHaveCount(7);
+      await page.getByText("EN", { exact: true }).click();
+      await page.getByLabel(/Dark theme|Light theme/).click();
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(390);
+      expect(
+        (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+      ).toEqual([]);
+    } finally {
+      // Only restore the session if this browser still owns it.
+      const cookie = (await page.context().cookies()).find(c => c.name === "zen");
+      if (cookie && prior) {
+        const session = createHash("sha256").update(cookie.value).digest("hex");
+        await users.updateOne({ _id, session }, prior.session && prior.expires
+          ? { $set: { session: prior.session, expires: prior.expires } }
+          : { $unset: { session: "", expires: "" } });
+      }
+    }
   });
 }
-test("live photo to hybrid set and stock reservation", async ({ page }) => {
+test("live photo to hybrid set and stock reservation", async ({ page, email }) => {
   test.skip(
     process.env.LIVE_PHOTO !== "1",
     "Requires external vision and embedding calls",
@@ -157,7 +174,7 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await page.fill("[name=email]", crypto.randomUUID() + "@example.test");
+  await page.fill("[name=email]", email);
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -207,53 +224,44 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   await expect(page.locator(".studio-budget-feedback span")).toHaveCount(0);
 });
 
-test("failed photo matching preserves edited labels and offers retry and sample recovery", async ({ page }) => {
+test("failed photo matching preserves edited labels and offers retry and sample recovery", async ({ page, email }) => {
   test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires local photo and search fixtures");
   test.setTimeout(60000);
   await page.setViewportSize({ width: 390, height: 844 });
-  const { createHash } = await import("node:crypto");
-  const { MongoClient } = await import("mongodb");
-  const client = new MongoClient(process.env.MONGODB_URI!);
-  const users = client.db("goc").collection<import("../lib/model").User>("users");
   const id = crypto.randomUUID(), token = crypto.randomUUID();
-  await users.insertOne({ _id: id, role: "buyer", email: id + "@example.test",
+  await users.insertOne({ _id: id, role: "buyer", email,
     session: createHash("sha256").update(token).digest("hex"), expires: new Date(Date.now() + 300000) });
   await page.goto("/");
   await page.context().addCookies([{ url: page.url(), name: "zen", value: token }]);
-  try {
-    for (const [width, theme] of [...phoneViews, [1440, "light"], [1440, "dark"]] as const) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await page.goto("/?theme=" + theme);
-      await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
-      await expect(page.locator("[data-zen-photo-ready]")).toHaveAttribute("data-zen-photo-ready", "true");
-      const chooser = page.waitForEvent("filechooser");
-      await page.getByRole("button", { name: "Tải ảnh của bạn", exact: true }).click();
-      await (await chooser).setFiles({ name: "desk.webp", mimeType: "image/webp",
-        buffer: await import("node:fs/promises").then(fs => fs.readFile("public/desk.webp")) });
-      const editor = page.locator(".studio-g-review");
-      const description = editor.getByRole("textbox", { name: "Mô tả" });
-      await expect(page.getByRole("link", { name: "Kiểm tra nhãn" })).toBeVisible();
-      if (width <= 390) await expectPhotoBelowHeading(page, ".photo .source > img", width);
-      if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
-        path: process.env.ZEN_DISCOVERY_SHOTS + "/upload-" + width + "-" + theme + ".png",
-      });
-      await description.fill("fixture search outage");
-      await editor.getByRole("button", { name: "Lưu và phối" }).click();
-      await expect(editor.getByRole("alert")).toContainText("Nhãn đã lưu");
-      await expect(description).toHaveValue("fixture search outage");
-      await expect(editor.getByRole("button", { name: "Thử lại" })).toBeVisible();
-      await editor.getByRole("alert").scrollIntoViewIfNeeded();
-      const violations = (await new AxeBuilder({ page }).analyze()).violations;
-      expect(violations.map(violation => [violation.id, violation.nodes[0]?.target])).toEqual([]);
-      if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
-        path: process.env.ZEN_DISCOVERY_SHOTS + "/search-recovery-" + width + "-" + theme + ".png",
-      });
-      await editor.getByRole("button", { name: "Phối với ảnh mẫu" }).click();
-      await expect(editor).toHaveCount(0);
-      await expect(page.locator(".products .product")).toHaveCount(4);
-    }
-  } finally {
-    await users.deleteOne({ _id: id });
-    await client.close();
+  for (const [width, theme] of [...phoneViews, [1440, "light"], [1440, "dark"]] as const) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/?theme=" + theme);
+    await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
+    await expect(page.locator("[data-zen-photo-ready]")).toHaveAttribute("data-zen-photo-ready", "true");
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Tải ảnh của bạn", exact: true }).click();
+    await (await chooser).setFiles({ name: "desk.webp", mimeType: "image/webp",
+      buffer: await import("node:fs/promises").then(fs => fs.readFile("public/desk.webp")) });
+    const editor = page.locator(".studio-g-review");
+    const description = editor.getByRole("textbox", { name: "Mô tả" });
+    await expect(page.getByRole("link", { name: "Kiểm tra nhãn" })).toBeVisible();
+    if (width <= 390) await expectPhotoBelowHeading(page, ".photo .source > img", width);
+    if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
+      path: process.env.ZEN_DISCOVERY_SHOTS + "/upload-" + width + "-" + theme + ".png",
+    });
+    await description.fill("fixture search outage");
+    await editor.getByRole("button", { name: "Lưu và phối" }).click();
+    await expect(editor.getByRole("alert")).toContainText("Nhãn đã lưu");
+    await expect(description).toHaveValue("fixture search outage");
+    await expect(editor.getByRole("button", { name: "Thử lại" })).toBeVisible();
+    await editor.getByRole("alert").scrollIntoViewIfNeeded();
+    const violations = (await new AxeBuilder({ page }).analyze()).violations;
+    expect(violations.map(violation => [violation.id, violation.nodes[0]?.target])).toEqual([]);
+    if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
+      path: process.env.ZEN_DISCOVERY_SHOTS + "/search-recovery-" + width + "-" + theme + ".png",
+    });
+    await editor.getByRole("button", { name: "Phối với ảnh mẫu" }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(page.locator(".products .product")).toHaveCount(4);
   }
 });

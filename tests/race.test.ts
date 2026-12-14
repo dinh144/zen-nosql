@@ -1,7 +1,7 @@
 import { test, expect, afterAll } from "vitest";
 import { products, inventory, client, carts, orders } from "../lib/db";
 import { addSet, reserve, settle, holdDuration, Conflict } from "../lib/checkout";
-import { expireHolds } from "../lib/expire-holds";
+import { expireHold } from "../lib/expire-holds";
 afterAll(() => client.close());
 test("two buyers, one unit, full rollback, idempotent retry and release", async () => {
   const sku = crypto.randomUUID(),
@@ -82,10 +82,10 @@ test("automatic expiry preserves order history and returns all stock only once",
   try {
     await orders.insertOne(order);
     await inventory.insertMany(skus.map((_id) => ({ _id, available: 3, held: 2 })));
-    await expireHolds(new Date(now.getTime() - 1));
+    await expireHold(order, new Date(now.getTime() - 1));
     expect(await orders.findOne({ _id: id })).toMatchObject({ state: "held" });
     expect(await inventory.findOne({ _id: skus[0] })).toMatchObject({ available: 3, held: 2 });
-    await Promise.all([expireHolds(now), expireHolds(now)]);
+    await Promise.all([expireHold(order, now), expireHold(order, now)]);
     expect(await orders.findOne({ _id: id })).toEqual({ ...order, state: "expired" });
     expect(await settle(buyer, id, "paid")).toMatchObject({ state: "expired" });
     for (const sku of skus)

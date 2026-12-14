@@ -1,7 +1,9 @@
-import { expect, test, vi } from "vitest";
+import { afterAll, expect, test, vi } from "vitest";
 import { aiUsageAllowed } from "../lib/ai-usage.ts";
 import { embed } from "../lib/embed.ts";
-import { usage } from "../lib/db.ts";
+import { client, usage } from "../lib/db.ts";
+
+afterAll(() => client.close());
 
 test("concurrent attempts reserve exactly the operation limit", async () => {
   const buyer = crypto.randomUUID();

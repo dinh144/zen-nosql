@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fixtures";
 
 test("guest requests to retired prototypes return 404", async ({ request }) => {
   for (const path of [
@@ -40,13 +41,13 @@ test("catalogue flag hides the page and API when disabled", async ({ page, reque
   expect((await request.post("/api/assistant/qa", { data: {} })).status()).toBe(404);
 });
 
-test("buyer asks a catalogue question and follows a grounded citation", async ({ page, request }) => {
+test("buyer asks a catalogue question and follows a grounded citation", async ({ page, email, request }) => {
   test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Requires live MongoDB Search, Vertex and Claude");
   test.setTimeout(60000);
   expect((await request.post("/api/assistant/qa", { data: {} })).status()).toBe(401);
   await page.goto("/");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await page.fill("[name=email]", crypto.randomUUID() + "@example.test");
+  await page.fill("[name=email]", email);
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
