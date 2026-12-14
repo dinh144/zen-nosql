@@ -1,0 +1,17 @@
+import { afterAll, expect, test } from "vitest";
+import { client } from "../lib/db.ts";
+import { categoryProducts, cheapest, validCategory } from "../lib/catalogue.ts";
+
+afterAll(() => client.close());
+
+test("category browse is public, bounded and sorted by the lowest variant price", async () => {
+  for (const bad of ["__proto__", ["lamp"], null, { $ne: "" }]) expect(validCategory(bad)).toBe(false);
+  const cards = await categoryProducts("lamp").toArray();
+  expect(cards).toHaveLength(12);
+  expect(cards.every((card) => card.category === "lamp" && !("embedding" in card) && !("seller" in card))).toBe(true);
+  const prices = cards.map((p) => cheapest(p).price);
+  expect(prices).toEqual(prices.toSorted((a, b) => a - b));
+  const { queryPlanner, executionStats } = await categoryProducts("lamp").explain("executionStats");
+  expect(JSON.stringify(queryPlanner.winningPlan)).toContain("category_1_variants.price_1");
+  expect(executionStats.totalDocsExamined).toBe(12);
+});
