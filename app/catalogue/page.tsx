@@ -53,10 +53,6 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
           <h1>{t("Khám phá sản phẩm", "Browse products")}</h1>
           <p>{t("Tra cứu giá, mã sản phẩm và thông số trong danh mục của zen.", "Look up prices, SKUs and specifications in the zen catalogue.")}</p>
         </div>
-        {account?.role === "buyer" && <section className="browse-ask" aria-labelledby="browse-ask-title">
-          <h2 id="browse-ask-title">{t("Hỏi về sản phẩm", "Ask about products")}</h2>
-          <CatalogueQuestion theme={query.theme} key={category} category={category} locale={query.lang} />
-        </section>}
         <section className="browse" data-browsing={account?.role !== "buyer"} id="browse" aria-labelledby="browse-title">
           <div className="browse-heading">
             <h2 id="browse-title">{t("Sản phẩm trong danh mục", "Catalogue products")}</h2>
@@ -94,6 +90,10 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
             "MongoDB · Up to 12 products using the category and price index. Open a SKU to check current stock.",
           )}</p>
         </section>
+        {account?.role === "buyer" && <section className="browse-ask" aria-labelledby="browse-ask-title">
+          <h2 id="browse-ask-title">{t("Hỏi về sản phẩm", "Ask about products")}</h2>
+          <CatalogueQuestion theme={query.theme} key={category} category={category} locale={query.lang} />
+        </section>}
         {account?.role !== "buyer" && <section className="browse-ask browse-ask-guest dir-g-panel" aria-labelledby="browse-ask-title">
           <h2 id="browse-ask-title">{t("Hỏi về sản phẩm", "Ask about products")}</h2>
           <div className="browse-signin">

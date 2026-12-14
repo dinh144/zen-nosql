@@ -1,6 +1,6 @@
 "use server";
 
-import { inventory, products, scenes } from "../lib/db";
+import { inventory, products, scenes, sellers } from "../lib/db";
 import { available, solvePlan, totalPrice, type SetSlot, type Offer } from "../lib/match";
 import { alternativesFor, requestedSize, swapOffer, type Decision, type Rejection } from "../lib/set-edits";
 import { current } from "../lib/auth";
@@ -272,7 +272,11 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
       entry.sku !== next[entry.slot - 1].sku &&
       rejections.findIndex(other => other.slot === entry.slot && other.sku === entry.sku) === i),
   };
-  return { previous, next, groups, budget, targets, planningSlots, otherCommands, decision };
+  const ids = [...new Set(next.filter((item, i) => item.sku !== previous[i]?.sku).map(item => item.seller))];
+  const rows = ids.length ? await sellers.find({ _id: { $in: ids } },
+    { projection: { name: 1 }, limit: ids.length, maxTimeMS: 2000 }).toArray() : [];
+  const shops = Object.fromEntries(rows.map(row => [row._id, row.name]));
+  return { previous, next, groups, budget, targets, planningSlots, otherCommands, shops, decision };
 }
 
 function revisedCommands(revised: { targets: DeskTarget[]; budget: number; otherCommands: SetCommand[] }, slots: PlanningSlot[], maxBudget: number): SetCommand[] | null {

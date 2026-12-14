@@ -3,11 +3,12 @@ import { alternativesFor, requestedSize, swapOffer } from "../lib/set-edits";
 import type { Offer, SetSlot } from "../lib/match";
 import { searchEvidence } from "../lib/search";
 
-const { findProducts, findStock, planner, quota, retrieve, current, findScene, example } = vi.hoisted(() => ({
+const { findShops, findProducts, findStock, planner, quota, retrieve, current, findScene, example } = vi.hoisted(() => ({
   current: vi.fn(),
   findScene: vi.fn(),
   example: vi.fn(),
   findProducts: vi.fn(),
+  findShops: vi.fn(() => ({ toArray: async () => [{ _id: "seller", name: "Mơ" }] })),
   findStock: vi.fn(),
   planner: vi.fn(),
   retrieve: vi.fn(),
@@ -15,6 +16,7 @@ const { findProducts, findStock, planner, quota, retrieve, current, findScene, e
 }));
 vi.mock("../lib/db", () => ({
   scenes: { findOne: findScene },
+  sellers: { find: findShops },
   products: { find: findProducts },
   inventory: { find: findStock },
 }));
@@ -257,7 +259,11 @@ test("whole-desk targets are batched, preserve pins and reject wrong-finish back
     const input = { request: "warmer and lighter", sceneId: null, budget: 3000000,
       selected: ["lamp", "stand", "pin"], pinned: [false, false, true],
       candidates: [["lamp"], ["stand"], ["pin"]] };
+    findShops.mockClear();
     const result = await editSetText(input);
+    expect(findShops).toHaveBeenCalledExactlyOnceWith({ _id: { $in: ["seller"] } },
+      { projection: { name: 1 }, limit: 1, maxTimeMS: 2000 });
+    expect(result?.shops).toEqual({ seller: "Mơ" });
     expect(retrieve).toHaveBeenCalledTimes(1);
     expect(result?.next.map(item => item.sku)).toEqual(["white", "oak", "pin"]);
     expect(result?.next[0].evidence).toMatchObject({ words: 2, visual: 1 });

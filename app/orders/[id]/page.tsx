@@ -8,7 +8,7 @@ import { release, confirm } from "../../actions";
 import { priceFormatter } from "../../catalogue/display";
 import { preferences, requireRole, type Preferences } from "../../navigation";
 import { BuyerPage, PurchaseLines } from "../../purchase";
-import { localTime, stateNames } from "../../order-states";
+import { holdNotice, localTime, orderPaid, stateNames, stripeNotice } from "../../order-states";
 
 export async function generateMetadata({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string }>;
@@ -48,20 +48,20 @@ export default async function Receipt({ params, searchParams }: {
   }
 
   return (
-    <BuyerPage params={query} path={path} title={held && !pending ? t("Đã giữ hàng", "Reserved") : t("Đơn hàng", "Order")}>
+    <BuyerPage params={query} path={path} title={held && !pending ? stateNames.held[en ? 1 : 0] : t("Đơn hàng", "Order")}>
       {options.retry && <p className="purchase-alert" role="alert">{t(
         "Chưa thể hoàn tất. Hãy kiểm tra lại trạng thái đơn hàng.", "Couldn’t complete the request. Check the current order status.")}</p>}
       <div className="purchase-grid purchase-receipt-grid">
         <section className="purchase-total dir-g-panel">
           {held && !pending ? <div role="status"><h2>{t("Giữ đến", "Held until")} · {localTime(deadline, en)}</h2>
-            <p>{t("Chưa thanh toán. Hết hạn, hệ thống tự động trả hàng về kho.",
-              "Payment pending. When the hold expires, unpaid items automatically return to stock.")}</p></div> :
-            <div role="status"><h2>{order.state === "paid" ? t("Đã thanh toán đơn hàng", "Order paid") : stateNames[order.state][en ? 1 : 0]}</h2></div>}
+            <p>{holdNotice[en ? 1 : 0]}</p></div> :
+            <div role="status"><h2>{order.state === "paid" ? orderPaid[en ? 1 : 0] : stateNames[order.state][en ? 1 : 0]}</h2></div>}
           <p>{t("Mã đơn", "Order number")} · #{id.slice(0, 8)}</p>
           <p>{t("Đặt lúc", "Placed")} · {localTime(order.created, en)}</p>
           <strong>{money(order.total)}</strong>
 
           {pending && <p>{t("Đang kiểm tra trạng thái sau thời hạn giữ hàng.", "Awaiting confirmation after the hold deadline.")}</p>}
+          {held && !pending && stripeReady && <p>{stripeNotice[en ? 1 : 0]}</p>}
           {held && !pending && !stripeReady && <p>{t(
             "Đơn này chưa hỗ trợ thanh toán trực tuyến.",
             "Online payment is unavailable for this order.")}</p>}

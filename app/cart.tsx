@@ -8,7 +8,7 @@ import { totalPrice } from "../lib/match";
 import { holdDuration } from "../lib/hold-duration";
 import { priceFormatter } from "./catalogue/display";
 import Link from "next/link";
-import { stateNames } from "./order-states";
+import { holdNotice, localTime, orderPaid, stateNames, stripeNotice } from "./order-states";
 export { stateNames };
 export default function Bag({
   lang,
@@ -40,6 +40,14 @@ export default function Bag({
   const query = { lang: t("vi", "en"), theme: dark ? "dark" : "light" };
   const [data, setData] = useState<Pick<Cart, "revision" | "lines"> | Order | null>(null);
   const [history, setHistory] = useState<Order[]>([]);
+  const [estimate, setEstimate] = useState<Date | null>(null);
+  useEffect(() => {
+    if (!ready || !data || !("revision" in data)) return;
+    const refresh = () => setEstimate(new Date(Date.now() + holdDuration));
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    return () => clearInterval(timer);
+  }, [ready, data]);
   const [pending, run] = useTransition();
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -85,10 +93,16 @@ export default function Bag({
   }
   function paymentButton(id: string, primary = true) {
     return <>
+      <p className="studio-g-payment-note">
+        {stripeNotice[lang]}
+        {data && "revision" in data && estimate && " " + t(
+          `Nếu thanh toán ngay, hàng sẽ được giữ trong ${holdDuration / 60000} phút, đến khoảng ${localTime(estimate, false)}.`,
+          `Check out now for a ${holdDuration / 60000}-minute stock hold, until about ${localTime(estimate, true)}.`,
+        )}
+      </p>
       <button className={primary ? "buy" : "link"} disabled={pending} onClick={() => checkout(id)}>
         {t("Thanh toán thử", "Test checkout")}
       </button>
-      <p className="studio-g-payment-note">{t("Không thu tiền thật", "You won’t be charged")}</p>
     </>;
   }
   return (
@@ -106,7 +120,7 @@ export default function Bag({
             <ZenMark state={data && "state" in data && data.state === "paid" ? "success" : "idle"} />
           )}
           {data && "state" in data
-            ? stateNames[data.state][lang]
+            ? (data.state === "paid" ? orderPaid : stateNames[data.state])[lang]
             : t("Giỏ hàng", "Cart")}
         </h2>
         <button
@@ -122,8 +136,7 @@ export default function Bag({
           <ZenMark state="success" />
           <div>
             <strong>{t("Đã giữ bộ sản phẩm cho bạn", "Your set is reserved")}</strong>
-              <p>{t("Hết hạn, hệ thống tự động trả hàng về kho nếu bạn chưa thanh toán.",
-                "When the hold expires, unpaid items automatically return to stock.")}</p>
+            <p>{holdNotice[lang]}</p>
           </div>
         </div>
       )}
@@ -136,7 +149,7 @@ export default function Bag({
             <p>
               {t("Mã đơn hàng", "Order number")} · {data._id.slice(0, 8)}
               {data.state === "held" && (" · " + t("Giữ đến", "Held until") + " " +
-                new Date(new Date(data.created).getTime() + holdDuration).toLocaleTimeString(lang ? "en-GB" : "vi-VN", {hour:"2-digit", minute:"2-digit", timeZone:"Asia/Ho_Chi_Minh"}) + " (UTC+7)")}
+                localTime(new Date(new Date(data.created).getTime() + holdDuration), !!lang))}
             </p>
           )}
           {data.lines.map((l) => (
