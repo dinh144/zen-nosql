@@ -4,10 +4,10 @@ Studio matches desk accessories to a photo and a budget. See [zen on MongoDB](do
 
 ## How to verify
 
-Run these read-only checks from the repository root with Node 26.15.0, dependencies installed via `pnpm install --frozen-lockfile` (pnpm 12.26.0), and `MONGODB_URI` in the ignored `.env` file. The driver selects `goc`. Use an account that can read the collections and list validators, indexes and Search indexes.
+Run these read-only checks from the repository root with Node 26.15.0, dependencies installed via `pnpm install --frozen-lockfile` (pnpm 12.26.0), and `MONGODB_URI` in the ignored `.env` file. The driver defaults to `goc`. Use an account that can read the collections and list validators, indexes and Search indexes.
 
 ```sh
-node --env-file=.env scripts/cleanup-test-data.ts
+MONGODB_DB=goc node --env-file=.env scripts/cleanup-test-data.ts
 node --env-file=.env deploy/check-search.mjs
 node --env-file=.env --input-type=module -e '
 import { client, db, products } from "./lib/db.ts"
@@ -23,3 +23,26 @@ try {
 ```
 
 The first command prints total, non-seed and eligible fixture counts in dry-run mode. Leave off `--apply`. The second checks both Search indexes and runs a keyword query for a mouse. Expect eight application collections with strict validation and 5,000 vectors on a fully indexed seed. For a query plan comparison, run the [seller example](docs/mongodb.md#seller-query-evidence).
+
+
+## Run tests with isolated data
+
+Use a local seeded `goc` replica with MongoDB Search, stored embeddings, and Playwright Chromium. Grant the existing app user access to the two disposable databases. In `mongosh`, as the local administrator, run the following against the database that owns the app user. Replace `zen` if your app uses a different username.
+
+```javascript
+db.getSiblingDB("goc").grantRolesToUser("zen", [
+  { role: "readWrite", db: "goc_e2e" },
+  { role: "dbAdmin", db: "goc_e2e" },
+  { role: "readWrite", db: "goc_unit" },
+  { role: "dbAdmin", db: "goc_unit" },
+])
+```
+
+```sh
+nice -n 10 pnpm test
+flock /tmp/zen-heavy.lock nice -n 10 pnpm build
+ZEN_CATALOGUE_QA=1 ZEN_INLINE_EDITS=1 ZEN_TEXT_EDITS=1 \
+  flock /tmp/zen-heavy.lock nice -n 10 pnpm e2e
+```
+
+Vitest uses `goc_unit`. Playwright fixtures and both application servers use `goc_e2e`. The setup reads `goc` and uses MongoDB's `$out` to copy BSON documents, including stored embeddings. It copies validators and regular indexes and waits for both Search indexes before starting Playwright's server. An unchanged source and intact test snapshot skip the copy. A stale or interrupted snapshot replaces only the corresponding disposable test database. Run at most one invocation of each test runner at a time per replica. Live AI and Stripe tests require their usual credentials.
