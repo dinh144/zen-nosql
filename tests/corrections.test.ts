@@ -42,3 +42,18 @@ test("corrections check ownership and admission before saving or embedding", asy
   expect(embed).toHaveBeenCalledTimes(2);
   expect(search.mock.calls.length).toBeGreaterThanOrEqual(4);
 });
+
+test("correction falls back to keywords and keeps saved labels when both searches fail", async () => {
+  const id = crypto.randomUUID();
+  const slot = { category: "lamp" as const, attributes: "warm white", box: [0, 0, 1, 1], uncertain: false };
+  owner.mockResolvedValue({ _id: id });
+  admit.mockResolvedValue(true);
+  save.mockImplementation(async (filter, update) => ({ ...filter, ...update.$set }));
+  search.mockImplementationOnce(() => ({ toArray: async () => { throw Error("Vector index unavailable"); } }))
+    .mockImplementationOnce(() => ({ toArray: async () => [] }));
+  expect(await correct(id, [slot])).toMatchObject({ scene: { slots: [slot] }, hybrid: false });
+  search.mockImplementationOnce(() => ({ toArray: async () => { throw Error("SearchNotEnabled"); } }))
+    .mockImplementationOnce(() => ({ toArray: async () => { throw Error("SearchNotEnabled"); } }));
+  expect(await correct(id, [slot])).toEqual({ searchUnavailable: true });
+  expect(save).toHaveBeenLastCalledWith({ _id: id, buyer: "buyer" }, { $set: { slots: [slot] } }, { returnDocument: "after" });
+});
