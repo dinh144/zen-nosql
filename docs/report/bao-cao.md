@@ -21,7 +21,8 @@ Báo cáo trình bày cách tổ chức dữ liệu theo document, kiểm tra t�
 
 - Bảng 2.1. Collections trong cơ sở dữ liệu `goc`
 - Bảng 2.2. Đối chiếu truy vấn SQL và MongoDB
-- Bảng 3.1. Kết quả so sánh bốn phương pháp tìm kiếm
+- Bảng 3.1. Điểm đánh giá bảy phương án giao diện
+- Bảng 3.2. Kết quả so sánh bốn phương pháp tìm kiếm
 - Hình 2.1–2.4. Use case theo tác nhân
 - Hình 2.5–2.7. Activity diagram các luồng chính
 - Hình 3.1–3.10. Giao diện theo tác nhân
@@ -141,15 +142,31 @@ Thời hạn giữ là 45 phút. Tiến trình chạy lúc khởi động và m�
 
 Khởi động replica set và mongot, cấu hình biến môi trường trên server, chạy `pnpm schema`, `pnpm seed`, `pnpm index`, chờ hai chỉ mục READY rồi chạy `pnpm build` và `pnpm start`. Phương án triển khai dùng máy Linux luôn chạy, HTTPS ở lớp ingress, MongoDB và mongot trong mạng riêng. Sao lưu database cùng thư mục ảnh. Phương án scale-to-zero cần dịch vụ lưu ảnh riêng và lịch gọi tác vụ hết hạn.
 
-![Hình 3.1. Khách vãng lai thử bộ mẫu và ngân sách](img/guest-studio.jpg){width=15cm}
+Studio dùng phương án G, đưa ảnh góc làm việc tràn khung với các điểm đánh dấu sản phẩm. Trên máy tính, thẻ đề xuất nổi trên ảnh, cho xem sản phẩm trước và sau khi đổi, chênh lệch giá và tổng mới trước khi áp dụng. Dải sản phẩm cuộn ngang nằm cạnh thanh tổng tiền và nút mở giỏ hàng. Trên điện thoại, dải sản phẩm và đề xuất nằm trong bảng ở ngay dưới ảnh, còn thanh tổng tiền bám đáy màn hình. Giao diện có chế độ tối và sáng. Ảnh mẫu giữ nguyên khi người dùng đổi sản phẩm trong bộ.
 
-![Hình 3.2. Đăng nhập hoặc tạo tài khoản](img/guest-sign-in.jpg){width=15cm}
+Nhóm dựng bảy phương án và chấm ẩn danh qua ảnh chụp trên máy tính và điện thoại trước khi đọc ghi chú triển khai. Nhóm cũng đối chiếu bộ giao diện Astryx, shadcn/ui, Mantine và Base UI về khả năng tích hợp và chi phí tải. G đạt 33/40, cao nhất, vì người mua trên điện thoại có thể thấy mức ngân sách, số tiền chênh lệch và tổng mới trước khi mở giỏ. G dùng Base UI, CSS và Motion sẵn có.
+
+**Bảng 3.1. Điểm đánh giá bảy phương án giao diện**
+
+| Phương án | Thiết kế / 10 | Dễ dùng / 10 | Sáng tạo / 10 | Nội dung / 10 | Tổng / 40 |
+|---|---:|---:|---:|---:|---:|
+| G | 9 | 8 | 9 | 7 | **33** |
+| F | 9 | 7 | 8 | 8 | 32 |
+| B | 8 | 7 | 6 | 7 | 28 |
+| E | 7 | 7 | 6 | 7 | 27 |
+| D | 7 | 6 | 6 | 7 | 26 |
+| C | 7 | 4 | 6 | 4 | 21 |
+| A | 6 | 4 | 5 | 5 | 20 |
+
+![Hình 3.1. Studio tối với ảnh tràn khung, dải sản phẩm và tổng tiền](img/guest-studio.jpg){width=15cm}
+
+![Hình 3.2. Đăng nhập để tiếp tục mua hàng](img/guest-sign-in.jpg){width=15cm}
 
 ![Hình 3.3. Khách hàng tải ảnh và sửa nhãn](img/buyer-photo.jpg){width=15cm}
 
-![Hình 3.4. Kết quả phối bộ, ghim sản phẩm và chọn ngân sách](img/buyer-set.jpg){width=15cm}
+![Hình 3.4. Bộ sản phẩm và tổng tiền sau khi áp dụng đề xuất](img/buyer-set.jpg){width=15cm}
 
-![Hình 3.5. Xem trước đề xuất chỉnh bộ](img/buyer-preview.jpg){width=15cm}
+![Hình 3.5. Đề xuất, chênh lệch giá và thanh tổng tiền trên điện thoại ở chế độ sáng](img/buyer-preview.jpg){width=7.5cm}
 
 ![Hình 3.6. Hỏi danh mục với nguồn và giá](img/buyer-catalogue.jpg){width=15cm}
 
@@ -173,7 +190,7 @@ Stripe dùng API `2026-11-18.endive`. Webhook kiểm tra HMAC và timestamp, đ�
 
 Seed tạo 5.000 sản phẩm, 20 người bán, 20.000 tài khoản và 100.000 đơn lịch sử. Rehearsal trên MongoDB 9.0.9 và mongot 1.80.0 có 5.000 embedding và cả hai chỉ mục READY. Truy vấn người bán trả 20 đơn. Natural scan đọc 100.001 document, còn chỉ mục compound đọc 20 document và 20 khóa.
 
-**Bảng 3.1. Kết quả so sánh bốn phương pháp tìm kiếm**
+**Bảng 3.2. Kết quả so sánh bốn phương pháp tìm kiếm**
 
 | Phương pháp | Trúng trong top 3 / 12 | MRR | Trung vị aggregation (ms) |
 |---|---:|---:|---:|
@@ -197,7 +214,7 @@ Dữ liệu tổng hợp giới hạn khả năng đánh giá chất lượng t�
 1. MongoDB. [Manual](https://www.mongodb.com/docs/manual/), [Search và Vector Search self-managed](https://www.mongodb.com/docs/search/self-managed/).
 2. MongoDB. [Schema validation](https://www.mongodb.com/docs/manual/core/schema-validation/), [Transactions](https://www.mongodb.com/docs/manual/core/transactions/).
 3. Stripe. [Checkout](https://docs.stripe.com/payments/checkout), [Webhook signatures](https://docs.stripe.com/webhooks/signature).
-4. zen. Tài liệu dự án `docs/mongodb.md`, `docs/deploy.md`, `docs/chatbot-research.md` và `docs/review-2026-12-13.md`.
+4. zen. Tài liệu dự án `docs/mongodb.md`, `docs/deploy.md`, `docs/chatbot-research.md`, `docs/dir-g.md`, `docs/ui-directions-judging.md` và `docs/review-2026-12-13.md`.
 
 \newpage
 

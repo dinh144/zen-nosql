@@ -1,18 +1,24 @@
 # zen · Studio
 
-The owner chose [Studio](docs/proto/b-hero-1440x900-light.png). Follow the split work surface of /proto/b. The photograph and its pinned cobalt labels stay beside the moving set. On phones the photo leads into the same two-column board. Keep the Linear-style compact view switch, Stripe-like aligned figures and Dupe-inspired source image from the [comparison](docs/proto/README.md).
+Direction G is the chosen Studio design. The room photograph fills the desktop viewport. A localized scrim keeps the title and numbered markers legible. Markers and items in the horizontal rail open the same comparison. The proposal floats beside the photo, and the rail and sticky total sit along its lower edge. Below 850px, the full-width photo leads into a bottom sheet with a horizontal rail, proposal and purchase bar. Give the purchase bar room for the bottom safe-area inset.
 
-| Token | Light | Dark |
+| CSS token | Dark | Light |
 | --- | --- | --- |
-| Canvas | #fff | #101119 |
-| Paper | #fff | #1b1e2b |
-| Ink | #111525 | #f1f5ff |
-| Angle Lamp | #be553c on white | #be553c on black |
-| Cobalt | #143cff | #9cb5ff |
-| Button with white text | #143cff | #2146ed |
+| `--g-canvas` | `#171816` | `#e8e2d6` |
+| `--g-surface` | `#21211e` | `#faf7ed` |
+| `--g-glass` | `#21211ef0` | `#faf7edf0` |
+| `--g-raised` | `#30302a` | `#eee8da` |
+| `--g-ink` | `#fffaf0` | `#29261e` |
+| `--g-muted` | `#cec8ba` | `#565044` |
+| `--g-line` | `#686457` | `#8e816c` |
+| `--g-rule` | `#ffffff24` | `#33270f25` |
+| `--g-accent` | `#fbe58f` | `#363017` |
+| `--g-on-accent` | `#27220e` | `#fff4cc` |
+| `--g-selected` | `#393321` | `#f2e4b4` |
+| `--g-focus` | `#fbe58f` | `#55420d` |
 
-Use local Plus Jakarta Sans Variable including Vietnamese glyphs. Set the wordmark at 31px/800, 25px on phones. Use left-aligned headings, 14–15px product labels and tabular VND figures. Keep controls and captions legible in both themes.
+Use local Plus Jakarta Sans Variable with Vietnamese glyphs. Set the scene title at `clamp(51px, 6.3vw, 100px)` with weight 650, and use 11–16px labels with tabular VND figures. Set desktop edge spacing to `clamp(20px, 2.6vw, 48px)`, the proposal column to `clamp(310px, 25vw, 370px)` and the grid gap to 14px. Use 20px corners and 22px backdrop blur for floating surfaces, 12px corners for rail items and pill shapes for actions and segmented controls.
 
-Use a 70px header, a 38% board (475–670px), 30×36px board padding, 14px grid gutters and 15px card corners. Stack below 901px. Seller and admin keep the same header, paper panels, aligned values and labeled bars.
+Show the before and after offers, the price difference and the proposed set total together. Keep the reference photo visible during a product swap. Provide explicit apply and undo actions, and keep the current payable total beside checkout. Use Base UI for the keyboard-operable budget slider and anchored comparison. Give icon controls accessible names, preserve focus when panels close and announce total changes. Crossfade the offer images over 240ms and swap immediately when reduced motion is requested.
 
-Use the Base UI slider with keyboard steps, Lucide controls with accessible names and native dialogs with explicit close controls. A pin changes fill, border and pressed state. Move only replaced products 18px over 200ms with Motion. Respect reduced motion, preserve focus and announce totals. Give each photo control a second path through the ordered list.
+See the [prototype notes](docs/dir-g.md), [judging notes](docs/ui-directions-judging.md) and [prototype CSS](https://github.com/dinh144/zen-nosql/blob/b3017f0/app/dir-g/dir-g.css).

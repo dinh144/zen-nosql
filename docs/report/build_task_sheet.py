@@ -20,7 +20,7 @@ normal.paragraph_format.space_after = Pt(8)
 title = doc.add_heading("BÁO CÁO BÀI TẬP LỚN HỌC PHẦN NOSQL", 0)
 title.alignment = WD_ALIGN_PARAGRAPH.CENTER
 doc.add_paragraph("Phân công nhiệm vụ · Nhóm 14 · Lớp 126CPQH02").alignment = WD_ALIGN_PARAGRAPH.CENTER
-doc.add_paragraph("Đề tài: Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)")
+doc.add_paragraph("Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)")
 doc.add_heading("Thành viên và tỷ lệ đóng góp", level=1)
 table = doc.add_table(rows=0, cols=3)
 table.style = "Table Grid"

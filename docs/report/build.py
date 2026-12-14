@@ -21,7 +21,7 @@ OUT = HERE / "bao-cao.docx"
 TOPIC = "Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)"
 COVER_TEXT = {
     "MEMBERS": "Nguyễn Hữu Định · Nguyễn Minh Tuệ",
-    "TOPIC": TOPIC,
+    " “TOPIC”": TOPIC,
     "DATE": "Đà Nẵng, tháng 12 năm 2026",
 }
 
