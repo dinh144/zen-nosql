@@ -50,6 +50,8 @@ export function ValidatedForm({ kind, today, lang, pending, children, ...props }
     try {
       reset(formFields(new FormData(form), names[kind]));
       if (await trigger()) {
+        // The browser ignores requestSubmit while the original submit event is still firing.
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
         replaying.current = true;
         try {
           if (form.isConnected) form.requestSubmit(submitter instanceof HTMLElement && form.contains(submitter) ? submitter : undefined);

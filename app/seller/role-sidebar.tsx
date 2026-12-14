@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChartColumn, Database, LogOut, Moon, Package, ReceiptText, Sparkles, Sun, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu,
   SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, useSidebar,
@@ -87,14 +87,15 @@ function RoleSidebarBody({ role, path, query, filters, children, signOut }: Prop
       </SidebarContent>
       <SidebarFooter>
         <div className="zen-role-preferences" aria-label={t("Tùy chọn", "Preferences")}>
-          <Button variant="ghost" className="zen-role-control" nativeButton={false}
-            render={<Link scroll={false} href={{ pathname: path, query: { ...currentQuery, lang: en ? "vi" : "en" } }} />}>
+          <Link className={buttonVariants({ variant: "ghost", className: "zen-role-control" })}
+            scroll={false} onNavigate={() => { if (isMobile) setOpenMobile(false); }}
+            href={{ pathname: path, query: { ...currentQuery, lang: en ? "vi" : "en" } }}>
             {en ? "VI" : "EN"}
-          </Button>
-          <Button variant="ghost" className="zen-role-control" nativeButton={false} aria-label={themeLabel}
-            render={<Link scroll={false} onNavigate={() => setTheme(next)} href={{ pathname: path, query: { ...currentQuery, theme: next } }} />}>
+          </Link>
+          <Link className={buttonVariants({ variant: "ghost", className: "zen-role-control" })} aria-label={themeLabel}
+            scroll={false} onNavigate={() => setTheme(next)} href={{ pathname: path, query: { ...currentQuery, theme: next } }}>
             {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-          </Button>
+          </Link>
           <form action={signOut}>
             <Button type="submit" variant="ghost" className="zen-role-control" aria-label={t("Đăng xuất", "Sign out")}>
               <LogOut aria-hidden="true" />

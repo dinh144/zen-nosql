@@ -85,7 +85,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
         await page.goto("/admin?lang=en&end=2000-03-01&exclude=1&theme=" + theme);
         await expect(page.locator("main")).toHaveAttribute("data-theme", theme);
         await expect(page.getByLabel("Search label")).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         await page.mouse.move(0, 0);
         await page.evaluate(() => document.fonts.ready);
         const { violations } = await new AxeBuilder({ page }).include(".market-proof").analyze();
@@ -121,7 +121,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
         await page.evaluate(() => { window.scrollTo(0, 0); return document.fonts.ready; });
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         const violations = (await new AxeBuilder({ page }).analyze()).violations;
         expect(violations.map((v) => [v.id, v.nodes[0]?.target])).toEqual([]);
         if (process.env.ZEN_DISCOVERY_SHOTS) {
@@ -187,6 +187,7 @@ for (const role of ["seller", "admin"] as const) {
         await toggle.press("Enter");
         const sheet = page.getByRole("dialog");
         await expect(sheet).toBeVisible();
+        await expect(sheet).toHaveCSS("opacity", "1");
         await expect(sheet.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
         await checkSidebar("390-sheet");
         await page.keyboard.press("Escape");
