@@ -1,6 +1,5 @@
 import "@fontsource-variable/lora";
 import "@fontsource-variable/plus-jakarta-sans";
-import "@fontsource-variable/nunito";
 import "./globals.css";
 
 export const metadata = {

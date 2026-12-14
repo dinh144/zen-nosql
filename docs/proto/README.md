@@ -1,12 +1,12 @@
 # zen · Three ways to shop a desk
 
-Run `pnpm dev` and open a route below. Select **Quản lý** for the seller view, **EN** for English or the moon for dark mode. The prototypes open on the same example after photo recognition. The image, four labels, twelve offers and seller figures are fixtures. **Mua cả bộ** opens a review of the current set. Uploads, live AI, inventory, accounts, checkout and payment are outside this comparison.
+These archived captures show the three original prototypes. The public prototype routes have been retired. Each prototype opened on the same example after photo recognition, with fixture images, offers and seller figures. **Mua cả bộ** opened a review of the current set.
 
 | Direction | Desktop 1440 × 900 | Phone 390 × 844 | Seller 1440 × 900 | Slider · 3 s |
 | --- | --- | --- | --- | --- |
-| [A · Folio](http://localhost:3000/proto/a) | [Light](a-hero-1440x900-light.png) · [Dark](a-hero-1440x900-dark.png) | [Light](a-hero-390x844-light.png) | [Light](a-admin-1440x900-light.png) | [WebP](a-slider-1152x720-light.webp) |
-| [B · Studio](http://localhost:3000/proto/b) | [Light](b-hero-1440x900-light.png) · [Dark](b-hero-1440x900-dark.png) | [Light](b-hero-390x844-light.png) | [Light](b-admin-1440x900-light.png) | [WebP](b-slider-1152x720-light.webp) |
-| [C · Pinboard](http://localhost:3000/proto/c) | [Light](c-hero-1440x900-light.png) · [Dark](c-hero-1440x900-dark.png) | [Light](c-hero-390x844-light.png) | [Light](c-admin-1440x900-light.png) | [WebP](c-slider-1152x720-light.webp) |
+| A · Folio | [Light](a-hero-1440x900-light.png) · [Dark](a-hero-1440x900-dark.png) | [Light](a-hero-390x844-light.png) | [Light](a-admin-1440x900-light.png) | [WebP](a-slider-1152x720-light.webp) |
+| B · Studio | [Light](b-hero-1440x900-light.png) · [Dark](b-hero-1440x900-dark.png) | [Light](b-hero-390x844-light.png) | [Light](b-admin-1440x900-light.png) | [WebP](b-slider-1152x720-light.webp) |
+| C · Pinboard | [Light](c-hero-1440x900-light.png) · [Dark](c-hero-1440x900-dark.png) | [Light](c-hero-390x844-light.png) | [Light](c-admin-1440x900-light.png) | [WebP](c-slider-1152x720-light.webp) |
 
 **Try the same move in each.** Start with the orange lamp pinned. Move the budget from 4,000,000 ₫ to 2,000,000 ₫. The shelf, headphones and keyboard change, taking the total from 3,720,000 ₫ to 1,910,000 ₫. Click a label or product pin to keep a second item. Press Home on the focused slider to see the shortfall and disabled purchase button. The matcher reserves pinned prices and each remaining minimum, then upgrades by tier in fixture order. This favors earlier slots when cash runs low. It cannot guarantee the closest visual match.
 

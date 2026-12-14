@@ -197,9 +197,6 @@ importers:
       '@fontsource-variable/lora':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource-variable/nunito':
-        specifier: 5.3.1
-        version: 5.3.1
       '@fontsource-variable/plus-jakarta-sans':
         specifier: 5.3.1
         version: 5.3.1
@@ -324,9 +321,6 @@ packages:
 
   '@fontsource-variable/lora@5.3.1':
     resolution: {integrity: sha512-kXjw7bJFMe0PThUQpjXZM7L5kX032oawElrlALrzLUSae7nVD3h0UDxDPjJXU/Cq5ZllGt04lrlIuSLdwk+KfQ==}
-
-  '@fontsource-variable/nunito@5.3.1':
-    resolution: {integrity: sha512-u19JtI1Qw2Hn0875WF1a3ggiLj+hy5pgS+/JDuYOh/YpzK9cOa4M+DyIWXveA23BMaPKXzacelgz7RSswOXjPQ==}
 
   '@fontsource-variable/plus-jakarta-sans@5.3.1':
     resolution: {integrity: sha512-gAU0yNCltN+rvUKNdc5KkVfI8fli4yNd9LFvxQd+EQ7qArbV9CmcfrrDQMZvKYQat6XDqpQSOVZr0OKOJopqEg==}
@@ -1457,8 +1451,6 @@ snapshots:
   '@floating-ui/utils@0.2.12': {}
 
   '@fontsource-variable/lora@5.3.1': {}
-
-  '@fontsource-variable/nunito@5.3.1': {}
 
   '@fontsource-variable/plus-jakarta-sans@5.3.1': {}
 

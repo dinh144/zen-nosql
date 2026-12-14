@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 test("guest requests to retired prototypes return 404", async ({ request }) => {
-  for (const path of ["/dir-a", "/dir-b", "/dir-b/catalogue", "/dir-c", "/dir-g", "/dir-g/catalogue", "/dir-e"]) {
+  for (const path of [
+    "/dir-a", "/dir-b", "/dir-b/catalogue", "/dir-c", "/dir-g", "/dir-g/catalogue", "/dir-e",
+    "/proto/a", "/proto/b", "/proto/c",
+  ]) {
     expect((await request.get(path)).status(), path).toBe(404);
   }
 });

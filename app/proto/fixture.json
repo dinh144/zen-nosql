@@ -1,7 +1,6 @@
 {
   "slots": [
     {
-      "label": ["Đèn bàn", "Lamp"],
       "offers": [
         {
           "id": 0,
@@ -24,7 +23,6 @@
       ]
     },
     {
-      "label": ["Kệ màn hình", "Monitor shelf"],
       "offers": [
         {
           "id": 1,
@@ -47,7 +45,6 @@
       ]
     },
     {
-      "label": ["Tai nghe", "Headphones"],
       "offers": [
         {
           "id": 2,
@@ -70,7 +67,6 @@
       ]
     },
     {
-      "label": ["Bàn phím", "Keyboard"],
       "offers": [
         {
           "id": 3,
@@ -92,22 +88,5 @@
         }
       ]
     }
-  ],
-  "week": {
-    "days": ["07", "08", "09", "10", "11", "12", "13"],
-    "orders": [18, 26, 21, 36, 31, 47, 39],
-    "units": [86, 61, 54, 47],
-    "usage": [
-      {
-        "name": ["Nhận diện ảnh", "Photo analysis"],
-        "count": 640,
-        "cost": 512000
-      },
-      {
-        "name": ["Đối chiếu sản phẩm", "Product matching"],
-        "count": 512,
-        "cost": 128000
-      }
-    ]
-  }
+  ]
 }
