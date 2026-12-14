@@ -350,8 +350,8 @@ export default function Workspace({
         setPreview(null);
         setTrayHeight(undefined);
         setEditStatus(t(
-          `Món ${slot} không đúng kích thước yêu cầu ${required} (hiện tại: ${actual ?? "chưa rõ"}). ${pinned ? "Bỏ ghim món này" : "Bỏ yêu cầu giữ nguyên món này"} rồi thử lại.`,
-          `Item ${slot} does not match the requested ${required} (current: ${actual ?? "unknown"}). ${pinned ? "Unpin this item" : "Remove the keep instruction"} and try again.`));
+          `Món ${slot} cần có kích thước ${required}. Kích thước hiện tại: ${actual ?? "chưa rõ"}. ${pinned ? "Bỏ ghim món này" : "Bỏ yêu cầu giữ nguyên món này"} rồi thử lại.`,
+          `You requested ${required} for item ${slot}. Its current size is ${actual ?? "unknown"}. ${pinned ? "Unpin this item" : "Remove the request to keep this item"} and try again.`));
         return;
       }
       if (result) {
@@ -1056,7 +1056,7 @@ export default function Workspace({
                         {previewActions}
                         <button type="button" className="link studio-reasons" aria-haspopup="dialog"
                           onClick={() => reasons.current?.showModal()}>
-                          {t("Các phương án khác", "Other candidates")} · {proposal.decision.rejections.length}
+                          {t("Các phương án khác", "Other options")} · {proposal.decision.rejections.length}
                         </button>
                       </div>}
                       <div className="studio-g-assistant-content">
@@ -1235,31 +1235,31 @@ export default function Workspace({
         </dialog>
         {proposal && <dialog ref={reasons} className="cart-dialog studio-reasons-dialog" aria-labelledby="studio-reasons-title">
           <div className="split">
-            <h2 id="studio-reasons-title">{t("Các phương án khác", "Other candidates")} · {proposal.decision.rejections.length}</h2>
+            <h2 id="studio-reasons-title">{t("Các phương án khác", "Other options")} · {proposal.decision.rejections.length}</h2>
             <button className="icon" aria-label={t("Đóng", "Close")} onClick={() => reasons.current?.close()}><X /></button>
           </div>
           <div className="studio-solver">
             <strong>{proposal.decision.method === "swap"
-              ? t("Đổi lần lượt từng món", "Sequential swap")
+              ? t("Đổi lần lượt từng món", "Swapped items one at a time")
               : proposal.decision.method === "exact"
-                ? t("Tìm chính xác trong danh sách rút gọn", "Exact search within the shortlist")
-                : t("Tìm gần đúng, ưu tiên điểm rồi giảm chi phí", "Heuristic search with budget repair")}</strong>
+                ? t("Đã kiểm tra mọi cách phối trong danh sách rút gọn", "Checked every combination within the shortlist")
+                : t("Chọn các món có điểm cao trước, rồi tìm cách giảm chi phí", "Picked high-scoring items first, then looked for savings")}</strong>
             {proposal.decision.combinations !== undefined && <p>
               {proposal.decision.combinations.toLocaleString(lang ? "en-GB" : "vi-VN")}
-              {t(" tổ hợp sau khi cố định các món cần giữ. Tìm chính xác đến 4.096 tổ hợp.",
-                " combinations after locks. Exact search up to 4,096 combinations.")}
+              {t(" cách phối khi giữ nguyên các món đã chọn. zen kiểm tra từng cách nếu có tối đa 4.096 cách phối.",
+                " combinations with your chosen items fixed. For up to 4,096 combinations, zen checks every one.")}
             </p>}
             {proposal.decision.rejections.length > 0 && <>
-              <p>{t("Kiểm tra từng lựa chọn khi giữ nguyên các món khác. Tối đa ba mã hết hàng từ mỗi lượt tìm.",
-                "Each swap keeps the other items fixed. Up to three sold-out SKUs per search.")}</p>
+              <p>{t("Mỗi lần đổi chỉ thay một món. Mỗi lượt tìm hiển thị tối đa ba sản phẩm hết hàng.",
+                "Each swap changes one item. Each search shows up to three sold-out products.")}</p>
               <ul>{proposal.decision.rejections.map(({ slot, sku, reason, excess, actual, required }) =>
                 <li key={slot + ":" + sku}>
                   <b>{slot} · {names[proposal.next[slot - 1].category][lang]} · {sku}</b>
-                  <span>{reason === "stock" ? t("Không đủ hàng", "Insufficient stock")
+                  <span>{reason === "stock" ? t("Không đủ hàng", "Not enough in stock")
                     : reason === "budget" ? t("Vượt ngân sách ", "Over budget by ") + money(excess!)
                     : reason === "size" ? (actual ? t("Sai kích thước", "Wrong size") : t("Thiếu kích thước", "Size unavailable")) + " · " + (actual ?? "—") + " / " + required
-                    : reason === "finish" ? t("Không đúng màu bắt buộc", "Required finish mismatch")
-                    : reason === "price" ? t("Không rẻ hơn", "No saving")
+                    : reason === "finish" ? t("Không đúng màu yêu cầu", "Different from the requested finish")
+                    : reason === "price" ? t("Không rẻ hơn", "No price reduction")
                     : t("Đủ hàng và trong ngân sách", "In stock and within budget")}</span>
                 </li>)}</ul>
             </>}

@@ -73,13 +73,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           </div>
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
         </div>
-        {params.notice === "date" && <p role="alert">{t("Ngày không hợp lệ hoặc ở tương lai. Đang xem tuần gần nhất.", "Invalid or future date. Showing the latest week.")}</p>}
+        {params.notice === "date" && <p role="alert">{t("Ngày đã chọn không hợp lệ hoặc sau hôm nay. Đang xem tuần gần nhất.", "Invalid or future date. Showing the latest week.")}</p>}
         <form className="market-week" action="/admin">
           <input type="hidden" name="lang" value={lang} />
           <input type="hidden" name="theme" value={theme} />
-          <label htmlFor="week-end">{t("Ngày cuối tuần báo cáo", "Week ending")}</label>
+          <label htmlFor="week-end">{t("Ngày kết thúc tuần báo cáo", "Week ending")}</label>
           <input id="week-end" type="date" name="end" key={report.end} defaultValue={report.end} max={report.today} required />
-          <label><input type="checkbox" name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn Stripe thử nghiệm khỏi doanh thu", "Exclude Stripe tests from sales")}</label>
+          <label><input type="checkbox" name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn thanh toán thử qua Stripe khỏi doanh thu", "Exclude Stripe test orders from sales")}</label>
           <button className="dir-g-button">{t("Xem tuần", "View week")}</button>
           <a className="market-evidence-link" href={latest + "&end=" + report.today}>{t("Hôm nay", "Today")}</a>
           {report.selected
@@ -102,18 +102,18 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <section className="dir-g-panel market-balance">
             <h2>{t("Doanh thu", "Gross sales")}</h2>
             <strong>{money(days.reduce((n, d) => n + d.amount, 0))}</strong>
-            <p>{exclude ? t("Đã loại đơn Stripe thử nghiệm", "Stripe test orders excluded") : t("Gồm đơn Stripe thử nghiệm", "Stripe test orders included")} · {number(report.tests.count)} · {money(report.tests.amount)}</p>
+            <p>{exclude ? t("Đã loại đơn thanh toán thử qua Stripe", "Stripe test orders excluded") : t("Gồm đơn thanh toán thử qua Stripe", "Stripe test orders included")} · {number(report.tests.count)} · {money(report.tests.amount)}</p>
             <hr />
             <h2>{t("Đang giữ hàng", "Reserved")} · {number(held)}</h2>
             <b>{money(days.reduce((n, d) => n + d.reserved, 0))}</b>
             <p>{t("Không tính vào doanh thu đã thanh toán", "Excluded from paid sales")}</p>
           </section>
         </div>
-        <p>{t("Tính theo ngày đặt hàng (UTC+7) và trạng thái hiện tại. Hủy sau đó làm giảm số đơn giữ của tuần đặt hàng. Hoàn tiền ngoài hệ thống không làm giảm doanh thu gộp.",
-          "Orders use creation date (UTC+7) and current status. Later cancellations remove holds from the original week. External refunds do not reduce gross sales.")}</p>
+        <p>{t("Báo cáo dùng ngày đặt hàng (UTC+7) và trạng thái hiện tại. Nếu khách hủy sau đó, số đơn đang giữ của tuần đặt hàng sẽ giảm. Hoàn tiền ngoài hệ thống không làm giảm doanh thu gộp.",
+          "We group orders by the date placed (UTC+7) and use their current status. Later cancellations reduce the reservation count for the original week. External refunds do not reduce gross sales.")}</p>
         <Evidence en={en} />
-        <p>{t("Xóa thủ công tài khoản chỉ xóa hồ sơ và phiên. Đơn, giỏ, cảnh, lịch sử AI và ảnh JPEG riêng tư vẫn còn. Ảnh không tự hết hạn. Khôi phục cần cả bản sao MongoDB và thư mục ảnh cùng thời điểm.",
-          "Manual account deletion removes only the profile and session. Orders, carts, scenes, AI history and private JPEGs remain. Photos never expire automatically. Restore requires matching database and photo backups.")}</p>
+        <p>{t("Khi xóa tài khoản thủ công, chỉ hồ sơ và phiên đăng nhập bị xóa. Đơn hàng, giỏ hàng, thông tin góc bàn, lịch sử dùng AI và ảnh JPEG riêng tư vẫn còn. Hệ thống không tự xóa ảnh. Để khôi phục, cần bản sao lưu MongoDB và thư mục ảnh từ cùng thời điểm.",
+          "Deleting an account manually removes only the profile and sign-in session. Orders, carts, saved desk details, AI usage history and private JPEG photos remain. Photos have no automatic expiry. To restore them, use database and photo backups from the same time.")}</p>
         <div className="market-grid">
           <section className="dir-g-panel">
             <h2>{t("Sản phẩm bán chạy", "Best sellers")}</h2>
@@ -138,7 +138,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             <h2>{t("Chi phí AI ước tính", "Estimated AI spend")}</h2>
             <b>USD {costs.reduce((n, c) => n + c.cost, 0).toFixed(4)}</b>
           </div>
-          <p>{t("Ghi nhận các yêu cầu Claude và Vertex, kể cả lập chỉ mục. Chỉ ước tính chi phí khi có số token. Số lượt thiếu dữ liệu", "Claude and Vertex requests include indexing. Estimates use reported tokens only. Requests without token counts")} · {number(costs.reduce((n, c) => n + c.unmetered, 0))}</p>
+          <p>{t("Hệ thống ghi nhận các yêu cầu gửi đến Claude và Vertex, kể cả khi lập chỉ mục. Chi phí chỉ tính những lượt có số liệu sử dụng. Số lượt thiếu số liệu", "We record requests to Claude and Vertex, including indexing. Estimates cover only requests with reported usage. Requests missing usage data")} · {number(costs.reduce((n, c) => n + c.unmetered, 0))}</p>
           {!costs.length && <p>{empty}</p>}
           {costs.map(({ _id, cost, count }) => <div className="market-line" key={JSON.stringify(_id)}>
             <div>{short(_id.day)} · {operations[_id.operation]}<small>{_id.model}</small></div>

@@ -64,7 +64,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const footer = cart ? <form action={checkout} className="purchase-reserve">
     <div className="purchase-reserve-total">
       <strong>{total}</strong>
-      <small>{stripeReady ? t("Thanh toán thử", "Test payment") : t(`Giữ ${holdTime}`, `${holdTime} hold`)}</small>
+      <small>{stripeReady ? t("Thanh toán thử", "Test checkout") : t(`Giữ ${holdTime}`, `${holdTime} hold`)}</small>
     </div>
     {checkoutButton}
   </form> : undefined;
@@ -80,7 +80,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           <h2>{t("Tổng cộng", "Total")}</h2>
           <strong>{total}</strong>
           {blocked ? <p role="alert">{t("Bỏ món không còn bán hoặc giảm số lượng trước khi đặt hàng.",
-            "Remove unavailable items or reduce quantities before checkout.")}</p> : <p>{stripeReady ? stripeNotice[en ? 1 : 0] + " " + t(`Giữ hàng trong ${holdTime} kể từ khi bắt đầu thanh toán.`, `Stock is held for ${holdTime} from checkout.`)
+            "Remove unavailable items or reduce quantities before checkout.")}</p> : <p>{stripeReady ? stripeNotice[en ? 1 : 0] + " " + t(`Giữ hàng trong ${holdTime} kể từ khi bắt đầu thanh toán.`, `We reserve your items for ${holdTime} from checkout.`)
             : t(`Giữ hàng ${holdTime} · Chưa cần thanh toán`, `Reserve for ${holdTime} · No payment required`)}</p>}
           <p>{t("Mỗi thay đổi sẽ cập nhật giá của cả giỏ hàng.", "Prices update whenever you change your cart.")}</p>
           <form action={checkout} className="purchase-checkout">{checkoutButton}</form>

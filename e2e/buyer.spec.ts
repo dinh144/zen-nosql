@@ -2,10 +2,11 @@ import { test, expect, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { createHash } from "node:crypto";
 import { MongoClient } from "mongodb";
+import { db as appDb } from "../lib/db.ts";
 import type { Cart, Product, User } from "../lib/model";
 
 const client = new MongoClient(process.env.MONGODB_URI!);
-const db = client.db("goc");
+const db = client.db(appDb.databaseName);
 const users = db.collection<User>("users");
 const carts = db.collection<Cart>("carts");
 const buyer = crypto.randomUUID();
@@ -177,7 +178,7 @@ test("private recent orders include seeded receipts and support live reservation
     await expect(page.getByText(/Giữ đến/)).toBeVisible();
     await expect(page.locator(".purchase-line")).toContainText("Đèn bàn · " + sku);
     await expect(page.locator(".purchase-line")).not.toContainText(id);
-    await expect(page.getByText(/Hết hạn, hệ thống tự động trả hàng về kho/)).toBeVisible();
+    await expect(page.getByText(/Khi hết hạn giữ hàng, hệ thống tự động trả các món chưa thanh toán về kho/)).toBeVisible();
     await capture(page, "/orders/" + id, "receipt");
     await page.getByRole("button", { name: "Hủy giữ hàng" }).click();
     await expect(page.getByRole("status")).toContainText("Đã hủy");

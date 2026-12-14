@@ -222,9 +222,9 @@ for (const lang of ["vi", "en"]) {
     await page.locator(".studio-proposal-details > summary").click();
     await page.locator(".studio-reasons").click();
     const solver = page.locator(".studio-solver");
-    await expect(solver).toContainText(t("Tìm chính xác", "Exact search"));
+    await expect(solver).toContainText(t("Đã kiểm tra mọi cách phối", "Checked every combination"));
     await expect(solver.locator("li").first()).toBeVisible();
-    await expect(solver).toContainText(t("Không đúng màu bắt buộc", "Required finish mismatch"));
+    await expect(solver).toContainText(t("Không đúng màu yêu cầu", "Different from the requested finish"));
     if (process.env.ZEN_DISCOVERY_SHOTS)
       await solver.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/decision-" + lang + ".png" });
     await page.keyboard.press("Escape");
@@ -315,12 +315,12 @@ for (const lang of ["vi", "en"]) {
       await page.reload();
       await prompt(en ? "Give the set a minimalist black theme" :
         "Phối lại góc làm việc theo tông tối giản màu đen, giữ nguyên món đã ghim.");
-      const trigger = page.getByRole("button", { name: en ? /Other candidates/ : /Các phương án khác/ });
+      const trigger = page.getByRole("button", { name: en ? /Other options/ : /Các phương án khác/ });
       await expect(trigger).toBeInViewport({ timeout: 25000 });
       await trigger.click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.locator("li").first()).toBeInViewport();
-      await expect(dialog).toContainText(en ? "Exact search" : "Tìm chính xác");
+      await expect(dialog).toContainText(en ? "Checked every combination" : "Đã kiểm tra mọi cách phối");
       const result = await dialog.innerText();
       console.log(lang, width, result.split("\n").slice(0, 5).join(" "));
       if (first) expect(result).toBe(first);

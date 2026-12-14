@@ -99,7 +99,7 @@ export default function Bag({
         {stripeNotice[lang]}
         {data && "revision" in data && estimate && " " + t(
           `Nếu thanh toán ngay, hàng sẽ được giữ trong ${holdDuration / 60000} phút, đến khoảng ${localTime(estimate, false)}.`,
-          `Check out now for a ${holdDuration / 60000}-minute stock hold, until about ${localTime(estimate, true)}.`,
+          `Start checkout now to reserve your items for ${holdDuration / 60000} minutes, until about ${localTime(estimate, true)}.`,
         )}
       </p>
       <button className={primary ? "buy" : "link"} disabled={pending} onClick={() => checkout(id)}>

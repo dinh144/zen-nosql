@@ -1,20 +1,8 @@
 import { products, client } from "./db.ts";
 import { adc, embed } from "./embed.ts";
+import { ensureCatalogueIndexes } from "./catalogue-indexes.ts";
 try {
-  const existing = await products.listSearchIndexes().toArray();
-  if (!existing.some((x) => x.name === "words"))
-    await products.createSearchIndex({
-      name: "words",
-      definition: {
-        mappings: {
-          dynamic: false,
-          fields: {
-            category: { type: "token" },
-            description: { type: "string" },
-          },
-        },
-      },
-    });
+  await ensureCatalogueIndexes(products);
   const groups = new Map<string, string[]>();
   for await (const p of products.find({ embedding: { $exists: false } })) {
     const text = p.description;
@@ -31,22 +19,6 @@ try {
       );
     }
   }
-  if (!existing.some((x) => x.name === "visual"))
-    await products.createSearchIndex({
-      name: "visual",
-      type: "vectorSearch",
-      definition: {
-        fields: [
-          {
-            type: "vector",
-            path: "embedding",
-            numDimensions: 256,
-            similarity: "cosine",
-          },
-          { type: "filter", path: "category" },
-        ],
-      },
-    });
   console.log(
     "Embedded",
     groups.size,
