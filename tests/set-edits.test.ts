@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { swapOffer } from "../lib/set-edits";
-import type { Offer } from "../lib/match";
+import type { Offer, SetSlot } from "../lib/match";
+import { searchEvidence } from "../lib/search";
 
 const { findProducts, findStock, planner, quota, retrieve, current, findScene, example } = vi.hoisted(() => ({
   current: vi.fn(),
@@ -17,12 +18,15 @@ vi.mock("../lib/db", () => ({
   products: { find: findProducts },
   inventory: { find: findStock },
 }));
-vi.mock("../lib/search", () => ({ example, retrieve }));
+vi.mock("../lib/search", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../lib/search")>(), example, retrieve,
+  finishPalettes: vi.fn(async () => new Map([["lamp", ["Cam đất", "Trắng sữa"]], ["stand", ["Gỗ óc chó", "Gỗ sồi"]]])),
+}));
 vi.mock("../lib/auth", () => ({ current }));
 vi.mock("../lib/ai-usage", () => ({ aiUsageAllowed: quota }));
 vi.mock("../lib/set-intent-provider", () => ({ planSetEdit: planner }));
 import { parseSetIntent } from "../lib/set-intent";
-import { editSetInline, editSetText } from "../app/set-actions";
+import { checkTextPreview, editSetInline, editSetText } from "../app/set-actions";
 
 const offer = (sku: string, price: number, available = 1): Offer => ({
   sku, price, available, category: "lamp", seller: "seller", image: "/lamp.webp",
@@ -129,8 +133,8 @@ test("combined command adds a stocked category and observes the lower budget", a
     { tool: "set_budget", budget: 1200000 },
     { tool: "add_category", category: "plant" },
   ]);
-  retrieve.mockImplementation(async ([slot]) => ({
-    groups: [{ ...slot, offers: slot.category === "plant" ? [plant] : [warmer] }],
+  retrieve.mockImplementation(async (slots: SetSlot[]) => ({
+    groups: slots.map(slot => ({ ...slot, offers: slot.category === "plant" ? [plant] : [warmer] })),
   }));
   vi.stubEnv("ZEN_TEXT_EDITS", "1");
   try {
@@ -138,14 +142,87 @@ test("combined command adds a stocked category and observes the lower budget", a
       selected: ["fixed", "old"], pinned: [true, false], candidates: [["fixed"], ["old"]] };
     const result = await editSetText(input);
     expect(result?.budget).toBe(1200000);
+    expect(result?.previous).toHaveLength(2);
+    expect(result?.next[2].evidence?.finish).toBeUndefined();
     expect(result?.next.map(({ sku, price }) => ({ sku, price }))).toEqual([
       { sku: "fixed", price: 600000 }, { sku: "warmer", price: 350000 }, { sku: "plant", price: 200000 },
     ]);
-    retrieve.mockImplementation(async ([slot]) => ({
-      groups: [{ ...slot, offers: slot.category === "plant" ? [{ ...plant, price: 300000 }] : [warmer] }],
+    retrieve.mockImplementation(async (slots: SetSlot[]) => ({
+      groups: slots.map(slot => ({ ...slot, offers: slot.category === "plant" ? [{ ...plant, price: 300000 }] : [warmer] })),
     }));
     expect(await editSetText(input)).toBeNull();
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+test("style parser binds a finish to the available palette and rejects pinned, duplicate and forged targets", () => {
+  const slot = { category: "lamp" as const, cue: "", pinned: false, finishes: ["Trắng sữa"] };
+  const finish = { tool: "finish", slot: 1, finish: 1, required: true };
+  const parse = (commands: unknown[], pinned = false) =>
+    parseSetIntent({ commands }, 5000000, [{ ...slot, pinned }]);
+  expect(parse([])).toEqual([]);
+  expect(parse([finish])).toEqual([finish]);
+  expect(parse([finish], true)).toBeNull();
+  expect(parse([finish, { tool: "keep", slot: 1 }])).toBeNull();
+  expect(parse([{ ...finish, slot: 2 }])).toBeNull();
+  expect(parse([{ ...finish, finish: 2 }])).toBeNull();
+  expect(parse([{ ...finish, price: 1 }])).toBeNull();
+});
+
+test("whole-desk targets are batched, preserve pins and reject wrong-finish backfill", async () => {
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    current.mockResolvedValue({ _id: "buyer" });
+    const lamp = { ...offer("lamp", 700000), evidence: { finish: "Cam đất" } };
+    const stand = { ...offer("stand", 650000), category: "stand" as const, evidence: { finish: "Gỗ óc chó" } };
+    const pin = { ...offer("pin", 900000), category: "keyboard" as const };
+    const white = { ...offer("white", 300000), evidence: { finish: "Trắng sữa", source: "hybrid" as const, words: 2, visual: 1 } };
+    const oak = { ...stand, sku: "oak", price: 500000, evidence: { finish: "Gỗ sồi" } };
+    const cheap = { ...offer("cheap", 100000), evidence: { finish: "Cam đất", source: "backfill" as const } };
+    let records = [lamp, stand, pin, white, oak];
+    findProducts.mockReturnValue({ toArray: async () => records.map(({ evidence, sku, price, ...item }) =>
+      ({ ...item, attributes: { finish: evidence?.finish }, images: [item.image], variants: [{ sku, price }] })) });
+    findStock.mockReturnValue({ toArray: async () => records.map(({ sku, available }) => ({ _id: sku, available })) });
+    planner.mockResolvedValue([
+      { tool: "finish", slot: 1, finish: 2, required: true },
+      { tool: "finish", slot: 2, finish: 2, required: false },
+      { tool: "set_budget", budget: 2500000 },
+    ]);
+    retrieve.mockClear();
+    retrieve.mockImplementation(async (slots: SetSlot[]) => ({ groups: slots.map(slot => ({
+      ...slot, offers: slot.category === "lamp" ? [cheap, white] : [oak],
+    })) }));
+    const input = { request: "warmer and lighter", sceneId: null, budget: 3000000,
+      selected: ["lamp", "stand", "pin"], pinned: [false, false, true],
+      candidates: [["lamp"], ["stand"], ["pin"]] };
+    const result = await editSetText(input);
+    expect(retrieve).toHaveBeenCalledTimes(1);
+    expect(result?.next.map(item => item.sku)).toEqual(["white", "oak", "pin"]);
+    expect(result?.next[0].evidence).toMatchObject({ words: 2, visual: 1 });
+    expect(result?.groups[0].offers.map(item => item.sku)).not.toContain("cheap");
+    const revised = await editSetText(input, { targets: [{ slot: 1, finish: null, required: false },
+      { slot: 2, finish: "Gỗ sồi", required: true }], budget: 2500000, otherCommands: [] });
+    expect(revised?.next.map(item => item.sku)).toEqual(["lamp", "oak", "pin"]);
+
+    const apply = { ...input, next: result!.next, limit: 2500000 };
+    expect(await checkTextPreview(apply)).toBe(true);
+    records = records.map(item => item.sku === "white" ? { ...item, price: 350000 } : item);
+    expect(await checkTextPreview(apply)).toBe(false);
+    expect(await checkTextPreview({ ...apply, next: [oak, oak, pin] })).toBe(false);
+    retrieve.mockRejectedValue(new Error("timeout"));
+    await expect(editSetText(input)).rejects.toThrow("timeout");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test("search evidence carries actual rank details and distinguishes lexical and direct lookup", () => {
+  const row = { _id: "id", category: "lamp" as const, seller: "s", name: "Lamp",
+    description: "", attributes: { finish: "Trắng sữa" }, images: [], variants: [] };
+  expect(searchEvidence({ ...row, source: "hybrid", details: { details: [
+    { inputPipelineName: "words", rank: 3 }, { inputPipelineName: "visual", rank: "NA" },
+  ] } })).toEqual({ finish: "Trắng sữa", feature: "shade", source: "hybrid", words: 3 });
+  expect(searchEvidence({ ...row, source: "lexical", lexicalRank: 9 })).toMatchObject({ words: 9, source: "lexical" });
+  expect(searchEvidence({ ...row, source: "backfill" })).not.toHaveProperty("words");
 });

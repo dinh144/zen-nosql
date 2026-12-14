@@ -495,3 +495,34 @@
   .studio-g > header .tools button { width: 30px; min-width: 30px; min-height: 32px; }
   .studio-g > header .studio-g-catalogue-link { padding-inline: 5px; }
 }
+
+.studio-g .desk-plan {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  margin-block: 10px;
+  border: 1px solid var(--g-rule);
+  border-radius: 10px;
+  background: var(--g-raised);
+}
+.studio-g .desk-plan h3 { margin: 0; font-size: 15px; }
+.studio-g .desk-plan label { display: grid; gap: 3px; font-size: 13px; }
+.studio-g .desk-plan select {
+  width: 100%;
+  min-height: 34px;
+  border: 1px solid var(--g-line);
+  border-radius: 6px;
+  background: var(--g-surface);
+  color: var(--g-ink);
+}
+.studio-g .desk-plan .desk-plan-required { display: flex; align-items: center; gap: 6px; margin-block: 3px; }
+.studio-g .desk-plan .desk-plan-required input { width: auto; min-height: 0; margin: 0; }
+.studio-g .desk-plan .link { justify-self: start; }
+.studio-g .studio-g-changes .desk-plan-evidence { grid-column: 1 / -1; }
+.studio-g .desk-plan-evidence summary { min-height: 32px; padding-block: 5px; }
+.studio-g .desk-plan-evidence dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 8px; }
+.studio-g .desk-plan-evidence dd { margin: 0; color: var(--g-ink); }
+.app.studio-g .board .studio-g-assistant:has(.desk-plan) { max-height: min(64svh, 650px); }
+@media (max-width: 900px) {
+  .app.studio-g .board .studio-g-assistant:has(.desk-plan) { max-height: none; }
+}

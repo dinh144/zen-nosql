@@ -3,6 +3,8 @@ import { categories, type Category } from "./model.ts";
 export type SetCommand =
   | { tool: "swap"; slot: number; mode: "cheaper" | "replace" }
   | { tool: "search"; slot: number; query: string }
+  | { tool: "finish"; slot: number; finish: number; required: boolean }
+  | { tool: "keep"; slot: number }
   | { tool: "set_budget"; budget: number }
   | { tool: "add_category"; category: Category };
 
@@ -23,6 +25,8 @@ export const setIntentSchema = {
       items: { anyOf: [
         tool("swap", { slot: { type: "integer" }, mode: { enum: ["cheaper", "replace"] } }),
         tool("search", { slot: { type: "integer" }, query: { type: "string" } }),
+        tool("finish", { slot: { type: "integer" }, finish: { type: "integer" }, required: { type: "boolean" } }),
+        tool("keep", { slot: { type: "integer" } }),
         tool("set_budget", { budget: { type: "integer" } }),
         tool("add_category", { category: { enum: categories } }),
       ] },
@@ -30,15 +34,19 @@ export const setIntentSchema = {
   },
 };
 
-export function parseSetIntent(raw: unknown, maxBudget: number) {
+export type PlanningSlot = { category: Category; pinned: boolean; cue: string; currentFinish?: string; finishes: string[] };
+export type DeskTarget = { slot: number; finish: string | null; required: boolean };
+
+export function parseSetIntent(raw: unknown, maxBudget: number, slots?: PlanningSlot[]) {
   if (!raw || typeof raw !== "object" || !("commands" in raw) || Object.keys(raw).length !== 1 ||
-      !Array.isArray(raw.commands) || raw.commands.length > 4) return null;
+      !Array.isArray(raw.commands) || raw.commands.length > 5) return null;
   const commands: SetCommand[] = [];
   const seen = new Set<string>();
   for (const entry of raw.commands) {
     if (!entry || typeof entry !== "object") return null;
     const keys = Object.keys(entry).length;
     const slot = Number.isInteger(entry.slot) && entry.slot >= 1 && entry.slot <= 8;
+    if (slot && slots && (!slots[entry.slot - 1] || slots[entry.slot - 1].pinned)) return null;
     const id = slot ? "slot:" + entry.slot : entry.tool;
     if (seen.has(id)) return null;
     seen.add(id);
@@ -51,6 +59,15 @@ export function parseSetIntent(raw: unknown, maxBudget: number) {
         if (keys !== 3 || !slot || typeof entry.query !== "string" || !entry.query.trim() ||
             entry.query.length > 80 || !/^[\p{L}\p{M} -]+$/u.test(entry.query.trim())) return null;
         commands.push({ tool: "search", slot: entry.slot, query: entry.query.trim() });
+        break;
+      case "finish":
+        if (keys !== 4 || !slot || !Number.isInteger(entry.finish) ||
+            !slots?.[entry.slot - 1]?.finishes[entry.finish - 1] || typeof entry.required !== "boolean") return null;
+        commands.push({ tool: "finish", slot: entry.slot, finish: entry.finish, required: entry.required });
+        break;
+      case "keep":
+        if (keys !== 2 || !slot) return null;
+        commands.push({ tool: "keep", slot: entry.slot });
         break;
       case "set_budget":
         if (keys !== 2 || !Number.isSafeInteger(entry.budget) || entry.budget < 1000000 ||
@@ -65,5 +82,5 @@ export function parseSetIntent(raw: unknown, maxBudget: number) {
         return null;
     }
   }
-  return commands;
+  return commands.filter(command => command.tool !== "set_budget").length > 4 ? null : commands;
 }
