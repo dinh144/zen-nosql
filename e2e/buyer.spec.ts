@@ -74,3 +74,51 @@ test("buyer cart is private, priced by shop and stable on refresh", async ({ pag
   await page.goto("/paid?id=invalid");
   await expect(page).toHaveURL(/payment=unverified/);
 });
+
+test("private recent orders include seeded receipts and support live reservation release", async ({ page }) => {
+  const orders = db.collection<import("../lib/model").Order>("orders");
+  const stock = db.collection<import("../lib/model").Stock>("inventory");
+  const products = db.collection<Product>("products");
+  const id = crypto.randomUUID();
+  const foreign = crypto.randomUUID();
+  const seedId = "O" + Date.now().toString().slice(-11);
+  const product = (await products.findOne({ _id: "P0" }))!;
+  const line = { sku: id, name: product.name, category: product.category, seller: product.seller,
+    image: product.images[0], price: product.variants[0].price, qty: 2 };
+  try {
+    await login(page);
+    await page.goto("/orders");
+    await expect(page.getByText("Bạn chưa có đơn hàng.")).toBeVisible();
+    await products.insertOne({ ...product, _id: id, variants: [{ sku: id, price: line.price }] });
+    await stock.insertOne({ _id: id, available: 5, held: 0 });
+    await orders.insertMany([seedId, foreign].map((_id, index) => ({
+      _id, buyer: index ? foreign : buyer, state: "shipped", created: new Date(Date.now() - 86400000),
+      lines: [line], total: line.price * 2, stripeSession: "privateSession",
+    })));
+    await page.goto("/orders/" + foreign);
+    await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+    await carts.replaceOne({ _id: buyer }, { revision: id, lines: [line] }, { upsert: true });
+    await page.goto("/cart");
+    await page.getByRole("button", { name: "Giữ hàng ngay" }).click();
+    await expect(page).toHaveURL(new RegExp("/orders/" + id));
+    await expect(page.getByText("Hiện còn · 3")).toBeVisible();
+    await capture(page, "/orders", "orders");
+    await expect(page.locator(".purchase-order")).toHaveCount(2);
+    await page.locator(".purchase-order").last().press("Enter");
+    await expect(page.getByRole("status")).toContainText("Đã gửi hàng");
+    expect(await page.content()).not.toContain("privateSession");
+    await page.getByRole("link", { name: "Về danh sách đơn hàng" }).click();
+    await page.locator(".purchase-order").first().click();
+    await expect(page.getByText(/Giữ đến/)).toBeVisible();
+    await capture(page, "/orders/" + id, "receipt");
+    await page.getByRole("button", { name: "Hủy giữ hàng" }).click();
+    await expect(page.getByRole("status")).toContainText("Đã hủy");
+    await page.getByRole("link", { name: "Kiểm tra lại tình trạng hàng" }).click();
+    await expect(page.getByText("Hiện còn · 5")).toBeVisible();
+    expect(await stock.findOne({ _id: id })).toMatchObject({ available: 5, held: 0 });
+  } finally {
+    await orders.deleteMany({ _id: { $in: [id, seedId, foreign] } });
+    await stock.deleteOne({ _id: id });
+    await products.deleteOne({ _id: id });
+  }
+});
