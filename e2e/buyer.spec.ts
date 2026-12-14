@@ -61,6 +61,7 @@ test("buyer cart is private, priced by shop and stable on refresh", async ({ pag
   await expect(page.locator(".purchase-line")).toHaveCount(4);
   await page.getByRole("link", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Cart", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "VI", exact: true })).toBeFocused();
   await carts.updateOne({ _id: buyer }, { $set: { revision: crypto.randomUUID() } });
   await page.getByRole("button", { name: "Reserve this set" }).press("Enter");
   await expect(page.locator(".purchase-alert")).toBeVisible();
