@@ -76,3 +76,5 @@
 .shop summary { padding-block: 12px; }
 .shop summary > strong, .shop summary > span strong { color: var(--g-ink); }
 .shop a.shop-link { display: inline-grid; align-content: center; min-height: 44px; }
+
+.shop-stock-guide { color: var(--g-muted); font-size: 14px; margin-bottom: 12px; }

@@ -24,8 +24,9 @@ export function BuyerPage({ params, path, title, children }: {
   );
 }
 
-export async function PurchaseLines({ lines, en, stock, edit }: {
+export async function PurchaseLines({ lines, en, stock, edit, held }: {
   lines: Line[]; en: boolean; stock?: Map<string, number>;
+  held?: boolean;
   edit?: (sku: string, ...args: Parameters<QuantityAction>) => ReturnType<QuantityAction>;
 }) {
   const groups = await linesByShop(lines);
@@ -46,9 +47,13 @@ export async function PurchaseLines({ lines, en, stock, edit }: {
             <b>{money(line.price * line.qty)}</b>
           </div>
           {stock && <div className="purchase-stock">
-            <small>{stock.has(line.sku)
-              ? (en ? "In stock" : "Hiện còn") + " · " + stock.get(line.sku)!.toLocaleString(en ? "en-GB" : "vi-VN")
-              : (en ? "Stock unknown" : "Chưa rõ số lượng")}</small>
+            <div className="purchase-stock-counts">
+              {held && <small>{en ? "Held for you" : "Đã giữ cho bạn"} · {line.qty.toLocaleString(en ? "en-GB" : "vi-VN")}</small>}
+              <small>{stock.has(line.sku)
+                ? (edit ? (en ? "Available to buy" : "Có thể mua") : (en ? "Available outside this order" : "Còn bán ngoài đơn")) +
+                  " · " + stock.get(line.sku)!.toLocaleString(en ? "en-GB" : "vi-VN")
+                : (en ? "Available stock unknown" : "Chưa rõ số lượng có thể mua")}</small>
+            </div>
             {edit && (stock.get(line.sku) ?? 0) < line.qty && <strong>
               {stock.get(line.sku) ? (en ? "Not enough stock" : "Không đủ hàng") : (en ? "Unavailable" : "Không còn hàng")}
             </strong>}

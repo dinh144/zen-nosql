@@ -102,6 +102,14 @@ test("buyer cart is private, priced by shop and stable on refresh", async ({ pag
   await expect(announcement).toContainText("đã cập nhật số lượng thành 2");
   await expect(announcement).toContainText(await page.locator(".purchase-cart-summary > strong").innerText());
   await expect.poll(async () => (await carts.findOne({ _id: buyer }))?.lines[0].qty).toBe(2);
+  const updated = (await carts.findOne({ _id: buyer }))!;
+  const total = updated.lines.reduce((amount, line) => amount + line.price * line.qty, 0);
+  await expect(announcement).toContainText(total.toLocaleString("vi-VN"));
+  await expect(page.locator(".purchase-reserve-total")).toContainText(total.toLocaleString("vi-VN"));
+  await expect(page.locator(".purchase-reserve-total")).toContainText("45 phút");
+  await carts.updateOne({ _id: buyer }, { $set: { revision: crypto.randomUUID() } });
+  await first.getByRole("button", { name: "Cập nhật" }).click();
+  await expect(first.getByText("Chưa cập nhật được món này.", { exact: false })).toBeVisible();
   await first.getByRole("button", { name: "Bỏ món" }).click();
   await expect(page.locator(".purchase-item")).toHaveCount(3);
   await page.getByRole("link", { name: "EN", exact: true }).click();
@@ -142,7 +150,8 @@ test("private recent orders include seeded receipts and support live reservation
     await page.goto("/cart");
     await page.getByRole("button", { name: "Giữ hàng ngay" }).click();
     await expect(page).toHaveURL(new RegExp("/orders/" + id));
-    await expect(page.getByText("Hiện còn · 3")).toBeVisible();
+    await expect(page.getByText("Đã giữ cho bạn · 2")).toBeVisible();
+    await expect(page.getByText("Còn bán ngoài đơn · 3")).toBeVisible();
     await capture(page, "/orders", "orders");
     await expect(page.locator(".purchase-order")).toHaveCount(2);
     await page.locator(".purchase-order").last().press("Enter");
@@ -158,7 +167,8 @@ test("private recent orders include seeded receipts and support live reservation
     await page.getByRole("button", { name: "Hủy giữ hàng" }).click();
     await expect(page.getByRole("status")).toContainText("Đã hủy");
     await page.getByRole("link", { name: "Kiểm tra lại tình trạng hàng" }).click();
-    await expect(page.getByText("Hiện còn · 5")).toBeVisible();
+    await expect(page.getByText("Còn bán ngoài đơn · 5")).toBeVisible();
+    await expect(page.getByText("Đã giữ cho bạn · 2")).toHaveCount(0);
     expect(await stock.findOne({ _id: sku })).toMatchObject({ available: 5, held: 0 });
   } finally {
     await orders.deleteMany({ _id: { $in: [id, seedId, foreign] } });

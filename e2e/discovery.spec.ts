@@ -14,10 +14,22 @@ async function checkViews(page: Page, path: string, name: string) {
       await expect(page.locator("main.dir-g")).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      if (name === "catalogue" && width === 390) {
+        const first = page.locator(".browse-card").first();
+        for (const part of [".browse-heading", ".browse-shop", ".browse-price b"]) {
+          await expect(first.locator(part)).toBeInViewport();
+        }
+        await expect(page.getByRole("button", { name: "Đăng nhập", exact: true })).not.toBeInViewport();
+      }
       if (name === "compare") {
         const prices = page.locator(".offer-grid article strong");
         await expect(prices).toHaveCount(2);
         await expect(prices.last()).toBeInViewport();
+        const actions = page.getByRole("link", { name: /^Phối trong Studio · G[04]$/ });
+        await expect(actions).toHaveCount(2);
+        expect((await actions.nth(0).boundingBox())!.y).toBe((await actions.nth(1).boundingBox())!.y);
+        await expect(actions.nth(0)).toHaveAttribute("href", /offer=G0(?:&|$)/);
+        await expect(actions.nth(1)).toHaveAttribute("href", /offer=G4(?:&|$)/);
       }
       const violations = (await new AxeBuilder({ page }).analyze()).violations;
       expect(violations.map((v) => [v.id, v.nodes[0]?.target])).toEqual([]);
