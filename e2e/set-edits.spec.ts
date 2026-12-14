@@ -81,6 +81,7 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
     await expect(signIn).toHaveCount(0);
     return;
   }
+  test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires the local Haiku fixture");
   await signIn.click();
   await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
