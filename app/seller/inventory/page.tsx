@@ -20,6 +20,8 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
   const pathname = "/seller/inventory";
   return (
     <Shop context={context} name={data?.name} section="inventory" params={params}>
+      <p className="shop-stock-guide">{t("Có thể bán là lượng hàng còn lại ngoài các đơn đang giữ.",
+        "Available stock is what customers can buy outside existing reservations.")}</p>
       <div className="shop-bar">
         <strong>{data && <>{data.count.toLocaleString("vi-VN")} {t("sản phẩm", data.count === 1 ? "product" : "products")}</>}</strong>
         <form className="shop-search" role="search" action={pathname}>

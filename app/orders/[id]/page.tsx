@@ -62,7 +62,7 @@ export default async function Receipt({ params, searchParams }: {
           <a className="purchase-link" href={self}>{t("Kiểm tra lại tình trạng hàng", "Recheck stock")}</a>
           <Link className="purchase-link" href={{ pathname: "/orders", query }}>{t("Về danh sách đơn hàng", "Back to orders")}</Link>
         </section>
-        <PurchaseLines lines={order.lines} en={en} stock={stock} />
+        <PurchaseLines lines={order.lines} en={en} stock={stock} held={held && !pending} />
       </div>
     </BuyerPage>
   );
