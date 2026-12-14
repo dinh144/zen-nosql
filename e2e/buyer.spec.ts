@@ -81,6 +81,14 @@ test("buyer cart is private, priced by shop and stable on refresh", async ({ pag
   await first.getByRole("spinbutton").fill("2");
   await first.getByRole("button", { name: "Cập nhật" }).click();
   await expect.poll(async () => (await carts.findOne({ _id: buyer }))?.lines[0].qty).toBe(2);
+  const updated = (await carts.findOne({ _id: buyer }))!;
+  const total = updated.lines.reduce((amount, line) => amount + line.price * line.qty, 0);
+  await expect(page.getByRole("status")).toContainText(total.toLocaleString("vi-VN"));
+  await expect(page.locator(".purchase-reserve-total")).toContainText(total.toLocaleString("vi-VN"));
+  await expect(page.locator(".purchase-reserve-total")).toContainText("45 phút");
+  await carts.updateOne({ _id: buyer }, { $set: { revision: crypto.randomUUID() } });
+  await first.getByRole("button", { name: "Cập nhật" }).click();
+  await expect(first.getByText("Chưa cập nhật được món này.", { exact: false })).toBeVisible();
   await first.getByRole("button", { name: "Bỏ món" }).click();
   await expect(page.locator(".purchase-item")).toHaveCount(3);
   await page.getByRole("link", { name: "EN", exact: true }).click();
