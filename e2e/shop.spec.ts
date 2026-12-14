@@ -177,18 +177,34 @@ test("failed photo matching preserves edited labels and offers retry and sample 
   await page.locator("[name=password]").fill(crypto.randomUUID());
   await page.locator("[value=register]").click();
   await expect(page.getByRole("button", { name: "Tài khoản" })).toBeVisible();
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Tải ảnh của bạn", exact: true }).click();
-  await (await chooser).setFiles({ name: "desk.webp", mimeType: "image/webp",
-    buffer: await import("node:fs/promises").then(fs => fs.readFile("public/desk.webp")) });
-  const editor = page.locator(".studio-g-review");
-  const description = editor.getByRole("textbox", { name: "Mô tả" });
-  await description.fill("fixture search outage");
-  await editor.getByRole("button", { name: "Lưu và phối" }).click();
-  await expect(editor.getByRole("alert")).toContainText("Nhãn đã lưu");
-  await expect(description).toHaveValue("fixture search outage");
-  await expect(editor.getByRole("button", { name: "Thử lại" })).toBeVisible();
-  await editor.getByRole("button", { name: "Phối với ảnh mẫu" }).click();
-  await expect(editor).toHaveCount(0);
-  await expect(page.locator(".products .product")).toHaveCount(4);
+  for (const [width, theme] of [[390, "light"], [1440, "light"], [1440, "dark"]] as const) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/?theme=" + theme);
+    await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
+    await expect(page.locator("[data-zen-photo-ready]")).toHaveAttribute("data-zen-photo-ready", "true");
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Tải ảnh của bạn", exact: true }).click();
+    await (await chooser).setFiles({ name: "desk.webp", mimeType: "image/webp",
+      buffer: await import("node:fs/promises").then(fs => fs.readFile("public/desk.webp")) });
+    const editor = page.locator(".studio-g-review");
+    const description = editor.getByRole("textbox", { name: "Mô tả" });
+    await expect(page.getByRole("link", { name: "Kiểm tra nhãn" })).toBeVisible();
+    if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
+      path: process.env.ZEN_DISCOVERY_SHOTS + "/upload-" + width + "-" + theme + ".png",
+    });
+    await description.fill("fixture search outage");
+    await editor.getByRole("button", { name: "Lưu và phối" }).click();
+    await expect(editor.getByRole("alert")).toContainText("Nhãn đã lưu");
+    await expect(description).toHaveValue("fixture search outage");
+    await expect(editor.getByRole("button", { name: "Thử lại" })).toBeVisible();
+    await editor.getByRole("alert").scrollIntoViewIfNeeded();
+    const violations = (await new AxeBuilder({ page }).analyze()).violations;
+    expect(violations.map(violation => [violation.id, violation.nodes[0]?.target])).toEqual([]);
+    if (process.env.ZEN_DISCOVERY_SHOTS) await page.screenshot({
+      path: process.env.ZEN_DISCOVERY_SHOTS + "/search-recovery-" + width + "-" + theme + ".png",
+    });
+    await editor.getByRole("button", { name: "Phối với ảnh mẫu" }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(page.locator(".products .product")).toHaveCount(4);
+  }
 });

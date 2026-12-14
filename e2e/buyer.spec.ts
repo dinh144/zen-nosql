@@ -107,6 +107,7 @@ test("private recent orders include seeded receipts and support live reservation
     await login(page);
     await page.goto("/orders");
     await expect(page.getByText("Bạn chưa có đơn hàng.")).toBeVisible();
+    await capture(page, "/orders", "orders-empty");
     await products.insertOne({ ...product, _id: id, variants: [{ sku, price: line.price }] });
     await stock.insertOne({ _id: sku, available: 5, held: 0 });
     await orders.insertMany([seedId, foreign].map((_id, index) => ({
