@@ -104,41 +104,39 @@ export async function adminReport() {
     costs,
   };
 }
-export async function sellerReport(id: string, page = 0) {
-  const [seller, rows, count, sales] = await Promise.all([
+export async function sellerInventory(id: string, page = 0, sku?: string) {
+  const filter = sku ? { seller: id, "variants.sku": sku } : { seller: id };
+  const [seller, productsPage, count] = await Promise.all([
     sellers.findOne({ _id: id }),
-    products
-      .find({ seller: id }, { projection: { embedding: 0 } })
-      .sort({ _id: 1 })
-      .skip(page * 10)
-      .limit(10)
-      .toArray(),
-    products.countDocuments({ seller: id }),
-    orders
-      .find({ "lines.seller": id })
-      .sort({ created: -1 })
-      .limit(10)
-      .toArray(),
+    products.find(filter, { projection: { embedding: 0 } })
+      .sort({ _id: 1 }).skip(page * 10).limit(10).toArray(),
+    products.countDocuments(filter),
   ]);
-  const stock = await inventory
-    .find({ _id: { $in: rows.flatMap((p) => p.variants.map((v) => v.sku)) } })
-    .toArray();
+  const stock = await inventory.find({
+    _id: { $in: productsPage.flatMap((p) => p.variants.map((v) => v.sku)) },
+  }).toArray();
+  const bySku = new Map(stock.map((item) => [item._id, item]));
+  const rows = productsPage.map((p) => {
+    const variants = p.variants.filter((v) => !sku || v.sku === sku)
+      .map((v) => ({ ...v, stock: bySku.get(v.sku) }));
+    return {
+      ...p, variants,
+      available: variants.reduce((n, v) => n + (v.stock?.available ?? 0), 0),
+    };
+  });
+  return { name: seller?.name, page, count, rows };
+}
+
+export async function sellerReport(id: string, page = 0) {
+  const [catalogue, sales] = await Promise.all([
+    sellerInventory(id, page),
+    orders.find({ "lines.seller": id }).sort({ created: -1 }).limit(10).toArray(),
+  ]);
   return {
     kind: "seller" as const,
-    name: seller?.name,
-    page,
-    count,
-    rows: rows.map((p) => ({
-      ...p,
-      available: p.variants.reduce(
-        (sum, v) => sum + (stock.find((s) => s._id === v.sku)?.available ?? 0),
-        0,
-      ),
-    })),
+    ...catalogue,
     sales: sales.map((o) => ({
-      _id: o._id,
-      created: o.created,
-      state: o.state,
+      _id: o._id, created: o.created, state: o.state,
       lines: o.lines.filter((l) => l.seller === id),
     })),
   };
