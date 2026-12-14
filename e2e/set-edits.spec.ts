@@ -339,3 +339,39 @@ for (const lang of ["vi", "en"]) {
     }
   });
 }
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`rail pin plays only on explicit pinning with motion preference ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion, colorScheme: "dark" });
+    await page.goto("/?lang=en");
+    const pin = page.locator(".products .pin").first();
+    await expect(pin).toHaveAttribute("aria-pressed", "false");
+    await pin.evaluate(button => {
+      const observer = new MutationObserver(records => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (node instanceof SVGSVGElement && node.querySelector("g")) {
+              button.setAttribute("data-plays", String(Number(button.getAttribute("data-plays")) + 1));
+            }
+          }
+        }
+      });
+      observer.observe(button, { childList: true });
+    });
+    await pin.hover();
+    await expect(pin.locator("svg g")).toHaveCount(0);
+    await pin.press("Enter");
+    await expect(pin).toBeFocused();
+    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    if (reducedMotion === "no-preference") {
+      await expect(pin.locator("svg g")).toHaveCSS("transform", /^matrix/);
+    }
+    await expect(pin.locator("svg g")).toHaveCount(0);
+    await expect(pin.locator("svg")).toHaveAttribute("fill", "currentColor");
+    await page.getByRole("slider").press("End");
+    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    await pin.press("Space");
+    await expect(pin).toHaveAttribute("aria-pressed", "false");
+    expect(await pin.getAttribute("data-plays")).toBe(reducedMotion === "reduce" ? null : "1");
+  });
+}
