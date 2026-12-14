@@ -1,19 +1,23 @@
 import { test, expect } from "@playwright/test";
-import { photo, take } from "./session";
+import { take } from "./session";
 
 test("pin, budget, inline edit and free-text edit", () => take("03-edits", "buyer", async (page, click, timed) => {
-  if (!(await page.getByRole("slider").count())) {
-    await photo(page, timed);
-    await click(page.getByRole("button", { name: "Lưu và phối" }));
+  await expect(page.locator("[data-zen-photo-ready=true]")).toHaveCount(1);
+  const sample = page.getByRole("button", { name: "Xem ảnh mẫu" });
+  if (await sample.count()) {
+    await click(sample);
+    await expect(sample).toHaveCount(0);
   }
   const slider = page.getByRole("slider");
   await slider.press("End");
-  const pin = page.locator(".product[data-pinned=true] .pin").first();
-  if (!(await pin.count())) await click(page.locator(".product .pin").first());
+  const headphones = page.locator(".products").getByRole("button", { name: "Ghim Tai nghe", exact: true });
+  await click(headphones);
   await slider.press("PageDown");
   await slider.press("End");
-  await page.waitForTimeout(4500);
-  await click(page.getByRole("button", { name: "Tìm món rẻ hơn" }).first());
+  await expect(page.locator(".products").getByRole("button", { name: "Bỏ ghim Tai nghe", exact: true })).toBeVisible();
+  await page.waitForTimeout(8500);
+  const lamp = page.locator(".product").filter({ hasText: "Đèn bàn Nấm" });
+  await click(lamp.getByRole("button", { name: "Tìm món rẻ hơn" }));
   const apply = page.getByRole("button", { name: "Áp dụng thay đổi" });
   const changed = page.getByRole("list", { name: "Món thay đổi" });
   await expect(apply).toBeVisible();
