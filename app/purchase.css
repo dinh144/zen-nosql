@@ -77,3 +77,6 @@
   }
   .purchase-reserve-total strong { font-size: 17px; }
 }
+
+.purchase-receipt-reference { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.purchase-copy-status:not(:empty) { flex-basis: 100%; color: var(--g-muted); }

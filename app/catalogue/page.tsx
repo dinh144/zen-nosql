@@ -7,6 +7,7 @@ import { qaEnabled } from "../../lib/assistant/qa-contract";
 import { current } from "../../lib/auth";
 import { shopCards, validCategory } from "../../lib/catalogue";
 import { categories, features, labels } from "../../lib/model";
+import CategoryTabs from "./category-tabs";
 import CatalogueQuestion from "./question";
 import CatalogueSignIn from "./sign-in";
 import { CatalogueHeader, type Filters } from "./header";
@@ -58,14 +59,14 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
             <h2 id="browse-title">{t("Sản phẩm trong danh mục", "Catalogue products")}</h2>
             <span>{t("Còn hàng trước · Giá tăng dần trong từng nhóm", "In stock first · Lowest price within each group")}</span>
           </div>
-          <nav id="catalogue-categories" tabIndex={-1} aria-label={t("Loại sản phẩm", "Product categories")}>
+          <CategoryTabs label={t("Loại sản phẩm", "Product categories")}>
             {categories.map((item) => (
               <a key={item} aria-current={item === category ? "page" : undefined}
                 href={"/catalogue?" + new URLSearchParams({ ...query, category: item }) + "#browse"}>
                 {labels[item][vi ? 0 : 1]}
               </a>
             ))}
-          </nav>
+          </CategoryTabs>
           {account?.role === "buyer" && <a className="dir-g-button browse-question-link" href="#catalogue-question">
             {t("Hỏi về loại sản phẩm này", "Ask about this category")}
           </a>}
