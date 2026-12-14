@@ -1,5 +1,4 @@
 import { products, client } from "./db.ts";
-import { labels } from "./model.ts";
 import { adc, embed } from "./embed.ts";
 try {
   const existing = await products.listSearchIndexes().toArray();
@@ -18,9 +17,7 @@ try {
     });
   const groups = new Map<string, string[]>();
   for await (const p of products.find({ embedding: { $exists: false } })) {
-    const text = [...labels[p.category], ...Object.values(p.attributes)].join(
-      " ",
-    );
+    const text = p.description;
     if (!groups.has(text)) groups.set(text, []);
     groups.get(text)!.push(p._id);
   }
