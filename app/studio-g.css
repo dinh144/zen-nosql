@@ -735,3 +735,8 @@
 }
 .studio-no-script label { display: grid; gap: 4px; }
 .studio-no-script button { padding: 12px; background: var(--primary); color: var(--primary-foreground); }
+
+.studio-g .studio-rail { min-width: 0; }
+.studio-g .studio-g-review [data-slot="native-select"] { height: auto; appearance: auto; }
+.studio-g .studio-g-review [data-slot="native-select-icon"] { display: none; }
+.studio-g .studio-g-review [data-slot="field-legend"] { margin: 0; font: inherit; }
