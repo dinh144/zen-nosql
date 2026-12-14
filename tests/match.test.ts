@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { solve, type SetSlot, totalPrice } from "../lib/match";
+import { solvePlan, solve, type SetSlot, totalPrice } from "../lib/match";
 const groups: SetSlot[] = Array.from({ length: 5 }, (_, i) => ({
   category: "lamp",
   box: [0, 0, 1, 1],
@@ -19,6 +19,9 @@ const groups: SetSlot[] = Array.from({ length: 5 }, (_, i) => ({
 }));
 test("exact 4096 combinations give the higher value upgrade and preserve pins", () => {
   const four = groups.slice(0, 4);
+  expect(solvePlan(four, [], 50)).toMatchObject({ exact: true, combinations: 4096 });
+  expect(solvePlan(groups, [], 130)).toMatchObject({ exact: false, combinations: 32768 });
+  expect(solvePlan(groups, [four[0].offers[0]], 130)).toMatchObject({ exact: true, combinations: 4096 });
   expect(solve(four, [], 50).map((v) => v.price)).toEqual([10, 10, 10, 20]);
   const pin = four[0].offers[0];
   expect(solve(four, [pin], 110).map((v) => v.price)).toEqual([80, 10, 10, 10]);

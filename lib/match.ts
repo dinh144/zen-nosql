@@ -8,7 +8,7 @@ export type OfferEvidence = {
   visual?: number;
 };
 export type Offer = Line & { available: number; score: number; evidence?: OfferEvidence };
-export type SetSlot = Slot & { offers: Offer[] };
+export type SetSlot = Slot & { offers: Offer[]; soldOut?: string[] };
 export const totalPrice = (items: Line[]) =>
   items.reduce((n, o) => n + o.price * o.qty, 0);
 export function available(items: Offer[]) {
@@ -25,9 +25,19 @@ export function solve(
   pins: (Offer | null)[],
   budget: number,
 ) {
+  return solvePlan(slots, pins, budget).items;
+}
+
+export function solvePlan(slots: SetSlot[], pins: (Offer | null)[], budget: number) {
   const groups = slots.map(({ offers }, i) => (pins[i] ? [pins[i]!] : offers));
+  const combinations = groups.reduce((n, g) => n * g.length, 1);
+  const exact = combinations <= 4096;
+  return { combinations, exact, items: select(groups, budget, exact) };
+}
+
+function select(groups: Offer[][], budget: number, exact: boolean) {
   if (groups.some((g) => !g.length)) return [];
-  if (groups.reduce((n, g) => n * g.length, 1) <= 4096) {
+  if (exact) {
     let best: Offer[] = [],
       score = -Infinity,
       cost = Infinity;
