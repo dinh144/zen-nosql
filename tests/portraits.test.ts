@@ -27,7 +27,7 @@ test("portrait migration matches exact seed facts and stops matching after one r
   await access("public" + expected);
 });
 
-test("each observed generic seed appearance maps to a distinct path and guards the old image", () => {
+test("each observed generic seed appearance maps to an asset and guards the old image", async () => {
   const combinations = {
     mouse: ["palm", "claw"],
     chair: ["mesh", "high"],
@@ -63,6 +63,7 @@ test("each observed generic seed appearance maps to a distinct path and guards t
     }
   }
   expect(paths.size).toBe(36);
+  await Promise.all([...paths].map(path => access("public" + path)));
 });
 
 test("replace prefers a different appearance while cheaper can keep the same look", () => {
