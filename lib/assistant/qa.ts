@@ -7,7 +7,7 @@ import { groundedAnswer, type Citation } from "./qa-contract.ts";
 
 const model = "claude-haiku-5-5";
 
-export async function catalogueAnswer(buyer: string, category: Category, question: string) {
+export async function catalogueAnswer(buyer: string, category: Category, question: string, locale: "vi" | "en") {
   if (!(await aiUsageAllowed(buyer, "catalogue"))) return null;
 
   const slot = { category, attributes: question, box: [0, 0, 1, 1], uncertain: false };
@@ -45,7 +45,7 @@ export async function catalogueAnswer(buyer: string, category: Category, questio
     variants: row.variants.map((v) => ({ ...v, available: available.get(v.sku) ?? null })),
   }));
 
-  const result = (selection: unknown) => ({ ...groundedAnswer(selection, evidence, category, question), hybrid });
+  const result = (selection: unknown) => ({ ...groundedAnswer(selection, evidence, category, question, locale), hybrid });
   if (!evidence.length) return result(null);
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {

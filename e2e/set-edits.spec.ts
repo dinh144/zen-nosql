@@ -49,7 +49,21 @@ test("a round trip on the slider cannot restore a superseded swap", async ({ pag
   await expect(page.locator(".studio-budget-feedback")).toContainText("Bộ phù hợp giữ nguyên");
 });
 
-test("text edits obey the flag and apply a proposed budget with undo", async ({ page }) => {
+test("keyboard focus follows the suggested swap through apply and undo", async ({ page }) => {
+  test.skip(process.env.ZEN_INLINE_EDITS !== "1", "Inline edits disabled");
+  await page.goto("/");
+  await page.getByRole("slider").press("End");
+  await page.getByRole("button", { name: "Kiểm tra phương án" }).press("Enter");
+  const apply = page.getByRole("button", { name: "Áp dụng thay đổi" });
+  await expect(apply).toBeFocused();
+  await page.keyboard.press("Enter");
+  const undo = page.getByRole("button", { name: "Hoàn tác" });
+  await expect(undo).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Đề xuất của zen" })).toBeFocused();
+});
+
+test("text edits obey the flag and a five-item proposal can be applied, pinned and undone", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const signIn = page.getByRole("button", { name: "Đăng nhập để nhờ Zen chỉnh bộ" });
@@ -62,19 +76,31 @@ test("text edits obey the flag and apply a proposed budget with undo", async ({ 
   await page.locator("[name=password]").fill(crypto.randomUUID());
   await page.locator("[value=register]").click();
   const request = page.getByLabel("Nhờ Zen chỉnh bộ sản phẩm");
-  await request.fill("Đặt ngân sách là 4,5 triệu đồng.");
+  await request.fill("Thêm một cây cảnh vào bộ sản phẩm và đặt ngân sách là 5 triệu đồng.");
   const slider = page.getByRole("slider");
   await expect(slider).toHaveAttribute("aria-valuenow", "4000000");
-  const pinned = page.locator(".product[data-pinned=true] .name");
+  const pinned = page.locator(".product[data-pinned=true] .name").first();
   const name = await pinned.innerText();
   await page.getByRole("button", { name: "Xem đề xuất" }).click();
   const apply = page.getByRole("button", { name: "Áp dụng thay đổi" });
   await expect(apply).toBeVisible({ timeout: 20000 });
   await expect(slider).toHaveAttribute("aria-valuenow", "4000000");
   await apply.click();
-  await expect(slider).toHaveAttribute("aria-valuenow", "4500000");
+  await expect(slider).toHaveAttribute("aria-valuenow", "5000000");
+  const rail = page.locator(".products .product");
+  const markers = page.locator(".photo .tag");
+  await expect(rail).toHaveCount(5);
+  await expect(markers).toHaveCount(4);
+  await page.getByRole("button", { name: "Ẩn nhãn" }).click();
+  await expect(markers).toHaveCount(0);
+  await page.getByRole("button", { name: "Hiện nhãn" }).click();
+  await expect(markers).toHaveCount(4);
+  const pin = rail.last().getByRole("button", { name: /Ghim/ });
+  await pin.click();
+  await expect(rail.last().getByRole("button", { name: /Bỏ ghim/ })).toHaveAttribute("aria-pressed", "true");
   await expect(pinned).toHaveText(name);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(rail).toHaveCount(4);
   await expect(slider).toHaveAttribute("aria-valuenow", "4000000");
   await expect(pinned).toHaveText(name);
 });

@@ -1,11 +1,13 @@
 import { current } from "../../../../lib/auth";
 import { catalogueAnswer } from "../../../../lib/assistant/qa";
-import { insufficient, parseQuestion, qaEnabled } from "../../../../lib/assistant/qa-contract";
+import { catalogueCopy, parseQuestion, qaEnabled } from "../../../../lib/assistant/qa-contract";
 
 export async function POST(request: Request) {
   if (!qaEnabled()) return new Response(null, { status: 404 });
+  const locale = /^en(?:[-,;]|$)/i.test(request.headers.get("Accept-Language") ?? "") ? "en" : "vi";
+  const copy = catalogueCopy[locale];
   const user = await current("buyer");
-  if (!user) return Response.json({ error: "Bạn cần đăng nhập để hỏi danh mục." }, { status: 401 });
+  if (!user) return Response.json({ error: copy.signIn }, { status: 401 });
 
   const reader = request.body?.getReader();
   const chunks: Uint8Array[] = [];
@@ -18,7 +20,7 @@ export async function POST(request: Request) {
       size += value.length;
       if (size > 4096) {
         await reader.cancel();
-        return Response.json({ error: "Câu hỏi quá dài." }, { status: 413 });
+        return Response.json({ error: copy.tooLong }, { status: 413 });
       }
       chunks.push(value);
     }
@@ -26,13 +28,13 @@ export async function POST(request: Request) {
   } catch {
     question = null;
   }
-  if (!question) return Response.json({ error: "Hãy chọn danh mục và nhập câu hỏi." }, { status: 400 });
+  if (!question) return Response.json({ error: copy.invalid }, { status: 400 });
 
   try {
-    const result = await catalogueAnswer(user._id, question.category, question.question);
+    const result = await catalogueAnswer(user._id, question.category, question.question, locale);
     if (result) return Response.json(result);
-    return Response.json({ error: "Bạn đã hết lượt hỏi trong giờ này." }, { status: 429 });
+    return Response.json({ error: copy.limited }, { status: 429 });
   } catch {
-    return Response.json({ answer: insufficient, citations: [], hybrid: false }, { status: 503 });
+    return Response.json({ answer: copy.insufficient, citations: [], hybrid: false }, { status: 503 });
   }
 }

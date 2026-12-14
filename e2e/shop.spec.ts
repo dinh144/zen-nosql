@@ -1,5 +1,31 @@
 import { test, expect } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
+
+for (const viewport of [{ width: 1200, height: 900 }, { width: 844, height: 390 }]) {
+  test(`sample markers can be tabbed to and clicked at ${viewport.width} × ${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    const markers = page.locator(".photo .tag");
+    const labels = page.getByRole("button", { name: "Ẩn nhãn" });
+    await labels.focus();
+    for (const marker of await markers.all()) {
+      await page.keyboard.press("Tab");
+      await expect(marker).toBeFocused();
+    }
+    await expect(markers).toHaveCount(4);
+    const boxes = await Promise.all((await markers.all()).map(async (marker) => (await marker.boundingBox())!));
+    for (const [i, a] of boxes.entries()) {
+      for (const b of boxes.slice(i + 1)) {
+        expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+      }
+      const marker = markers.nth(i);
+      const pressed = await marker.getAttribute("aria-pressed");
+      await marker.click();
+      await expect(marker).toHaveAttribute("aria-pressed", pressed === "true" ? "false" : "true");
+    }
+  });
+}
+
 test("Studio supports keyboard, English and dark mode", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "EN", exact: true }).click();

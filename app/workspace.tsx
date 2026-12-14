@@ -23,13 +23,13 @@ import Editor from "./editor";
 import { labels as names, type Scene } from "../lib/model";
 import { upload, signIn, signOut } from "./actions";
 import Bag from "./cart";
-import "./dir-g/dir-g.css";
+import "./dir-g.css";
 import "./studio-g.css";
 import { editSetInline, editSetText } from "./set-actions";
 import { ZenMark, ZenCompanion, type ZenState } from "./zen-mark";
 import type { Account, Variant } from "../lib/model";
 
-const samplePins = [[15, 54], [49, 62], [85, 59], [48, 75]];
+const samplePins = [[15, 54], [49, 60], [85, 62], [56, 71]];
 
 const money = (value: number) =>
   new Intl.NumberFormat("vi-VN").format(value) + "\u00a0₫";
@@ -44,6 +44,7 @@ export default function Workspace({
   textEdits,
   catalogueQa,
   initialDark,
+  initialLang,
 }: {
   account: Account | null;
   report: Report | null;
@@ -54,6 +55,7 @@ export default function Workspace({
   textEdits: boolean;
   catalogueQa: boolean;
   initialDark: boolean;
+  initialLang: 0 | 1;
   payment: "paid" | "unverified" | null;
 }) {
   const [slots, setSlots] = useState(sample);
@@ -135,10 +137,26 @@ export default function Workspace({
   const [user, setUser] = useState(account);
   const login = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState(false);
-  const [lang, setLang] = useState(0);
+  const [lang, setLang] = useState<number>(initialLang);
   const [dark, setDark] = useState(initialDark);
 
   const [labels, setLabels] = useState(true);
+  const samplePhoto = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const plane = samplePhoto.current;
+    const panel = dock.current;
+    if (!plane || !panel) return;
+    const updateMarkerLimit = () => {
+      const distance = panel.getBoundingClientRect().top - plane.getBoundingClientRect().top;
+      plane.style.setProperty("--dock-top", distance + "px");
+    };
+    updateMarkerLimit();
+    const observer = new ResizeObserver(updateMarkerLimit);
+    observer.observe(plane);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [scene]);
   const [budget, setBudget] = useState(4000000);
   const [pins, setPins] = useState<(Offer | null)[]>(() =>
     sample.map(({ offers }, index) => index === (inlineEdits ? 1 : 0) ? offers[0] ?? null : null),
@@ -167,6 +185,17 @@ export default function Workspace({
   const [editStatus, setEditStatus] = useState("");
   const [budgetStatus, setBudgetStatus] = useState<"same" | "updated" | null>(null);
   const editVersion = useRef(0);
+  const proposalHeading = useRef<HTMLHeadingElement>(null);
+  const applyButton = useRef<HTMLButtonElement>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const proposalFocus = useRef<"apply" | "undo" | "heading" | null>(null);
+  useEffect(() => {
+    if (!proposalFocus.current) return;
+    const target = proposalFocus.current === "apply" ? applyButton.current :
+      proposalFocus.current === "undo" ? undoButton.current : proposalHeading.current;
+    proposalFocus.current = null;
+    target?.focus();
+  }, [preview, edited, editStatus]);
   const items = edited?.slots === slots && edited.pins === pins && edited.budget === budget
     ? edited.items : solve(slots, pins, budget);
 
@@ -176,7 +205,7 @@ export default function Workspace({
     setEditStatus("");
   }
 
-  async function requestSwap(slot: number, mode: "cheaper" | "replace") {
+  async function requestSwap(slot: number, mode: "cheaper" | "replace", trigger?: HTMLButtonElement) {
     invalidatePreview();
     const version = editVersion.current;
     setEditBusy(true);
@@ -191,6 +220,7 @@ export default function Workspace({
         mode,
       });
       if (version !== editVersion.current) return;
+      if (trigger && document.activeElement === trigger) proposalFocus.current = result ? "apply" : "heading";
       if (result) {
         setPreview({ ...result, version });
         setEditStatus(t("Zen tìm được một món thay thế.", "Zen found a replacement."));
@@ -199,8 +229,10 @@ export default function Workspace({
         setEditStatus(t("Không có món thay thế phù hợp trong các gợi ý hiện có.", "No replacement fits among these matches."));
       }
     } catch {
-      if (version === editVersion.current)
+      if (version === editVersion.current) {
+        if (trigger && document.activeElement === trigger) proposalFocus.current = "heading";
         setEditStatus(t("Chưa kiểm tra được tồn kho. Hãy thử lại.", "Stock could not be checked. Try again."));
+      }
     } finally {
       setEditBusy(false);
     }
@@ -240,6 +272,7 @@ export default function Workspace({
     const nextBudget = preview.budget ?? budget;
     const nextPins = preview.groups ? nextSlots.map((_, i) => pins[i] ? preview.next[i] : null) : pins;
     const undo = { slots, pins, budget, items: preview.previous };
+    proposalFocus.current = "undo";
     setSlots(nextSlots);
     setPins(nextPins);
     setBudget(nextBudget);
@@ -252,9 +285,11 @@ export default function Workspace({
   const total = totalPrice(items);
   const toggle = (index: number) => {
     invalidatePreview();
-    setPins(
-      slots.map((_, i) => (index === i ? (pins[i] ? null : items[i]) : pins[i] ?? null)),
-    );
+    const nextPins = slots.map((_, i) => (index === i ? (pins[i] ? null : items[i]) : pins[i] ?? null));
+    if (edited?.undo && edited.slots === slots && edited.pins === pins && edited.budget === budget) {
+      setEdited({ ...edited, pins: nextPins, items: solve(slots, nextPins, budget) });
+    }
+    setPins(nextPins);
   };
   const pinText = (i: number) =>
     (pins[i] ? t("Bỏ ghim", "Unpin") : t("Ghim", "Pin")) +
@@ -277,7 +312,7 @@ export default function Workspace({
 
   const photo = (
     <div className={"photo" + (scene ? " uploaded" : "")}>
-      {scene ? (
+      {scene && (
         <div className="source">
           <img
             src={"/photos/" + scene._id}
@@ -310,16 +345,6 @@ export default function Workspace({
               </button>
             ))}
         </div>
-      ) : (
-        <img
-          className="desk"
-          fetchPriority="high"
-          src="/desk.webp"
-          alt={t(
-            "Bàn gỗ bên cửa sổ với đèn cam, kệ, tai nghe và bàn phím.",
-            "Oak desk by a window with an orange lamp, riser, headphones and keyboard.",
-          )}
-        />
       )}
       <div className="photoTools">
         <span>
@@ -338,21 +363,32 @@ export default function Workspace({
           {labels ? <Eye size={18} /> : <EyeOff size={18} />}
         </button>
       </div>
-      {!scene &&
-        labels &&
-        slots.map((_, i) => (
-          <button
-            key={i}
-            className={"tag dir-g-marker tag" + i}
-            style={{ "--marker-x": (samplePins[i][0] - 50) / 100, "--marker-bottom": (100 - samplePins[i][1]) / 100 } as CSSProperties}
-            aria-label={(i + 1) + " · " + pinText(i)}
-            aria-pressed={!!pins[i]}
-            disabled={!items.length && !pins[i]}
-            onClick={() => toggle(i)}
-          >
-            <span>{i + 1}</span>
-          </button>
-        ))}
+      {!scene && (
+        <div className="studio-g-sample-photo" ref={samplePhoto}>
+          <img
+            className="desk"
+            fetchPriority="high"
+            src="/desk.webp"
+            alt={t(
+              "Bàn gỗ bên cửa sổ với đèn cam, kệ, tai nghe và bàn phím.",
+              "Oak desk by a window with an orange lamp, riser, headphones and keyboard.",
+            )}
+          />
+          {labels && samplePins.slice(0, slots.length).map(([x, y], i) => (
+            <button
+              key={i}
+              className="tag dir-g-marker"
+              style={{ "--marker-x": (x - 50) / 100, "--marker-bottom": (100 - y) / 100 } as CSSProperties}
+              aria-label={(i + 1) + " · " + pinText(i)}
+              aria-pressed={!!pins[i]}
+              disabled={!items.length && !pins[i]}
+              onClick={() => toggle(i)}
+            >
+              <span>{i + 1}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
   const slider = (
@@ -386,7 +422,7 @@ export default function Workspace({
       <Slider.Control className="control" onPointerDown={() => setDragging(true)} onPointerCancel={() => setDragging(false)}>
         <Slider.Track className="track">
           <Slider.Indicator className="fill" />
-          <Slider.Thumb className="thumb" aria-valuetext={money(budget)} />
+          <Slider.Thumb className="thumb" aria-label={t("Ngân sách", "Budget")} aria-valuetext={money(budget)} />
         </Slider.Track>
       </Slider.Control>
       <div className="split limits">
@@ -408,7 +444,7 @@ export default function Workspace({
     return (
       <div key={i} data-recently-changed={recentlyChanged} data-proposed={Boolean(preview && preview.next[i]?.sku !== preview.previous[i]?.sku)} className={"product product" + i} data-pinned={!!pins[i]} id={"offer-" + i} tabIndex={scene ? -1 : undefined}>
         <div className="offer">
-          <img src={item.image} alt="" />
+          <img src={item.image} alt="" loading="lazy" />
           <div className="name">
             {scene && <span className="match-number">{i + 1}</span>}
             {names[slots[i].category][lang]} {item.name}
@@ -504,7 +540,8 @@ export default function Workspace({
               </strong>
             ) : catalogueQa ? (
               <nav aria-label={t("Điều hướng Studio", "Studio navigation")}>
-                <Link href={dark ? "/catalogue?theme=dark" : "/catalogue"} className="studio-g-catalogue-link">
+                <Link href={{ pathname: "/catalogue", query: { lang: t("vi", "en"), ...(dark && { theme: "dark" }) } }}
+                  className="studio-g-catalogue-link">
                   {t("Hỏi về danh mục", "Ask about the catalogue")}
                 </Link>
               </nav>
@@ -647,7 +684,7 @@ export default function Workspace({
                 </div>
               ) : (
                 <>
-                  <section className="studio-g-set dir-g-dock" aria-labelledby="studio-set-title">
+                  <section className="studio-g-set dir-g-dock" ref={dock} aria-labelledby="studio-set-title">
                     <div className="dir-g-dock-top">
                       <div className="studio-g-set-heading">
                         <div className="boardTitle dir-g-panel-head">
@@ -682,7 +719,7 @@ export default function Workspace({
                   </section>
                   {(inlineEdits || textEdits) && (
                     <section className="set-edit-status dir-g-proposal studio-g-assistant" aria-labelledby="studio-proposal-title">
-                      <div className="dir-g-panel-head"><h2 id="studio-proposal-title">
+                      <div className="dir-g-panel-head"><h2 id="studio-proposal-title" ref={proposalHeading} tabIndex={-1}>
                         {t("Đề xuất của zen", "Zen proposals")}
                       </h2></div>
                       {textEdits && (user ? (
@@ -714,16 +751,18 @@ export default function Workspace({
                           {changed.map(({ item, previous }) => (
                             <li key={item.sku}>
                               {previous && <>
-                                <div><img src={previous.image} alt="" /><span>{previous.name}</span><span>{money(previous.price)}</span></div>
+                                <div><img src={previous.image} alt="" loading="lazy" /><span>{previous.name}</span><span>{money(previous.price)}</span></div>
                                 <span className="studio-g-swap-arrow" aria-hidden="true">→</span>
                               </>}
-                              <div><img src={item.image} alt="" /><strong>{item.name}</strong><b>{money(item.price)}</b></div>
+                              <div><img src={item.image} alt="" loading="lazy" /><strong>{item.name}</strong><b>{money(item.price)}</b></div>
                             </li>
                           ))}
                         </ul>
                       )}
                       {suggested && (
-                        <button className="link" disabled={editBusy} onClick={() => requestSwap(0, "cheaper")}>
+                        <button className="link" aria-disabled={editBusy} onClick={(event) => {
+                          if (!editBusy) void requestSwap(0, "cheaper", event.currentTarget);
+                        }}>
                           {t("Kiểm tra phương án", "Check this swap")}
                         </button>
                       )}
@@ -753,15 +792,19 @@ export default function Workspace({
                             <small><Pin size={12} />{t("Giữ nguyên món đã ghim", "Pins stay unchanged")}</small>
                           </div>
                           <div className="set-edit-controls">
-                            <button className="buy" onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
-                            <button className="link" onClick={invalidatePreview}>{t("Bỏ đề xuất", "Dismiss proposal")}</button>
+                            <button className="buy" ref={applyButton} onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
+                            <button className="link" onClick={() => {
+                              proposalFocus.current = "heading";
+                              invalidatePreview();
+                            }}>{t("Bỏ đề xuất", "Dismiss proposal")}</button>
                           </div>
                         </motion.div>
                       )}
                       {edited?.slots === slots && edited.pins === pins && edited.budget === budget && edited.undo && (
-                        <button type="button" className="studio-g-undo" onClick={() => {
+                        <button type="button" className="studio-g-undo" ref={undoButton} onClick={() => {
                           const previous = edited.undo;
                           if (!previous) return;
+                          proposalFocus.current = "heading";
                           setSlots(previous.slots);
                           setPins(previous.pins);
                           setBudget(previous.budget);

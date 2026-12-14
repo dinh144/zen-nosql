@@ -69,6 +69,7 @@
   padding: 0;
   background: transparent;
   color: #fffaf0;
+  pointer-events: none;
 }
 .studio-g .intro h1 {
   max-width: 9ch;
@@ -96,11 +97,12 @@
   background: #20190ff0;
   color: #fffaf0;
 }
-.app.studio-g .intro button { padding-inline: 13px; font-weight: 750; }
+.app.studio-g .intro button { padding-inline: 13px; font-weight: 750; pointer-events: auto; }
 .studio-g .intro > button { margin-top: 8px; }
 .studio-g .studio-g-photo-actions svg { width: 17px; height: 17px; }
 
 .app.studio-g .studio .photo:not(.uploaded) {
+  --photo-actions-height: 0px;
   position: absolute;
   inset: 0;
   grid-area: auto;
@@ -111,10 +113,15 @@
   border-radius: 0;
   aspect-ratio: auto;
   background: #2d241b;
-  container-type: size;
   z-index: 0;
 }
-.studio-g .photo:not(.uploaded)::after {
+.studio-g-sample-photo {
+  position: absolute;
+  inset: 0 0 var(--photo-actions-height);
+  container-type: size;
+  isolation: isolate;
+}
+.studio-g-sample-photo::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -144,8 +151,8 @@
 .app.studio-g .photo:not(.uploaded) .dir-g-marker {
   --stage-width: max(100cqw, 150cqh);
   --stage-height: max(100cqh, 66.667cqw);
-  left: clamp(22px, calc(50% + var(--stage-width) * var(--marker-x)), calc(100% - 22px));
-  top: clamp(22px, calc(100% - var(--stage-height) * var(--marker-bottom)), calc(100% - 22px));
+  left: clamp(28px, calc(50% + var(--stage-width) * var(--marker-x)), calc(100% - 28px));
+  top: clamp(28px, calc(100% - var(--stage-height) * var(--marker-bottom)), calc(min(100%, var(--dock-top, 100%)) - 30px));
 }
 .app.studio-g .photo .dir-g-marker:is([aria-pressed=true], [data-selected=true], :hover) { background: #fbe58f; color: #231a0b; }
 .app.studio-g .studio .photo.uploaded {
@@ -299,7 +306,6 @@
   .studio-g .intro h1 { font-size: clamp(37px, 6.4vw, 60px); }
   .studio-g .intro p { max-width: min(100%, 36ch); font-size: 12px; }
   .app.studio-g .photo:not(.uploaded) .photoTools { inset: auto var(--g-edge) 13px auto; }
-  .studio-g .photo:not(.uploaded) .tag3 { margin-top: 12px; }
   .studio-g .studio-g-set { margin-top: -6px; border-radius: 18px 18px 0 0; }
   .studio-g .dir-g-dock-top { flex-wrap: wrap; gap: 5px; }
   .studio-g .budget { width: 100%; }
@@ -339,8 +345,6 @@
 .studio-g .studio-g-undo:hover { background: var(--g-raised); }
 
 @media (min-width: 901px) {
-  .app.studio-g .photo:not(.uploaded) .tag2 { top: 64%; }
-  .app.studio-g .photo:not(.uploaded) .tag3 { top: 66%; }
   .app.studio-g .board .studio-g-assistant { max-height: 44svh; }
   .studio-g .studio-g-assistant .set-edit-request {
     display: grid;
@@ -355,8 +359,6 @@
     --photo-actions-height: 56px;
     min-height: calc(clamp(320px, 85vw, 480px) + var(--photo-actions-height));
   }
-  .studio-g .photo:not(.uploaded) .desk { height: calc(100% - var(--photo-actions-height)); }
-  .studio-g .photo:not(.uploaded)::after { bottom: var(--photo-actions-height); }
   .app.studio-g .studio:not(:has(.source)) .intro { position: relative; align-self: stretch; }
   .studio-g .studio:not(:has(.source)) .studio-g-photo-actions {
     position: absolute;
@@ -366,11 +368,6 @@
   }
   .studio-g .studio:not(:has(.source)) .studio-g-photo-actions button { font-size: 12px; }
   .app.studio-g .photo:not(.uploaded) .photoTools { inset: auto var(--g-edge) 7px auto; }
-  .app.studio-g .photo:not(.uploaded) .dir-g-marker {
-    left: clamp(22px, calc(50% + 115% * var(--marker-x)), calc(100% - 22px));
-    top: calc((100% - var(--photo-actions-height)) * (1 - var(--marker-bottom)));
-    margin: 0;
-  }
   .studio-g .photoTools span { gap: 5px; padding-inline: 9px; font-size: 11px; }
   .studio-g .photoTools span > svg { display: none; }
   .app.studio-g .uploaded .photoTools { position: static; justify-self: end; margin: 6px var(--g-edge); }

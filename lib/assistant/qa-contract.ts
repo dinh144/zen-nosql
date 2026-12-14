@@ -1,7 +1,25 @@
 import { categories, features, labels, type Category, type Product } from "../model.ts";
 
 export const qaEnabled = () => process.env.ZEN_CATALOGUE_QA === "1";
-export const insufficient = "Không đủ thông tin để trả lời câu hỏi này.";
+export const catalogueCopy = {
+  vi: {
+    insufficient: "Không đủ thông tin để trả lời câu hỏi này.",
+    found: "Đây là thông tin có trong danh mục cho câu hỏi của bạn.",
+    signIn: "Bạn cần đăng nhập để hỏi danh mục.",
+    tooLong: "Câu hỏi quá dài.",
+    invalid: "Hãy chọn danh mục và nhập câu hỏi.",
+    limited: "Bạn đã hết lượt hỏi trong giờ này.",
+  },
+  en: {
+    insufficient: "There is not enough information to answer this question.",
+    found: "Here is what the catalogue says about your question.",
+    signIn: "Sign in to ask about the catalogue.",
+    tooLong: "The question is too long.",
+    invalid: "Choose a category and enter a question.",
+    limited: "You have reached your hourly question limit.",
+  },
+};
+export const insufficient = catalogueCopy.vi.insufficient;
 
 export type Citation = Pick<Product, "_id" | "name" | "category" | "attributes"> & {
   seller: string;
@@ -55,8 +73,8 @@ function matchingVariants(item: Citation, category: Category, question: string) 
   });
 }
 
-export function groundedAnswer(raw: unknown, evidence: Citation[], category: Category, question: string) {
-  const abstain = { answer: insufficient, citations: [] as Citation[] };
+export function groundedAnswer(raw: unknown, evidence: Citation[], category: Category, question: string, locale: "vi" | "en" = "vi") {
+  const abstain = { answer: catalogueCopy[locale].insufficient, citations: [] as Citation[] };
   if (!raw || typeof raw !== "object" || !("indices" in raw) ||
       Object.keys(raw).length !== 1 || !Array.isArray(raw.indices) ||
       raw.indices.length < 1 || raw.indices.length > 3 ||
@@ -69,7 +87,7 @@ export function groundedAnswer(raw: unknown, evidence: Citation[], category: Cat
   }));
   if (matches.some((item) => !item.variants.length)) return abstain;
   return {
-    answer: "Đây là thông tin có trong danh mục cho câu hỏi của bạn.",
+    answer: catalogueCopy[locale].found,
     citations: matches,
   };
 }

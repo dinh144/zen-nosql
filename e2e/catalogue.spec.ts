@@ -1,5 +1,30 @@
 import { expect, test } from "@playwright/test";
 
+test("guest requests to retired prototypes return 404", async ({ request }) => {
+  for (const path of ["/dir-a", "/dir-b", "/dir-b/catalogue", "/dir-c", "/dir-g", "/dir-g/catalogue", "/dir-e"]) {
+    expect((await request.get(path)).status(), path).toBe(404);
+  }
+});
+
+test("English and the selected theme travel between Studio and catalogue", async ({ page }) => {
+  test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
+  await page.goto("/");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.getByRole("link", { name: "Ask about the catalogue" }).click();
+  await expect(page.getByRole("heading", { name: "Ask about the catalogue" })).toBeVisible();
+  await expect(page.getByRole("main")).toHaveAttribute("lang", "en");
+  await expect(page.getByText("Sign in with a buyer account to ask about the catalogue.")).toBeVisible();
+  await page.getByRole("link", { name: "Dark theme" }).click();
+  await expect(page.getByRole("main")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("main")).toHaveAttribute("lang", "en");
+  await page.getByRole("link", { name: "Back to Studio" }).click();
+  await expect(page.getByRole("heading", { name: "Desk builder" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Light theme" })).toBeVisible();
+  const reply = await page.request.post("/api/assistant/qa", { headers: { "Accept-Language": "en" }, data: {} });
+  expect(reply.status()).toBe(401);
+  expect(await reply.json()).toEqual({ error: "Sign in to ask about the catalogue." });
+});
+
 test("catalogue flag hides the page and API when disabled", async ({ page, request }) => {
   test.skip(process.env.ZEN_CATALOGUE_QA === "1", "Requires the catalogue flag off");
   await page.goto("/");
@@ -31,6 +56,7 @@ test("buyer asks a catalogue question and follows a grounded citation", async ({
   await expect(link).toBeVisible();
   await link.click();
   await expect(page.locator("article:target")).toContainText(/SKU .+₫/);
+  await expect(page.locator("article:target img")).toHaveAttribute("loading", "lazy");
   await page.getByLabel("Câu hỏi").fill("Chuột có chịu được tải trọng 300 kg không?");
   await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
   await expect(page.getByRole("status")).toContainText("Không đủ thông tin", { timeout: 35000 });
