@@ -55,12 +55,40 @@ test("Studio applies the system palette before hydration and restores focus afte
 test.describe("native account submission", () => {
   test.use({ javaScriptEnabled: false });
   test("registers a buyer without hydration", async ({ page, email }) => {
-    await page.goto("/?lang=en");
+    await page.goto("/?lang=en&offer=G4");
     const form = page.locator(".studio-no-script");
+    await form.locator("[name=email]").fill(email);
+    await form.locator("[name=password]").fill(crypto.randomUUID());
+    await form.locator("[value=login]").click();
+    await expect(form.getByRole("alert")).toBeVisible();
+    expect(new URL(page.url()).search).toBe("?lang=en&offer=G4&invalid=1");
     await form.locator("[name=email]").fill(email);
     await form.locator("[name=password]").fill(crypto.randomUUID());
     await form.locator("[value=register]").click();
     await expect(form).toHaveCount(0);
+    expect(new URL(page.url()).search).toBe("?lang=en&offer=G4");
     expect(await users.countDocuments({ email, role: "buyer" })).toBe(1);
   });
+});
+
+test("a closed login attempt cannot mark a new dialog invalid", async ({ page }) => {
+  await page.goto("/?lang=en");
+  const login = page.getByRole("banner").getByRole("button", { name: "Sign in", exact: true });
+  await login.click();
+  await page.locator("[name=email]").fill("invalid@example.test");
+  await page.locator("[name=password]").fill("invalid-password");
+  const response = page.waitForResponse(r => !!r.request().headers()["next-action"]);
+  await page.route("**/?lang=en", async route => {
+    const result = await route.fetch();
+    await page.keyboard.press("Escape");
+    await expect(login).toBeFocused();
+    await login.click();
+    await expect(page.locator("[name=email]")).toHaveValue("");
+    await route.fulfill({ response: result });
+  }, { times: 1 });
+  await page.locator("[value=login]").click();
+  await (await response).finished();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveCount(0);
 });

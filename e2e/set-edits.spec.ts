@@ -85,6 +85,7 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
   await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
   await page.locator("[value=register]").click();
+  await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeFocused();
   const request = page.getByRole("textbox", { name: "Nhờ zen chỉnh bộ sản phẩm", exact: true });
   await request.fill("Thêm một cây cảnh vào bộ sản phẩm và đặt ngân sách là 5 triệu đồng.");
   const slider = page.getByRole("slider");
@@ -148,31 +149,31 @@ for (const lang of ["vi", "en"]) {
     await expect(page.getByRole("button", { name: t("Thử lại", "Try again"), exact: true })).toBeVisible();
     await expect(total).toHaveText(initial);
     if (lang === "vi") {
-      let release!: () => void;
-      let started!: () => void;
-      const held = new Promise<void>(resolve => { release = resolve; });
-      const intercepted = new Promise<void>(resolve => { started = resolve; });
-      const holdAction = async (route: import("@playwright/test").Route) => {
-        const action = !!route.request().headers()["next-action"];
-        if (action) {
-          started();
-          await held;
-        }
+      let intercept!: (route: import("@playwright/test").Route) => void;
+      const intercepted = new Promise<import("@playwright/test").Route>(resolve => { intercept = resolve; });
+      await page.route("**/?lang=vi", intercept, { times: 1 });
+      await text.fill("fixture style");
+      await text.dispatchEvent("compositionstart");
+      await text.press("Enter");
+      await text.dispatchEvent("compositionend");
+      await expect(submit).toBeEnabled();
+      await text.fill("fixture style");
+      await text.press("Enter");
+      const route = await intercepted;
+      try {
+        await expect(text).toBeFocused();
+        await expect(text).toHaveJSProperty("readOnly", true);
+        await expect(page.locator(".studio-g-submit-edit")).toBeDisabled();
+        await expect(page.getByRole("status").filter({ hasText: "sửa yêu cầu khi tìm xong" })).toBeVisible();
+        await text.press("x");
+        await expect(text).toHaveValue("fixture style");
+      } finally {
         await route.continue();
-      };
-      await page.route("**/?lang=vi", holdAction);
+      }
+    } else {
       await text.fill("fixture style");
       await submit.click();
-      await intercepted;
-      await text.fill("fixture style revised");
-      release();
-      await expect(submit).toBeEnabled({ timeout: 25000 });
-      await expect(apply).toHaveCount(0);
-      await expect(total).toHaveText(initial);
-      await page.unroute("**/?lang=vi", holdAction);
     }
-    await text.fill("fixture style");
-    await submit.click();
     const plan = page.getByRole("heading", { name: t("Phối lại góc làm việc", "Desk style plan") });
     await expect(plan).toBeFocused({ timeout: 25000 });
     const evidence = page.locator(".desk-plan-evidence");
@@ -322,7 +323,8 @@ for (const lang of ["vi", "en"]) {
       await trigger.click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.locator("li").first()).toBeInViewport();
-      expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+      await dialog.evaluate(async element => { await Promise.all(element.getAnimations().map(animation => animation.finished)); });
+      expect((await new AxeBuilder({ page }).analyze()).violations.map(v => [v.id, v.nodes[0].target, v.nodes[0].failureSummary])).toEqual([]);
       await expect(dialog).toContainText(en ? "Checked every combination" : "Đã kiểm tra mọi cách phối");
       const result = await dialog.innerText();
       console.log(lang, width, result.split("\n").slice(0, 5).join(" "));
