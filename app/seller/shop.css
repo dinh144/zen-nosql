@@ -4,11 +4,9 @@
   overflow-wrap: anywhere;
 }
 .shop-wrap { max-width: 1060px; margin: auto; }
-.shop .dir-g-header { display: flex; justify-content: space-between; gap: 14px; }
-.shop-tools, .shop-bar, .shop-search, .shop-pages, .shop-edit {
+.shop-bar, .shop-search, .shop-pages, .shop-edit {
   display: flex; align-items: center; gap: 10px;
 }
-.shop-tools { font-weight: 700; font-size: 13px; }
 .shop-heading { margin: 48px 0 22px; }
 .shop-heading p { color: var(--g-muted); font-weight: 600; margin-bottom: 4px; }
 .shop-heading h1 { font-weight: 650; font-size: clamp(40px, 5vw, 68px); letter-spacing: -.055em; }
@@ -58,8 +56,6 @@
 .shop-note { color: var(--g-muted); font-size: 13px; margin: 22px 0; }
 @media (max-width: 760px) {
   .shop { padding-top: 14px; }
-  .shop .dir-g-header { flex-wrap: wrap; }
-  .shop .dir-g-header nav { order: 3; margin: auto; }
   .shop-heading { margin: 24px 0 16px; }
   .shop-search { width: 100%; gap: 8px; }
   .shop-search input { width: 130px; flex: 1; }

@@ -36,7 +36,7 @@ test.afterAll(async () => {
 
 async function visit(page: Page, path: string) {
   await page.goto(path);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/(?:\?.*)?$/);
   await page.context().addCookies([{ url: page.url(), name: "zen", value: token }]);
   await page.goto(path);
 }

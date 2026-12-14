@@ -80,8 +80,8 @@ test("buy pinned set, reserve and release without Stripe", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Đã hủy" })).toBeVisible();
 });
 for (const [user, selector, password] of [
-  ["u1", ".seller", process.env.SEED_SELLER_PASSWORD],
-  ["u0", ".admin", process.env.SEED_ADMIN_PASSWORD],
+  ["u1", ".shop", process.env.SEED_SELLER_PASSWORD],
+  ["u0", ".market", process.env.SEED_ADMIN_PASSWORD],
 ] as const) {
   test(user + " sees the right report in both languages", async ({ page }) => {
     test.skip(!password, "Demo account disabled");
@@ -95,9 +95,9 @@ for (const [user, selector, password] of [
     if (user === "u1") {
       await page.getByLabel("Trang sau").click();
       await expect(page.getByText(/^2 \/ /)).toBeVisible();
-    } else await expect(page.locator(".day")).toHaveCount(7);
+    } else await expect(page.locator(".market-days > div")).toHaveCount(7);
     await page.getByText("EN", { exact: true }).click();
-    await page.getByLabel("Dark theme").click();
+    await page.getByLabel(/Dark theme|Light theme/).click();
     await page.setViewportSize({ width: 390, height: 844 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
