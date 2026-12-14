@@ -13,7 +13,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { PrimaryLinks } from "./primary-links";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
-import { Slider } from "@base-ui/react/slider";
+import { Slider, SliderLabel, SliderControl, SliderTrack, SliderIndicator, SliderThumb } from "@/components/ui/slider";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { photoFileInput } from "../lib/forms/studio";
 import { MotionConfig } from "motion/react";
 import {
   Sparkles,
@@ -122,7 +124,7 @@ export default function Workspace({
   const [photoReady, setPhotoReady] = useState(false);
   useEffect(() => setPhotoReady(true), []);
   async function readPhoto(file: File) {
-    if (file.size > 5000000) {
+    if (!photoFileInput(lang ? "en" : "vi").safeParse(file).success) {
       setFailed(true);
       react("error");
       return;
@@ -672,7 +674,7 @@ export default function Workspace({
     </div>
   );
   const slider = (
-    <Slider.Root
+    <Slider
       className="budget"
       min={1000000}
       max={scene ? 12000000 : 5000000}
@@ -680,6 +682,7 @@ export default function Workspace({
       largeStep={500000}
       value={budget}
       onValueChange={(value) => {
+        if (typeof value !== "number") return;
         invalidatePreview();
         setEdited(null);
         if (inlineEdits || textEdits) {
@@ -696,15 +699,15 @@ export default function Workspace({
       locale={lang ? "en-GB" : "vi-VN"}
     >
       <div className="split">
-        <Slider.Label>{t("Ngân sách", "Budget")}</Slider.Label>
+        <SliderLabel>{t("Ngân sách", "Budget")}</SliderLabel>
         <strong>{money(budget)}</strong>
       </div>
-      <Slider.Control className="control" onPointerDown={() => setDragging(true)} onPointerCancel={() => setDragging(false)}>
-        <Slider.Track className="track">
-          <Slider.Indicator className="fill" />
-          <Slider.Thumb className="thumb" aria-label={t("Ngân sách", "Budget")} aria-valuetext={money(budget)} />
-        </Slider.Track>
-      </Slider.Control>
+      <SliderControl className="control" onPointerDown={() => setDragging(true)} onPointerCancel={() => setDragging(false)}>
+        <SliderTrack className="track">
+          <SliderIndicator className="fill" />
+          <SliderThumb className="thumb" aria-label={t("Ngân sách", "Budget")} aria-valuetext={money(budget)} />
+        </SliderTrack>
+      </SliderControl>
       <div className="split limits">
         <span>{money(1000000)}</span>
         <span>{money(scene ? 12000000 : 5000000)}</span>
@@ -717,7 +720,7 @@ export default function Workspace({
             : t(" · Đã chọn lại các món theo ngân sách mới", " · Set updated for this budget")}</span>}
         </p>
       )}
-    </Slider.Root>
+    </Slider>
   );
   const products = items.map((item, i) => {
     const recentlyChanged = Boolean(appliedFrom && appliedFrom[i]?.sku !== item.sku);
@@ -1042,7 +1045,10 @@ export default function Workspace({
                         }}>{t("Hoàn tác", "Undo")}</Button>
                       </div>
                     )}
-                    <div className="products dir-g-rail" data-assistant={inlineEdits} ref={rail} onScroll={readRail}>{products}</div>
+                    <ScrollArea className="studio-rail" viewportProps={{
+                      className: "products dir-g-rail", ref: rail, onScroll: readRail,
+                      ...{ "data-assistant": inlineEdits },
+                    }}>{products}</ScrollArea>
                     {!items.length && (
                       <p className="zen-status"><ZenMark state="empty" />
                         {t("Chưa tìm được bộ phù hợp. Thử đổi ảnh hoặc bỏ ghim một món.", "No matching set yet. Try another photo or unpin an item.")}
