@@ -1,4 +1,4 @@
-import { stripeNotice } from "../order-states";
+import { localTime, stripeNotice } from "../order-states";
 import { pageTitle } from "../page-title";
 import type { QuantityAction } from "./quantity-form";
 import { revalidatePath } from "next/cache";
@@ -27,6 +27,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const revision = cart?.revision;
   const total = cart && money(totalPrice(cart.lines));
   const holdTime = t(`${holdDuration / 60000} phút`, `${holdDuration / 60000} minutes`);
+  const holdUntil = localTime(new Date(Date.now() + holdDuration), en);
   const units = cart?.lines.reduce((count, line) => count + line.qty, 0) ?? 0;
   const stock = cart && await cartStock(cart.lines);
   const blocked = cart?.lines.some((line) => (stock?.get(line.sku) ?? 0) < line.qty);
@@ -80,8 +81,8 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           <h2>{t("Tổng cộng", "Total")}</h2>
           <strong>{total}</strong>
           {blocked ? <p role="alert">{t("Bỏ món không còn bán hoặc giảm số lượng trước khi đặt hàng.",
-            "Remove unavailable items or reduce quantities before checkout.")}</p> : <p>{stripeReady ? stripeNotice[en ? 1 : 0] + " " + t(`Giữ hàng trong ${holdTime} kể từ khi bắt đầu thanh toán.`, `Stock is held for ${holdTime} from checkout.`)
-            : t(`Giữ hàng ${holdTime} · Chưa cần thanh toán`, `Reserve for ${holdTime} · No payment required`)}</p>}
+            "Remove unavailable items or reduce quantities before checkout.")}</p> : <p>{stripeReady ? stripeNotice[en ? 1 : 0] + " " + t(`Nếu thanh toán ngay, hàng sẽ được giữ ${holdTime}, đến khoảng ${holdUntil}.`, `Check out now for a ${holdTime} stock hold, until about ${holdUntil}.`)
+            : t(`Giữ ngay trong ${holdTime}, đến khoảng ${holdUntil}. Chưa cần thanh toán.`, `Reserve now for ${holdTime}, until about ${holdUntil}. No payment required.`)}</p>}
           <p>{t("Mỗi thay đổi sẽ cập nhật giá của cả giỏ hàng.", "Prices update whenever you change your cart.")}</p>
           <form action={checkout} className="purchase-checkout">{checkoutButton}</form>
           <StudioLink params={query} />

@@ -91,7 +91,7 @@ export default function Bag({
       }
     });
   }
-  function paymentButton(id: string, primary = true) {
+  function paymentButton(id: string) {
     const mode = data && "state" in data ? checkoutMode(data.created, !!data.stripeSession) : "create";
     if (mode === "wait") return <p className="studio-g-payment-note">{stripeWait[lang]}</p>;
     return <>
@@ -102,7 +102,7 @@ export default function Bag({
           `Check out now for a ${holdDuration / 60000}-minute stock hold, until about ${localTime(estimate, true)}.`,
         )}
       </p>
-      <button className={primary ? "buy" : "link"} disabled={pending} onClick={() => checkout(id)}>
+      <button className="buy" disabled={pending} onClick={() => checkout(id)}>
         {mode === "reopen" ? stripeReopen[lang] : t("Thanh toán thử", "Test checkout")}
       </button>
     </>;
@@ -172,14 +172,13 @@ export default function Bag({
           </div>
           {"revision" in data ? (
             <>
-              <Link className="buy" style={{ display: "grid", placeItems: "center", background: "var(--g-accent)", color: "var(--g-on-accent)" }}
-                prefetch={false} href={{ pathname: "/cart", query }}>{t("Mở giỏ hàng", "Open cart")}</Link>
-              <p>{t("Bạn có thể sửa số lượng hoặc bỏ món trong giỏ.", "Change quantities or remove items in the cart.")}</p>
-              {ready ? paymentButton(data.revision, false) : (
-                <button className="link" disabled={pending} onClick={() => checkout(data.revision)}>
+              {ready ? paymentButton(data.revision) : (
+                <button className="buy" disabled={pending} onClick={() => checkout(data.revision)}>
                   {t("Giữ hàng ngay", "Reserve this set")}
                 </button>
               )}
+              <Link className="link" prefetch={false} href={{ pathname: "/cart", query }}>{t("Mở giỏ hàng", "Open cart")}</Link>
+              <p>{t("Bạn có thể sửa số lượng hoặc bỏ món trong giỏ.", "Change quantities or remove items in the cart.")}</p>
             </>
           ) : (
             data.state === "held" &&
