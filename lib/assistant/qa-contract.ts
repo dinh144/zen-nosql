@@ -43,7 +43,7 @@ const words = (text: string) => text.toLowerCase().normalize("NFD")
 const queryWords = new Set(words(
   "cho toi minh xem tim hay co nao cac mot san pham trong ket qua tim kiem danh muc cua ve " +
   "la voi va duoc bao nhieu gia ma sku kich thuoc chieu rong sau be mat mau kieu " +
-  "which show me find list what is are the a an of for with and price cost stock available sku finish width depth",
+  "which show me find list what is are the a an of for with and price prices cost costs stock available sku skus finish width depth",
 ));
 
 function matchingVariants(item: Citation, category: Category, question: string) {
@@ -55,6 +55,7 @@ function matchingVariants(item: Citation, category: Category, question: string) 
   if (query.some((word) => word === "sau" || word === "depth") &&
       (feature !== "depth" || !item.attributes.depth)) return [];
   const topic = new Set(words(labels[category].join(" ")));
+  if (category === "mouse") topic.add("mice");
   if (topic.has("shelf")) topic.add("shelves");
   if (query.includes("width")) topic.add("how");
   const text = query.join(" ");
@@ -68,6 +69,7 @@ function matchingVariants(item: Citation, category: Category, question: string) 
   }
   const budget = Math.min(...budgets.map(match => Number(match[1])));
   const constraints = words(text
+    .replace(/\bin (?:these|the) (?:search )?results\b/g, "")
     .replace(/\b(ton kho|con hang|in stock|available)\b/g, "")
     .replace(ceiling, ""));
   const qualifiers = constraints.filter((word) => !queryWords.has(word) && !topic.has(word));
