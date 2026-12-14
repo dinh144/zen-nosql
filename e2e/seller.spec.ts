@@ -1,0 +1,107 @@
+import { test, expect, type Page } from "@playwright/test";
+import { AxeBuilder } from "@axe-core/playwright";
+import { createHash } from "node:crypto";
+import { client, inventory, orders, products, sellers, users } from "../lib/db.ts";
+
+const id = crypto.randomUUID();
+const token = crypto.randomUUID();
+const sku = "DK-" + id.slice(0, 6).toUpperCase();
+const ids = Array.from({ length: 11 }, (_, i) => id + "-" + String(i).padStart(2, "0"));
+const skus = ids.map((_, i) => i ? sku + "-" + i : sku);
+
+test.beforeAll(async () => {
+  await users.insertOne({
+    _id: id, email: id + "@example.test", role: "seller",
+    session: createHash("sha256").update(token).digest("hex"),
+    expires: new Date(Date.now() + 300000),
+  });
+  await sellers.insertOne({ _id: id, name: "Góc Gỗ" });
+  const originals = await products.find({ _id: { $in: ids.map((_, i) => "P" + i) } })
+    .sort({ _id: 1 }).project<import("../lib/model").Product>({ embedding: 0 }).toArray();
+  expect(originals).toHaveLength(ids.length);
+  await products.insertMany(originals.map((p, i) => ({
+    ...p, _id: ids[i], seller: id, variants: [{ sku: skus[i], price: p.variants[0].price }],
+  })));
+  await inventory.insertMany(skus.map((_id, i) => ({ _id, available: 4 + i, held: i ? 0 : 2 })));
+});
+
+test.afterAll(async () => {
+  await inventory.deleteMany({ _id: { $in: skus } });
+  await products.deleteMany({ seller: id });
+  await sellers.deleteOne({ _id: id });
+  await users.deleteOne({ _id: id });
+  await client.close();
+});
+
+async function visit(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page).toHaveURL(/\/$/);
+  await page.context().addCookies([{ url: page.url(), name: "zen", value: token }]);
+  await page.goto(path);
+}
+
+async function checkViews(page: Page, screen: string) {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const theme of ["light", "dark"]) {
+      await page.goto("/seller/" + screen + "?theme=" + theme);
+      await expect(page.locator("main.shop")).toBeVisible();
+      await expect(page.locator("main.shop")).toHaveAttribute("data-theme", theme);
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      const violations = (await new AxeBuilder({ page }).analyze()).violations;
+      expect(violations.map((v) => [v.id, v.nodes[0]?.target])).toEqual([]);
+      if (process.env.ZEN_SELLER_SHOTS) {
+        await page.screenshot({ path: process.env.ZEN_SELLER_SHOTS + "/" + screen + "-" + width + "-" + theme + ".png" });
+      }
+    }
+  }
+}
+
+test("shop owner can find a SKU and change only its available count", async ({ page }) => {
+  await visit(page, "/seller/inventory");
+  await page.getByRole("link", { name: "Trang sau" }).click();
+  await expect(page.getByText("2 / 2")).toBeVisible();
+  await page.getByRole("textbox").fill(sku);
+  await page.getByRole("button", { name: "Tìm mã" }).click();
+  await expect(page.locator("details")).toHaveCount(1);
+  await page.getByRole("spinbutton").fill("8");
+  await page.getByRole("button", { name: "Lưu số lượng" }).press("Enter");
+  await expect(page.getByText("Đã lưu số lượng có thể bán.")).toBeVisible();
+  await expect(page.getByRole("spinbutton")).toHaveValue("8");
+  expect(await inventory.findOne({ _id: sku })).toMatchObject({ available: 8, held: 2 });
+  await page.getByRole("link", { name: "EN", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
+  await checkViews(page, "inventory");
+});
+
+test("orders show this shop’s subtotal and omit private fields even in the response", async ({ page }) => {
+  const line = {
+    seller: id, sku, name: "Cam", category: "lamp" as const, qty: 2, price: 260000, image: "/item-0.webp",
+  };
+  const foreign = crypto.randomUUID();
+  const buyer = crypto.randomUUID();
+  const provider = crypto.randomUUID();
+  const orderIds = Array.from({ length: 4 }, () => crypto.randomUUID());
+  try {
+    await orders.insertMany(orderIds.map((_id, i) => ({
+      _id, created: new Date(Date.now() - i * 3600000), buyer,
+      state: i % 2 ? "expired" : "cancelled", stripeSession: provider,
+      lines: [{ ...line, qty: i + 2 }, { ...line, seller: foreign, sku: foreign }],
+      total: (i + 4) * line.price,
+    })));
+    await visit(page, "/seller/inventory?theme=light");
+    await page.getByRole("link", { name: "Đơn hàng" }).click();
+    await expect(page.getByRole("heading", { name: "Đơn hàng" })).toBeVisible();
+    await expect(page.locator("summary").first()).toContainText("520.000");
+    await page.locator("summary").nth(1).press("Enter");
+    await expect(page.locator("details").nth(1).locator(".shop-row")).toContainText(sku);
+    const html = await (await page.reload())!.text();
+    for (const secret of [foreign, buyer, provider]) expect(html).not.toContain(secret);
+    await page.getByRole("link", { name: "EN", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
+    await checkViews(page, "orders");
+  } finally {
+    await orders.deleteMany({ _id: { $in: orderIds } });
+  }
+});
