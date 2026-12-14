@@ -729,6 +729,8 @@
   max-height: 92dvh; overflow: auto; outline: none;
 }
 .studio-g .studio-dialog-title { font-size: 25px; font-weight: bold; }
+@media (min-width: 541px) { .studio-g dialog.studio-reasons-dialog[data-slot="dialog-content"] { max-height: 85svh; } }
+.studio-g .studio-reasons-dialog .studio-dialog-title { font-size: 18px; }
 .studio-no-script {
   position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; gap: 16px;
   background: var(--card); color: var(--foreground);
@@ -737,6 +739,12 @@
 .studio-no-script button { padding: 12px; background: var(--primary); color: var(--primary-foreground); }
 
 .studio-g .studio-rail { min-width: 0; }
-.studio-g .studio-g-review [data-slot="native-select"] { height: auto; appearance: auto; }
-.studio-g .studio-g-review [data-slot="native-select-icon"] { display: none; }
-.studio-g .studio-g-review [data-slot="field-legend"] { margin: 0; font: inherit; }
+.studio-g .studio-g-review [data-slot="native-select"] { height: auto; padding-inline-end: 32px; }
+
+.studio-g .studio-g-review [data-slot="field-legend"] { margin: 0; font-size: inherit; line-height: inherit; }
+
+.studio-g .set-edit-request [data-slot="input-group"] { display: contents; }
+.studio-g .set-edit-request .studio-g-submit-edit { width: auto; height: auto; }
+@media (forced-colors: active), (prefers-reduced-motion: reduce) {
+  .studio-g .studio-searching { color: inherit; background: none !important; }
+}
