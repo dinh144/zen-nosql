@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { qaEnabled } from "../../../lib/assistant/qa-contract";
+import { current } from "../../../lib/auth";
+import CatalogueSignIn from "../../catalogue/sign-in";
 import { categoryProducts } from "../../../lib/catalogue";
 import { categories, features, labels } from "../../../lib/model";
 import { productOffers } from "../../../lib/product";
@@ -26,7 +28,7 @@ export default async function ProductPage({ params, searchParams }: {
     notFound();
   }
   const { lang, theme, with: peer } = await searchParams;
-  const offers = await productOffers(sku, peer);
+  const [offers, account] = await Promise.all([productOffers(sku, peer), current()]);
   if (!offers) notFound();
   const [first, second] = offers;
   const { category } = first;
@@ -47,11 +49,14 @@ export default async function ProductPage({ params, searchParams }: {
   const path = "/products/" + encodeURIComponent(sku);
   return (
     <main className="dir-g" lang={query.lang} data-theme={query.theme} data-view="catalogue">
-      <CatalogueHeader query={query} sku={sku} peer={peer} />
+      <CatalogueHeader query={query} sku={sku} peer={peer} role={account?.role} />
       <div className="dir-g-shell offer-view">
-        <Link className="offer-back" href={{ pathname: "/catalogue", query, hash: "browse" }}>
-          <ArrowLeft />{labels[category][vi ? 0 : 1]}
-        </Link>
+        <div className="browse-heading">
+          <Link className="offer-back" href={{ pathname: "/catalogue", query, hash: "browse" }}>
+            <ArrowLeft />{labels[category][vi ? 0 : 1]}
+          </Link>
+          {!account && <CatalogueSignIn {...query} />}
+        </div>
         <div className="offer-heading">
           <h1>{second ? t("So sánh sản phẩm", "Compare offers") : first.name}</h1>
         </div>
