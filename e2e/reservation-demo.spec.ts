@@ -2,12 +2,13 @@ import { test, expect, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { createHash, randomUUID } from "node:crypto";
 import { MongoClient } from "mongodb";
+import { db as appDb } from "../lib/db.ts";
 import type { Cart, Order, Product, Stock, User } from "../lib/model";
 
 test("one reservation follows the buyer, seller and admin and releases the same stock", async ({ browser, baseURL }) => {
   test.setTimeout(120000);
   const client = new MongoClient(process.env.MONGODB_URI!);
-  const db = client.db("goc");
+  const db = client.db(appDb.databaseName);
   const users = db.collection<User>("users");
   const sellers = db.collection<{ _id: string; name: string }>("sellers");
   const stock = db.collection<Stock>("inventory");

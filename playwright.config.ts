@@ -2,6 +2,9 @@ import { defineConfig } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 
+process.env.MONGODB_DB = "goc_e2e";
+const database = { MONGODB_DB: process.env.MONGODB_DB };
+
 const forwarded = process.env.STRIPE_FORWARD === "1";
 const stripe = process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_");
 const local = "http://127.0.0.1:4417";
@@ -16,14 +19,16 @@ export default defineConfig({
   use: { baseURL: local },
   webServer: [
     {
-      command: "pnpm start -H 127.0.0.1 -p 4417",
+      command: "node --env-file=.env tests/setup-database.ts && pnpm start -H 127.0.0.1 -p 4417",
+      timeout: 180_000,
       url: local,
-      env: { ...fixture, STRIPE_SECRET_KEY: "", APP_URL: local },
+      env: { ...database, ...fixture, STRIPE_SECRET_KEY: "", APP_URL: local },
     },
     ...(stripe ? [{
       command: "pnpm start -H 127.0.0.1 -p 4419",
       url: hosted,
       env: {
+        ...database,
         STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY!,
         STRIPE_WEBHOOK_SECRET: forwarded ? (process.env.STRIPE_WEBHOOK_SECRET ?? "") : "whsec_zen_playwright_local_fixture",
         APP_URL: hosted,

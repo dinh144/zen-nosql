@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./fixtures";
 import { AxeBuilder } from "@axe-core/playwright";
 import { MongoClient } from "mongodb";
+import { db as appDb } from "../lib/db.ts";
 import type { Product, Stock } from "../lib/model";
 
 test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
@@ -133,7 +134,7 @@ test("product details compare exact SKUs and distinguish a price change from a s
 
 test("catalogue puts buyable variants first and labels sold-out and matching-name cards", async ({ page }) => {
   await using client = await new MongoClient(process.env.MONGODB_URI!).connect();
-  const db = client.db("goc");
+  const db = client.db(appDb.databaseName);
   const products = db.collection<Product>("products");
   const inventory = db.collection<Stock>("inventory");
   const id = crypto.randomUUID();

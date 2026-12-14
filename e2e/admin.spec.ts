@@ -2,11 +2,12 @@ import { test, expect } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { createHash } from "node:crypto";
 import { MongoClient } from "mongodb";
+import { db as appDb } from "../lib/db.ts";
 import { passwordHash } from "../lib/password.ts";
 import type { User } from "../lib/model.ts";
 
 const client = new MongoClient(process.env.MONGODB_URI!);
-const users = client.db("goc").collection<User>("users");
+const users = client.db(appDb.databaseName).collection<User>("users");
 
 test.afterAll(() => client.close());
 

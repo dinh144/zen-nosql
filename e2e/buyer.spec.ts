@@ -2,10 +2,11 @@ import { test, expect, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { createHash } from "node:crypto";
 import { MongoClient } from "mongodb";
+import { db as appDb } from "../lib/db.ts";
 import type { Cart, Product, User } from "../lib/model";
 
 const client = new MongoClient(process.env.MONGODB_URI!);
-const db = client.db("goc");
+const db = client.db(appDb.databaseName);
 const users = db.collection<User>("users");
 const carts = db.collection<Cart>("carts");
 const buyer = crypto.randomUUID();
