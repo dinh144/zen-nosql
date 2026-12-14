@@ -18,7 +18,13 @@ export default async function ProductPage({ params, searchParams }: {
 }) {
   await connection();
   if (!qaEnabled()) notFound();
-  const { sku } = await params;
+  const { sku: segment } = await params;
+  let sku: string;
+  try {
+    sku = decodeURIComponent(segment);
+  } catch {
+    notFound();
+  }
   const { lang, theme, with: peer } = await searchParams;
   const offers = await productOffers(sku, peer);
   if (!offers) notFound();
@@ -51,10 +57,12 @@ export default async function ProductPage({ params, searchParams }: {
           {choices.size > 0 && <form action={path}>
             <input type="hidden" name="lang" value={query.lang} />
             <input type="hidden" name="theme" value={query.theme} />
-            <label htmlFor="peer">{t("Mã cùng loại", "Same category")}</label>
-            <select name="with" id="peer" defaultValue={peer}>
-              {[...choices].map(([code, name]) => <option key={code} value={code}>{name} · {code}</option>)}
-            </select>
+            <label htmlFor="peer">{t("Chọn hoặc nhập mã cùng loại", "Choose or enter a same-category SKU")}</label>
+            <input type="text" name="with" id="peer" list="peers" required maxLength={128}
+              defaultValue={peer ?? choices.keys().next().value} />
+            <datalist id="peers">
+              {[...choices].map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            </datalist>
             <button className="dir-g-button">{t("So sánh", "Compare")}</button>
           </form>}
         </div>

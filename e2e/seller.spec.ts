@@ -78,7 +78,10 @@ test("shop owner can find a SKU and change only its available count", async ({ p
     header.getByRole("link", { name: "Giao diện sáng" }), header.getByRole("button", { name: "Đăng xuất" }),
     header.getByRole("link", { name: "Kho hàng" }), header.getByRole("link", { name: "Đơn hàng" }),
   ];
-  await stops[0].focus();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator(".shop-pages svg").first()).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(stops[0]).toBeFocused();
   for (const stop of stops.slice(1)) {
     await page.keyboard.press("Tab");
     await expect(stop).toBeFocused();
@@ -87,7 +90,6 @@ test("shop owner can find a SKU and change only its available count", async ({ p
     await page.keyboard.press("Shift+Tab");
     await expect(stop).toBeFocused();
   }
-  await expect(page.locator(".shop-pages svg").first()).toBeVisible();
   await page.getByRole("link", { name: "Trang sau" }).click();
   await expect(page.getByText("2 / 2")).toBeVisible();
   await page.getByRole("textbox").fill(sku);

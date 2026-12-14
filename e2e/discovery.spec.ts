@@ -52,6 +52,13 @@ test("product details compare exact SKUs and distinguish a price change from a s
   await expect(page.locator(".offer-grid article")).toHaveCount(2);
   await page.getByRole("link", { name: "Light theme" }).click();
   await expect(page.locator(".offer-grid article")).toHaveCount(2);
+  await page.goto("/products/G0?lang=en&theme=dark");
+  await expect(page.locator('#peers option[value="G100"]')).toHaveCount(0);
+  await page.getByRole("combobox", { name: /same-category SKU/ }).fill("G100");
+  await page.getByRole("button", { name: "Compare" }).click();
+  await expect(page.locator(".offer-grid h2")).toHaveText([/ · G0$/, / · G100$/]);
+  await expect(page.locator("main")).toHaveAttribute("lang", "en");
+  await expect(page.locator("main")).toHaveAttribute("data-theme", "dark");
   await page.goto("/products/G50?with=G50-L");
   await expect(page.getByText("Không có khác biệt về thông số được ghi nhận.")).toBeVisible();
   await expect(page.getByText("Màu", { exact: true })).toHaveCount(2);
