@@ -1,0 +1,43 @@
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
+import { labels } from "../../lib/model";
+import { recentScenes } from "../../lib/scene-library";
+import { preferences, requireRole, type Preferences } from "../navigation";
+import { BuyerPage, StudioLink } from "../purchase";
+import { localTime } from "../order-states";
+import "./scenes.css";
+
+export default async function Scenes({ searchParams }: { searchParams: Promise<Preferences> }) {
+  const params = await searchParams;
+  const buyer = await requireRole("buyer", params);
+  const query = preferences(params);
+  const en = query.lang === "en";
+  const t = (vi: string, english: string) => en ? english : vi;
+  const rows = await recentScenes(buyer._id).toArray();
+  return (
+    <BuyerPage params={query} path="/scenes" title={t("Ảnh của tôi", "My photos")}>
+      <div className="purchase-row scene-guide">
+        <p>{rows.length
+          ? t("Mở lại ảnh để kiểm tra nhãn. Giá và gợi ý sẽ được cập nhật khi bạn chọn Lưu và phối.",
+              "Reopen a photo to review labels. Save and match refreshes prices and suggestions.")
+          : t("Bạn chưa có ảnh nào. Mở Studio để tải ảnh bàn làm việc hoặc thử ảnh mẫu.",
+              "No photos yet. Open Studio to upload a desk photo or try the sample.")}</p>
+        <StudioLink params={query} />
+      </div>
+      <div className="scene-cards">
+        {rows.map((row) => (
+          <Link key={row._id} prefetch={false} className="dir-g-panel scene-card"
+            href={{ pathname: "/", query: { ...query, scene: row._id } }}>
+            <img src={"/photos/" + row._id} alt={t("Ảnh bàn làm việc", "Desk photo")} loading="lazy" />
+            <small>{localTime(row.created, en)}</small>
+            <h2>{row.slots.map(({ category }) => labels[category][en ? 1 : 0]).join(" · ")}</h2>
+            <span>{t("Kiểm tra nhãn", "Review labels")} <ArrowUpRight /></span>
+          </Link>
+        ))}
+      </div>
+      <p className="purchase-note">{t(
+        "MongoDB · Chỉ mục người mua và ngày tải giúp tìm 10 ảnh gần nhất. Chỉ bạn xem được ảnh của mình.",
+        "MongoDB · The buyer and date index finds your ten latest uploads. Your photos are private.")}</p>
+    </BuyerPage>
+  );
+}

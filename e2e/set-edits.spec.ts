@@ -9,13 +9,14 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
     return;
   }
   const changed = page.getByRole("list", { name: "Món thay đổi" });
-  await expect(changed).toContainText(/Nấm.*790\.000.*Trăng.*250\.000/);
+  await expect(changed).toHaveCount(0);
   await page.getByRole("slider").press("End");
   const total = page.locator(".checkout .total strong");
   const before = await total.innerText();
   const pinned = page.locator(".product[data-pinned=true] .name");
   const fixedName = await pinned.innerText();
   await cheaper.first().click();
+  await expect(changed).toContainText(/Nấm.*790\.000.*Trăng.*250\.000/);
   await expect(page.getByRole("status").filter({ hasText: "zen đã tìm được món thay thế." })).toBeVisible();
   await expect(total).toHaveText(before);
   await page.getByRole("button", { name: "Áp dụng thay đổi" }).click();
@@ -53,7 +54,7 @@ test("keyboard focus follows the suggested swap through apply and undo", async (
   test.skip(process.env.ZEN_INLINE_EDITS !== "1", "Inline edits disabled");
   await page.goto("/");
   await page.getByRole("slider").press("End");
-  await page.getByRole("button", { name: "Xem trước thay đổi" }).press("Enter");
+  await page.getByRole("button", { name: "Xem phương án tiết kiệm" }).press("Enter");
   const apply = page.getByRole("button", { name: "Áp dụng thay đổi" });
   await expect(apply).toBeFocused();
   await page.keyboard.press("Enter");

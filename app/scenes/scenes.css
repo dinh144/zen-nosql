@@ -1,0 +1,6 @@
+.scene-guide { margin-bottom: 24px; }
+.scene-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); }
+.scene-card { display: grid; gap: 10px; max-width: 560px; }
+.scene-card:hover { border-color: var(--g-focus); }
+.scene-card img { width: 100%; aspect-ratio: 1.6; object-fit: contain; border-radius: 14px; background: var(--g-raised); }
+.scene-card span { display: flex; gap: 6px; align-items: center; font-weight: 650; color: var(--g-accent); align-self: end; }

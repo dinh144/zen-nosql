@@ -6,6 +6,8 @@ test("phone shoppers can review the savings and see every item before adding the
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const suggestion = page.getByRole("region", { name: "Phương án tiết kiệm" });
+  await expect(suggestion).toHaveCount(0);
+  await page.getByRole("button", { name: "Xem phương án tiết kiệm" }).click();
   await expect(suggestion).toContainText("Tiết kiệm 540.000");
   await expect(suggestion).toContainText("Tổng mới 3.180.000");
   await expect(page.locator(".checkout .total")).toContainText("3.720.000");

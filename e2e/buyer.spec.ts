@@ -83,14 +83,15 @@ test("private recent orders include seeded receipts and support live reservation
   const foreign = crypto.randomUUID();
   const seedId = "O" + Date.now().toString().slice(-11);
   const product = (await products.findOne({ _id: "P0" }))!;
-  const line = { sku: id, name: product.name, category: product.category, seller: product.seller,
+  const sku = "G" + Date.now();
+  const line = { sku, name: product.name, category: product.category, seller: product.seller,
     image: product.images[0], price: product.variants[0].price, qty: 2 };
   try {
     await login(page);
     await page.goto("/orders");
     await expect(page.getByText("Bạn chưa có đơn hàng.")).toBeVisible();
-    await products.insertOne({ ...product, _id: id, variants: [{ sku: id, price: line.price }] });
-    await stock.insertOne({ _id: id, available: 5, held: 0 });
+    await products.insertOne({ ...product, _id: id, variants: [{ sku, price: line.price }] });
+    await stock.insertOne({ _id: sku, available: 5, held: 0 });
     await orders.insertMany([seedId, foreign].map((_id, index) => ({
       _id, buyer: index ? foreign : buyer, state: "shipped", created: new Date(Date.now() - 86400000),
       lines: [line], total: line.price * 2, stripeSession: "privateSession",
@@ -110,15 +111,57 @@ test("private recent orders include seeded receipts and support live reservation
     await page.getByRole("link", { name: "Về danh sách đơn hàng" }).click();
     await page.locator(".purchase-order").first().click();
     await expect(page.getByText(/Giữ đến/)).toBeVisible();
+    await expect(page.locator(".purchase-line")).toContainText("Đèn bàn · " + sku);
+    await expect(page.locator(".purchase-line")).not.toContainText(id);
+    await expect(page.getByText(/Thanh toán thử chưa/)).toBeVisible();
     await capture(page, "/orders/" + id, "receipt");
     await page.getByRole("button", { name: "Hủy giữ hàng" }).click();
     await expect(page.getByRole("status")).toContainText("Đã hủy");
     await page.getByRole("link", { name: "Kiểm tra lại tình trạng hàng" }).click();
     await expect(page.getByText("Hiện còn · 5")).toBeVisible();
-    expect(await stock.findOne({ _id: id })).toMatchObject({ available: 5, held: 0 });
+    expect(await stock.findOne({ _id: sku })).toMatchObject({ available: 5, held: 0 });
   } finally {
     await orders.deleteMany({ _id: { $in: [id, seedId, foreign] } });
-    await stock.deleteOne({ _id: id });
+    await stock.deleteOne({ _id: sku });
     await products.deleteOne({ _id: id });
+  }
+});
+
+test("a buyer can reopen an older photo privately and return to the sample", async ({ page }) => {
+  const { mkdir, writeFile, unlink } = await import("node:fs/promises");
+  const sharp = (await import("sharp")).default;
+  const scenes = db.collection<import("../lib/model").Scene>("scenes");
+  const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  await login(page);
+  await page.goto("/scenes");
+  await expect(page.getByText(/Bạn chưa có ảnh nào/)).toBeVisible();
+  try {
+    await mkdir(".photos", { recursive: true });
+    const image = await sharp("public/desk.webp").resize(720).jpeg().toBuffer();
+    for (const id of ids) await writeFile(".photos/" + id, image, { flag: "wx" });
+    await scenes.insertMany(ids.map((_id, i) => ({
+      _id, buyer: i === 2 ? crypto.randomUUID() : buyer, created: new Date(Date.now() - i * 86400000),
+      slots: [{ category: i ? "lamp" : "keyboard", uncertain: false, attributes: i ? "Đèn màu cam" : "Bàn phím",
+        box: [0.1, 0.1, 0.5, 0.5] }],
+    })));
+    await capture(page, "/scenes", "scenes");
+    await expect(page.locator(".scene-card")).toHaveCount(2);
+    await page.locator(".scene-card").last().press("Enter");
+    await expect(page.locator(".studio-g-review textarea").first()).toHaveValue("Đèn màu cam");
+    await expect(page.locator(".photo img[src^='/photos/']").first()).toHaveAttribute("src", "/photos/" + ids[1]);
+    await page.getByRole("button", { name: "Xem ảnh mẫu" }).click();
+    await expect(page.locator(".studio-g-sample-photo")).toBeVisible();
+    await page.goto("/?scene=" + ids[2]);
+    await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+    expect((await page.request.get("/photos/" + ids[2])).status()).toBe(404);
+    await page.goto("/");
+    await expect(page.locator(".studio-g-sample-photo")).toBeVisible();
+    await expect(page.locator(".studio-g-quick-swap")).toHaveCount(0);
+    await page.getByRole("button", { name: "Tài khoản" }).click();
+    await page.getByRole("link", { name: "Ảnh của tôi" }).click();
+    await expect(page.locator(".scene-card")).toHaveCount(2);
+  } finally {
+    await scenes.deleteMany({ _id: { $in: ids } });
+    await Promise.all(ids.map((id) => unlink(".photos/" + id).catch(() => undefined)));
   }
 });

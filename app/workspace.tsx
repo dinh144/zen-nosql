@@ -340,6 +340,7 @@ export default function Workspace({
     setEdited(null);
     setBudget(value => Math.min(value, 5000000));
     setBudgetStatus(null);
+    window.history.replaceState(null, "", "/?lang=" + t("vi", "en") + "&theme=" + (dark ? "dark" : "light"));
     setScene(null);
     setSlots(sample);
     setPins(sample.map(() => null));
@@ -794,16 +795,10 @@ export default function Workspace({
                   }
                 }}
               />
-              <button
-                disabled={busy}
-                onClick={() =>
-                  user
-                    ? picker.current?.click()
-                    : (setAfterLogin("photo"), login.current?.showModal())
-                }
-              >
+              {!scene && <span className="studio-sample-label">{t("Ảnh mẫu", "Sample")}</span>}
+              <button disabled={busy} onClick={() => picker.current?.click()}>
                 {busy ? <ZenMark state="reading" /> : <ScanLine />}
-                {busy ? t("Đang xem ảnh…", "Checking photo…") : t("Tải ảnh", "Upload photo")}
+                {busy ? t("Đang xem ảnh…", "Checking photo…") : t("Tải ảnh của bạn", "Upload your photo")}
               </button>
               </div>
               <p className="studio-g-photo-note" aria-live="polite">
@@ -882,7 +877,10 @@ export default function Workspace({
                       </div>
                       {slider}
                     </div>
-                    {quickSwap && compared && (
+                    {suggested && <button className="link studio-g-review-swap" aria-disabled={editBusy} onClick={(event) => {
+                      if (!editBusy) void requestSwap(0, "cheaper", event.currentTarget);
+                    }}>{t("Xem phương án tiết kiệm", "Preview savings")}</button>}
+                    {preview?.quick && compared && (
                       <section className="studio-g-quick-swap" aria-label={t("Phương án tiết kiệm", "Lower-cost option")}>
                         {comparison}
                         <div className="studio-g-quick-summary">
@@ -890,9 +888,6 @@ export default function Workspace({
                             <strong>{t("Tiết kiệm ", "Save ")}{money(totalPrice(compared.previous) - totalPrice(compared.next))}</strong>
                             <span>{t("Tổng mới ", "New total ")}{money(totalPrice(compared.next))}</span>
                           </div>
-                          {suggested && <button className="link studio-g-review-swap" aria-disabled={editBusy} onClick={(event) => {
-                            if (!editBusy) void requestSwap(0, "cheaper", event.currentTarget);
-                          }}>{t("Xem trước thay đổi", "Preview swap")}</button>}
                           {preview?.quick && previewActions}
                         </div>
                       </section>
@@ -1039,7 +1034,7 @@ export default function Workspace({
             </div>
           </main>
         )}
-        <dialog ref={login} aria-labelledby="account" className="account-dialog">
+        <dialog ref={login} onClose={() => { pendingPhoto.current = null; }} aria-labelledby="account" className="account-dialog">
           <div className="split">
             <h2 id="account"><ZenMark state={error ? "blocked" : "idle"} />
               {user ? t("Tài khoản", "Account") : t("Đăng nhập", "Sign in")}
@@ -1055,6 +1050,7 @@ export default function Workspace({
           {user ? (
             <>
               <p>{user.email}</p>
+              {user.role === "buyer" && <Link className="link" href={{ pathname: "/scenes", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Ảnh của tôi", "My photos")}</Link>}
               {user.role === "buyer" && <Link className="link" href={{ pathname: "/cart", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Mở giỏ hàng", "Open cart")}</Link>}
               {user.role === "buyer" && <Link className="link" href={{ pathname: "/orders", query: { lang: t("vi", "en"), theme: dark ? "dark" : "light" } }}>{t("Đơn hàng", "Orders")}</Link>}
               <button

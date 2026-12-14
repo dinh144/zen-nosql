@@ -61,7 +61,7 @@ try {
     }
     const apply = main ? "Áp dụng thay đổi" : "Áp dụng";
     async function propose(page) {
-      if (main) await page.getByRole("button", { name: "Xem trước thay đổi", exact: true }).click();
+      if (main) await page.getByRole("button", { name: "Xem phương án tiết kiệm", exact: true }).click();
       await expect(page.getByRole("button", { name: apply, exact: true })).toBeVisible();
     }
     function openLogin(page) {
