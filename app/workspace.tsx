@@ -325,7 +325,7 @@ export default function Workspace({
     setEditStatus(t("zen đang tìm các món hợp với yêu cầu của bạn…", "zen is finding items that fit your request…"));
     try {
       const result = await editSetText({
-        request: editRequest,
+        request: editRequest, language: lang ? "en" : "vi",
         ...selection(),
         candidates: slots.map(({ offers }) => offers.map(({ sku }) => sku)),
       }, revision);

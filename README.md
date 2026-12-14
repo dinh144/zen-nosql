@@ -23,7 +23,7 @@ pnpm schema
 pnpm seed
 ```
 
-Expect a successful ping, eight validated collections and 5,000 seeded products. To enable hybrid search, install the Google Cloud CLI and obtain Vertex AI access to the [configured project](docs/mongodb.md#search-and-matching). Generating missing embeddings can incur charges. If ADC is already configured, keep the existing login. Otherwise run the login command once. Run the index command, then repeat the last check until both indexes are ready.
+Expect a successful ping, nine validated collections and 5,000 seeded products. To enable hybrid search, install the Google Cloud CLI and obtain Vertex AI access to the [configured project](docs/mongodb.md#search-and-matching). Generating missing embeddings can incur charges. If ADC is already configured, keep the existing login. Otherwise run the login command once. Run the index command, then repeat the last check until both indexes are ready.
 
 ```bash
 gcloud auth application-default login
@@ -71,7 +71,7 @@ try {
 } finally { await client.close() }'
 ```
 
-The first command reports totals and non-seed counts. No buyer is eligible without an explicit `--buyer UUID`. Leave off `--apply`. The second checks both Search indexes and runs a keyword query for a mouse. Expect eight application collections with strict validation and 5,000 vectors on a fully indexed seed. For a query plan comparison, run the [seller example](docs/mongodb.md#seller-query-evidence).
+The first command reports totals and non-seed counts. No buyer is eligible without an explicit `--buyer UUID`. Leave off `--apply`. The second checks both Search indexes and runs a keyword query for a mouse. Expect nine application collections with strict validation and 5,000 vectors on a fully indexed seed. For a query plan comparison, run the [seller example](docs/mongodb.md#seller-query-evidence).
 
 ## Run tests with isolated data
 
