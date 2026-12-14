@@ -15,19 +15,12 @@ Verified on 14 December 2026 at `75bf673` against the seeded `goc_e2e` replica s
 
 ## Reproduce the table
 
-Run from the repository root with Bash, Node 26, installed dependencies, a local MongoDB URI in `.env` and the seeded test database with validators and queryable `words` and `visual` indexes. At this revision `lib/db.ts:14` hardcodes the database. The command changes only a temporary copy and checks its database name before running any queries. The race removes its temporary SKU. Both validation and deletion probes roll back.
+Run from the repository root with Bash, Node 26, installed dependencies, a local MongoDB URI in `.env` and the seeded test database with validators and queryable `words` and `visual` indexes. Follow the [isolated setup](../README.md#run-tests-with-isolated-data) to populate `goc_e2e`. The command explicitly selects that database and checks the name before running any queries. The race removes its temporary SKU. Both validation and deletion probes roll back.
 
 ```bash
 (
 set -eu
-tmp=$(mktemp -d)
-trap 'rm -r "$tmp"' EXIT
-cp -R lib "$tmp/"
-ln -s "$PWD/node_modules" "$tmp/node_modules"
-sed -i 's/client.db("goc")/client.db("goc_e2e")/' "$tmp/lib/db.ts"
-envFile="$PWD/.env"
-cd "$tmp"
-flock /tmp/zen-heavy.lock nice -n 10 node --env-file="$envFile" --input-type=module <<'JS'
+MONGODB_DB=goc_e2e flock /tmp/zen-heavy.lock nice -n 10 node --env-file=.env --input-type=module <<'JS'
 import { client, db, products, inventory, scenes, users } from "./lib/db.ts"
 import { lastUnitRace, mongoEvidence } from "./lib/evidence.ts"
 import { adminReport } from "./lib/reports.ts"

@@ -4,7 +4,7 @@ Studio matches desk accessories to a photo and a budget. See [zen on MongoDB](do
 
 ## Quickstart
 
-Use Node 26.15.0, pnpm 12.26.0 and `mongosh`. Start a dedicated [Atlas Local deployment](https://www.mongodb.com/docs/atlas/cli/current/atlas-cli-deploy-local/) or a MongoDB replica set with MongoDB Search and Vector Search. Transactions need a replica set. The search pipeline needs `$rankFusion` (MongoDB 8.0 or newer). Get the deployment URI and an account with `readWrite` and `dbAdmin` on `goc` and permission to manage Search indexes. **Use a disposable local deployment.** This revision always selects `goc`, even when the URI names a different database.
+Use Node 26.15.0, pnpm 12.26.0 and `mongosh`. Start a dedicated [Atlas Local deployment](https://www.mongodb.com/docs/atlas/cli/current/atlas-cli-deploy-local/) or a MongoDB replica set with MongoDB Search and Vector Search. Transactions need a replica set. The search pipeline needs `$rankFusion` (MongoDB 8.0 or newer). Get the deployment URI and an account with `readWrite` and `dbAdmin` on the selected database and permission to manage Search indexes. **Use a disposable local deployment.** `MONGODB_DB` selects the database and defaults to `goc`. A database in the URI can specify authentication context but does not select the app database.
 
 From the repository root, create your local configuration once. Keep existing private files intact.
 
@@ -41,7 +41,7 @@ Open [Studio](http://localhost:3000/). Sign in with `u21@zen.example` for the bu
 
 ### Local tests
 
-TODO: Follow the forthcoming “Run tests with isolated data” section for database name configuration. Until then, use a separate disposable seeded replica set for all write tests. Never point them at the demo deployment.
+Follow [the isolated database setup](#run-tests-with-isolated-data) to grant local access and choose between copying a seeded `goc` and seeding the test databases directly. Vitest selects `goc_unit`. Playwright selects `goc_e2e` for both the fixtures and the app servers. Use a disposable local replica set for these tests.
 
 ```bash
 pnpm exec playwright install chromium
