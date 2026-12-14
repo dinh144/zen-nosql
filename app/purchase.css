@@ -67,3 +67,5 @@
   }
   .purchase-stock { scroll-margin-bottom: 82px; }
 }
+
+.purchases :is(.purchase-receipt-grid, .scene-guide) .purchase-link { display: inline-grid; align-items: center; min-height: 24px; }
