@@ -9,6 +9,13 @@ test("buyer session cookie and server session end together", async ({ page, emai
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(password);
+    await page.locator("[name=email]").evaluate(input => {
+      const role = document.createElement("input");
+      role.type = "hidden";
+      role.name = "role";
+      role.value = "admin";
+      input.closest("form")!.append(role);
+    });
     await page.locator("[value=" + mode + "]").click();
     await page.getByRole("button", { name: "Tài khoản", exact: true }).click();
     const cookie = (await page.context().cookies()).find(c => c.name === "zen");
