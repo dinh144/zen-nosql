@@ -8,7 +8,7 @@ const day = {
   },
 };
 type Metrics = {
-  daily: { _id: string; count: number }[];
+  daily: { _id: string; count: number; held: number; amount: number; reserved: number }[];
   shops: { _id: string; amount: number }[];
   top: {
     _id: string;
@@ -18,23 +18,31 @@ type Metrics = {
     image: string;
   }[];
 };
-export async function adminReport() {
-  const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+export async function adminReport(now = new Date()) {
+  const today = new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
   const end = new Date(today + "T00:00:00+07:00").getTime();
   const start = new Date(end - 6 * 86400000);
-  const [metrics, costs, names] = await Promise.all([
+  const paid = { $in: ["$state", ["paid", "shipped"]] };
+  const [metrics, costs] = await Promise.all([
     orders
       .aggregate<Metrics>([
         {
           $match: {
-            created: { $gte: start },
-            state: { $in: ["paid", "shipped"] },
+            created: { $gte: start, $lte: now },
+            state: { $in: ["paid", "shipped", "held"] },
           },
         },
         {
           $facet: {
-            daily: [{ $group: { _id: day, count: { $sum: 1 } } }],
+            daily: [{ $group: {
+              _id: day,
+              count: { $sum: { $cond: [paid, 1, 0] } },
+              held: { $sum: { $cond: [paid, 0, 1] } },
+              amount: { $sum: { $cond: [paid, "$total", 0] } },
+              reserved: { $sum: { $cond: [paid, 0, "$total"] } },
+            } }],
             shops: [
+              { $match: { state: { $ne: "held" } } },
               { $unwind: "$lines" },
               {
                 $group: {
@@ -48,6 +56,7 @@ export async function adminReport() {
               { $limit: 5 },
             ],
             top: [
+              { $match: { state: { $ne: "held" } } },
               { $unwind: "$lines" },
               {
                 $group: {
@@ -71,7 +80,7 @@ export async function adminReport() {
         cost: number;
         count: number;
       }>([
-        { $match: { created: { $gte: start } } },
+        { $match: { created: { $gte: start, $lte: now } } },
         {
           $group: {
             _id: { day, model: "$model", operation: { $ifNull: ["$operation", "photo"] } },
@@ -82,19 +91,21 @@ export async function adminReport() {
         { $sort: { "_id.day": -1 } },
       ])
       .toArray(),
-    sellers.find().toArray(),
   ]);
+  const names = await sellers.find({ _id: { $in: metrics?.shops.map((s) => s._id) ?? [] } }).toArray();
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = new Date(start.getTime() + 7 * 3600000 + i * 86400000)
       .toISOString()
       .slice(0, 10);
+    const row = metrics?.daily.find((d) => d._id === date);
     return {
-      date,
-      count: metrics?.daily.find((d) => d._id === date)?.count ?? 0,
+      date, count: row?.count ?? 0, held: row?.held ?? 0,
+      amount: row?.amount ?? 0, reserved: row?.reserved ?? 0,
     };
   });
   return {
     kind: "admin" as const,
+    now,
     days,
     top: metrics?.top ?? [],
     shops: (metrics?.shops ?? []).map((shop) => ({

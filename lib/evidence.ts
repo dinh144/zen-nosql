@@ -1,0 +1,79 @@
+import { client, inventory, products } from "./db.ts";
+import { holdUnits } from "./checkout.ts";
+import { sellerOrders } from "./reports.ts";
+import { ranking } from "./search.ts";
+import type { Slot } from "./model.ts";
+
+export async function previewHold(sku: string) {
+  return client.withSession(async (session) => {
+    session.startTransaction();
+    try {
+      const before = await inventory.findOne({ _id: sku }, { session });
+      if (!before || before.available < 1) return null;
+      await holdUnits(sku, 1, session);
+      const after = await inventory.findOne({ _id: sku }, { session });
+      if (!after) return null;
+      return { available: before.available, held: before.held, nextAvailable: after.available, nextHeld: after.held };
+    } finally {
+      // This preview never commits or creates an order.
+      await session.abortTransaction();
+    }
+  });
+}
+
+type Hit = { sku: string; seller: string; details?: { details: { inputPipelineName: string; rank?: number }[] } };
+
+async function retrieveEvidence() {
+  const sample = await products.findOne({ "variants.sku": "G4" },
+    { projection: { category: 1, attributes: 1, embedding: 1 } });
+  if (!sample) return null;
+  const slot: Slot = {
+    category: sample.category, attributes: sample.attributes.finish + " " + sample.attributes.shade,
+    uncertain: false, box: [0, 0, 1, 1],
+  };
+  const project = { _id: 0, sku: { $first: "$variants.sku" }, seller: 1 };
+  if (sample.embedding) {
+    const pipeline = ranking(slot, sample.embedding);
+    const first = pipeline[0];
+    if ("$rankFusion" in first) {
+      const hit = await products.aggregate<Hit>([
+        { $rankFusion: { ...first.$rankFusion, scoreDetails: true } },
+        { $limit: 1 },
+        { $project: { ...project, details: { $meta: "scoreDetails" } } },
+      ], { maxTimeMS: 4000 }).next().catch(() => null);
+      if (hit) {
+        const rank = (name: string) => hit.details?.details?.find((d) => d.inputPipelineName === name)?.rank ?? null;
+        return { sku: hit.sku, seller: hit.seller, hybrid: true, words: rank("words"), visual: rank("visual") };
+      }
+    }
+  }
+  const hit = await products.aggregate<Hit>([
+    ...ranking(slot), { $limit: 1 }, { $project: project },
+  ], { maxTimeMS: 4000 }).next().catch(() => null);
+  return hit && { sku: hit.sku, seller: hit.seller, hybrid: false, words: 1, visual: null };
+}
+
+export async function mongoEvidence() {
+  const hit = await retrieveEvidence();
+  const sku = hit?.sku ?? "G4";
+  const seller = hit?.seller ?? (await products.findOne(
+    { "variants.sku": sku }, { projection: { seller: 1 } },
+  ))?.seller;
+  const [plan, stock] = await Promise.all([
+    seller ? sellerOrders(seller).maxTimeMS(3000).explain("executionStats").catch(() => null) : null,
+    previewHold(sku).catch(() => null),
+  ]);
+  const stats = plan?.executionStats;
+  // Only expose the actual winning index and counters, never the query or its identifiers.
+  let stage = plan?.queryPlanner?.winningPlan;
+  stage = stage?.queryPlan ?? stage;
+  while (stage?.inputStage && !stage.indexName) stage = stage.inputStage;
+  return {
+    sku, stock,
+    retrieval: hit ? { hybrid: hit.hybrid, words: hit.words, visual: hit.visual } : null,
+    plan: stats ? {
+      examined: stats.totalDocsExamined as number, returned: stats.nReturned as number,
+      index: typeof stage?.indexName === "string" ? stage.indexName as string : null,
+    } : null,
+  };
+}

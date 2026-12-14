@@ -46,6 +46,15 @@ export async function addSet(buyer: string, items: Variant[]) {
 export class Conflict extends Error {}
 import { holdDuration } from "./hold-duration.ts";
 export { holdDuration } from "./hold-duration.ts";
+export async function holdUnits(sku: string, qty: number, session: import("mongodb").ClientSession) {
+  const result = await inventory.updateOne(
+    { _id: sku, available: { $gte: qty } },
+    { $inc: { available: -qty, held: qty } },
+    { session },
+  );
+  if (!result.matchedCount) throw new Conflict();
+}
+
 export async function reserve(buyer: string, revision: string) {
   return client.withSession((session) =>
     session.withTransaction(async () => {
@@ -64,12 +73,7 @@ export async function reserve(buyer: string, revision: string) {
           ))
         )
           throw new Conflict();
-        const r = await inventory.updateOne(
-          { _id: sku, available: { $gte: qty } },
-          { $inc: { available: -qty, held: qty } },
-          { session },
-        );
-        if (!r.matchedCount) throw new Conflict();
+        await holdUnits(sku, qty, session);
       }
       const order: Order = {
         _id: revision,
