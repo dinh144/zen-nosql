@@ -113,7 +113,7 @@ for (const lang of ["vi", "en"] as const) {
         const copy = page.getByRole("button", { name: lang === "en" ? "Copy receipt ID" : "Sao chép mã đơn" });
         await copy.focus();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("status").filter({ hasText: lang === "en" ? "Receipt ID copied." : "Đã sao chép mã đơn." })).toBeVisible();
+        await expect(page.getByRole("dialog").filter({ hasText: lang === "en" ? "Receipt ID copied." : "Đã sao chép mã đơn." })).toBeVisible();
         await expect(copy).toBeFocused();
         expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(id);
         await check("held");

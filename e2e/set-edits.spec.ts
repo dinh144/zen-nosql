@@ -34,6 +34,8 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
   await expect(page.locator(".studio-g-applied")).toContainText(/Đã đổi .*Nấm sang .*Trăng · Giảm 540\.000/);
   await expect(pinned).toHaveText(fixedName);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.getByRole("dialog", { name: "Đã hoàn tác." })).toBeVisible();
+  await expect(page.getByText("Đã hoàn tác.", { exact: true })).toHaveCount(1);
   await expect(total).toHaveText(before);
   await expect(page.getByRole("button", { name: "Hoàn tác" })).toHaveCount(0);
 });

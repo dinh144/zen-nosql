@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useSearchParams } from "next/navigation"
 import { Toast as ToastPrimitive } from "@base-ui/react/toast"
 import { cn } from "cn"
 
@@ -179,7 +180,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
   )
 }
 
-function ToastList() {
+function ToastList({ en }: { en: boolean }) {
   const { toasts } = ToastPrimitive.useToastManager()
 
   return toasts.map((toastItem) => (
@@ -191,7 +192,7 @@ function ToastList() {
           <ToastDescription />
         </div>
         <ToastAction />
-        <ToastClose />
+        <ToastClose aria-label={en ? "Close notification" : "Đóng thông báo"} />
       </ToastContent>
     </Toast>
   ))
@@ -202,12 +203,13 @@ function Toaster({
   toastManager = toast,
   ...props
 }: ToastPrimitive.Provider.Props) {
+  const en = useSearchParams().get("lang") === "en"
   return (
     <ToastProvider toastManager={toastManager} {...props}>
       {children}
       <ToastPortal>
-        <ToastViewport>
-          <ToastList />
+        <ToastViewport aria-label={en ? "Notifications" : "Thông báo"}>
+          <ToastList en={en} />
         </ToastViewport>
       </ToastPortal>
     </ToastProvider>

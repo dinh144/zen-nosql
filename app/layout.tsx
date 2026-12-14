@@ -1,3 +1,4 @@
+import { Toaster } from "@/components/ui/toast";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -25,7 +26,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     <html lang={lang} suppressHydrationWarning>
       <body>
         <ZenTheme>
-          <TooltipProvider>{children}</TooltipProvider>
+          <TooltipProvider><Toaster>{children}</Toaster></TooltipProvider>
           <Suspense><RouteFocus /></Suspense>
         </ZenTheme>
       </body>

@@ -81,7 +81,7 @@ test("an empty inventory page links back to the first page", async ({ page }) =>
 });
 
 test("shop owner can find a SKU and change only its available count", async ({ page }) => {
-  await visit(page, "/seller/inventory");
+  await visit(page, "/seller/inventory?theme=dark");
   await page.setViewportSize({ width: 390, height: 844 });
   const header = page.locator(".zen-header");
   const stops = [
@@ -110,6 +110,9 @@ test("shop owner can find a SKU and change only its available count", async ({ p
   await page.getByRole("button", { name: "Lưu số lượng" }).press("Enter");
   await expect(page.getByText("Đã lưu số lượng có thể bán.")).toBeVisible();
   await expect(page.getByRole("spinbutton")).toHaveValue("8");
+  await page.getByRole("button", { name: "Lưu số lượng" }).click();
+  await expect(page.getByRole("status")).toContainText("Nhập số nguyên mới");
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
   expect(await inventory.findOne({ _id: sku })).toMatchObject({ available: 8, held: 2 });
   await page.getByRole("link", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
