@@ -1,9 +1,14 @@
 "use server";
 
 import { current } from "../../lib/auth";
-import { mongoEvidence } from "../../lib/evidence";
+import { compareSearch, mongoEvidence } from "../../lib/evidence";
 
 export async function inspect() {
   if (!(await current("admin"))) return null;
   return mongoEvidence().catch(() => null);
+}
+
+export async function compare() {
+  if (!(await current("admin"))) return null;
+  return compareSearch().catch(() => null);
 }

@@ -1,6 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixtures";
 import { AxeBuilder } from "@axe-core/playwright";
+import { MongoClient } from "mongodb";
+import type { Product, Stock } from "../lib/model";
 
 test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
 
@@ -127,4 +129,66 @@ test("product details compare exact SKUs and distinguish a price change from a s
   await expect(page.locator(".product[data-pinned=true] .name")).toContainText(offerName);
   await checkViews(page, "/products/G0", "product");
   await checkViews(page, "/products/G0?with=G4", "compare");
+});
+
+test("catalogue puts buyable variants first and labels sold-out and matching-name cards", async ({ page }) => {
+  await using client = await new MongoClient(process.env.MONGODB_URI!).connect();
+  const db = client.db("goc");
+  const products = db.collection<Product>("products");
+  const inventory = db.collection<Stock>("inventory");
+  const id = crypto.randomUUID();
+  const sku = (suffix: string) => "CAT-" + id.slice(0, 8) + "-" + suffix;
+  const name = "Đèn bàn thử " + id.slice(0, 4);
+  const fixture: Omit<Product, "_id" | "variants"> = {
+    seller: "U1", name, category: "lamp", description: "Catalogue display fixture",
+    attributes: { finish: "Vàng bơ Butter yellow", shade: "dome" },
+    images: ["/portraits/v1/lamp-butter-yellow-dome.webp"],
+  };
+  const ids = ["sold-out", "available", "unknown"].map(sku);
+  const stockIds = ["sold-out", "cheap", "available"].map(sku);
+  try {
+    await products.insertMany([
+      { ...fixture, _id: ids[0], variants: [{ sku: sku("sold-out"), price: 1000 }] },
+      { ...fixture, _id: ids[1], variants: [{ sku: sku("cheap"), price: 2000 }, { sku: sku("available"), price: 4000 }] },
+      { ...fixture, _id: ids[2], variants: [{ sku: sku("unknown"), price: 3000 }] },
+    ]);
+    await inventory.insertMany(stockIds.map(_id => ({ _id, available: _id === sku("available") ? 1 : 0, held: 0 })));
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      for (const theme of ["light", "dark"]) {
+        await page.goto("/catalogue?category=lamp&lang=vi&theme=" + theme);
+        await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Khám phá sản phẩm");
+        await page.evaluate(() => document.fonts.ready);
+        const cards = page.locator(".browse-card").filter({ hasText: name });
+        await expect(cards.locator(".browse-price small")).toHaveText(
+          [sku("available"), sku("unknown"), sku("sold-out")],
+        );
+        const buyable = cards.nth(0);
+        const soldOut = cards.nth(2);
+        await expect(buyable.locator(".browse-price b")).toHaveText("4.000 ₫");
+        await expect(buyable.locator(".browse-stock")).toHaveCount(0);
+        await expect(cards.nth(1).locator(".browse-stock")).toHaveText("Chưa rõ tồn kho");
+        await expect(soldOut.locator(".browse-stock")).toHaveText("Hết hàng");
+        await expect(soldOut.locator(".browse-heading strong")).toContainText("Vàng bơ");
+        expect(new Set(await cards.locator(".browse-heading strong").allTextContents()).size).toBe(3);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect((await new AxeBuilder({ page }).analyze()).violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
+        if (process.env.ZEN_DISCOVERY_SHOTS) {
+          await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/catalogue-stock-" + width + "-" + theme + ".png", fullPage: true });
+        }
+      }
+    }
+    await page.goto("/catalogue?category=lamp&lang=en");
+    const soldOut = page.locator(".browse-card").filter({ hasText: sku("sold-out") });
+    await expect(soldOut.locator(".browse-stock")).toHaveText("Out of stock");
+    await soldOut.click();
+    await expect(page).toHaveURL(new RegExp("/products/" + sku("sold-out") + "[?]"));
+    await expect(page.locator(".offer-grid").getByText("Out of stock", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Use this item in Studio/ })).toHaveCount(0);
+  } finally {
+    await Promise.all([
+      products.deleteMany({ _id: { $in: ids } }),
+      inventory.deleteMany({ _id: { $in: stockIds } }),
+    ]);
+  }
 });

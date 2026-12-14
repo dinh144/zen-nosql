@@ -32,7 +32,7 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
     event.preventDefault();
     if (pending) return;
     const { category, question } = Object.fromEntries(new FormData(event.currentTarget));
-    setPriceQuestion(/(?:^|[^\p{L}])(?:giá|price|cost)(?!\p{L})/iu.test(String(question)));
+    setPriceQuestion(/(?:^|[^\p{L}])(?:giá|prices?|costs?)(?!\p{L})/iu.test(String(question)));
     setPending(true);
     setResult(null);
     try {

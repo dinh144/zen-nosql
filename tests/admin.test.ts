@@ -1,7 +1,8 @@
-import { afterAll, expect, test } from "vitest";
+import { afterAll, expect, test, vi } from "vitest";
 import { client, orders, usage, inventory } from "../lib/db.ts";
 import { adminReport } from "../lib/reports.ts";
-import { mongoEvidence, previewHold } from "../lib/evidence.ts";
+import * as embeddings from "../lib/embed.ts";
+import { compareSearch, mongoEvidence, previewHold } from "../lib/evidence.ts";
 
 afterAll(() => client.close());
 
@@ -27,6 +28,19 @@ test("Vietnam midnight window separates held amounts from paid sales and AI call
     expect(report.shops[0].amount).toBe(80);
     expect(report.costs).toHaveLength(1);
     expect(report.costs[0]).toMatchObject({ count: 1, cost: 0.01 });
+    const later = new Date("2000-03-10T00:00:00+07:00");
+    for (const end of [undefined, "2000-02-31", "2000-03-11", "invalid"]) {
+      const latest = await adminReport(later, end);
+      expect(latest.selected).toBe(false);
+      expect(latest.end).toBe("2000-02-07");
+      expect(latest.days[6].count).toBe(2);
+    }
+    const previous = await adminReport(later, "2000-01-31");
+    expect(previous.days[6]).toMatchObject({ date: "2000-01-31", count: 1 });
+    expect(previous.costs).toHaveLength(0);
+    const quiet = await adminReport(later, "2000-03-01");
+    expect(quiet.days[0].date).toBe("2000-02-24");
+    expect(quiet.days.every(day => day.count === 0 && day.held === 0)).toBe(true);
   } finally {
     await orders.deleteMany({ buyer: id });
     await usage.deleteOne({ _id: id });
@@ -44,6 +58,22 @@ test("preview reads both stock snapshots and aborts its transaction", async () =
     expect(await previewHold(sku)).toBeNull();
   } finally {
     await inventory.deleteOne({ _id: sku });
+  }
+});
+
+test("each ranking comparison embeds fresh text and never substitutes a stored vector on failure", async () => {
+  const token = vi.spyOn(embeddings, "adc").mockResolvedValue("test");
+  const embed = vi.spyOn(embeddings, "embed").mockRejectedValue(new Error("offline"));
+  try {
+    const first = await compareSearch();
+    const second = await compareSearch();
+    expect(embed).toHaveBeenCalledTimes(2);
+    expect(embed).toHaveBeenCalledWith(first.query, "test", "RETRIEVAL_QUERY");
+    expect(first.hybrid).toBeNull();
+    expect(second.hybrid).toBeNull();
+  } finally {
+    token.mockRestore();
+    embed.mockRestore();
   }
 });
 
