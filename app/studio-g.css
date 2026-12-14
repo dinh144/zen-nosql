@@ -613,3 +613,21 @@
     grid-template: "intro" auto "photo" auto "proposal" auto "dock" auto / minmax(0, 1fr);
   }
 }
+
+.studio-g .photo .dir-g-marker[data-proposed=true] {
+  outline: 3px solid #fbe58f; outline-offset: 4px; z-index: 3;
+}
+.studio-g .studio-photo-preview {
+  position: absolute; z-index: 4; inset: auto var(--g-edge) 72px auto; max-width: calc(100% - 2 * var(--g-edge));
+  display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 12px;
+  background: var(--g-surface); color: var(--g-ink); border: 1px solid var(--g-line); font-size: 13px;
+}
+.app.studio-g .photo .studio-photo-preview img { width: 42px; height: 42px; object-fit: contain; border-radius: 6px; }
+.studio-g .studio-photo-preview button { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.studio-g .desk-marker-link { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.studio-g .desk-plan-summary {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; list-style: none; padding: 0; margin: 0;
+  font-size: 12px;
+}
+.studio-g .desk-plan-summary li { display: grid; }
+.studio-g .desk-plan-summary span { color: var(--g-muted); }
