@@ -37,3 +37,6 @@
 
 .market-proof .market-readout { gap: 10px; }
 .market-proof .market-readout :is(p, strong) { line-height: 1.45; }
+
+.market-evidence-link { display: inline-grid; align-content: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.market-proof { scroll-margin-top: 16px; }
