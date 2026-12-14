@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../components/ui/button";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { categories, labels, type Scene } from "../lib/model";
@@ -66,7 +67,7 @@ export default function Editor({
     <div>
       <h2>{t("Ảnh này không còn nhãn", "No labels left on this photo")}</h2>
       <p>{t("Tải ảnh khác hoặc thử ảnh mẫu để phối bộ mới.", "Upload another photo or try the sample to build a new set.")}</p>
-      <button type="button" className="link" onClick={onSample}>{t("Phối với ảnh mẫu", "Build with the sample photo")}</button>
+      <Button variant="zen" type="button" className="link" onClick={onSample}>{t("Phối với ảnh mẫu", "Build with the sample photo")}</Button>
     </div>
   );
   return (
@@ -82,26 +83,26 @@ export default function Editor({
           : error === "search"
           ? t("Nhãn đã lưu. Tìm kiếm sản phẩm đang gián đoạn.", "Your labels are saved. Product search is temporarily unavailable.")
           : t("Chưa thể cập nhật bộ sản phẩm.", "We couldn’t update your set.")}</p>
-        {error !== "remove" && <button className="buy" disabled={loading}>{t("Thử lại", "Try again")}</button>}
-        <button type="button" className="link studio-g-retry-sample" onClick={onSample}>
+        {error !== "remove" && <Button variant="zen" type="submit" className="buy" disabled={loading}>{t("Thử lại", "Try again")}</Button>}
+        <Button variant="zen" type="button" className="link studio-g-retry-sample" onClick={onSample}>
           {t("Phối với ảnh mẫu", "Build with the sample photo")}
-        </button>
+        </Button>
       </div>}
 
       <div className="review-objects" aria-label={t("Món trong ảnh", "Items in your photo")}>
         {scene.slots.map((slot, index) => (
           <div key={index} style={{ display: "flex", gap: 4 }}>
-            <button type="button" aria-pressed={active === index} style={{ flex: 1 }}
+            <Button variant="zen" type="button" aria-pressed={active === index} style={{ flex: 1 }}
               onClick={() => onSelect(index)}>
               <span className="match-number">{index + 1}</span>
               {labels[slot.category][lang]}
-            </button>
-            <button type="button" disabled={loading}
+            </Button>
+            <Button variant="zen" type="button" disabled={loading}
               aria-label={t("Bỏ món", "Remove item") + " " + (index + 1) + " · " + labels[slot.category][lang]}
               title={t("Bỏ món và phối lại", "Remove item and rematch")}
               onClick={(event) => void save(event.currentTarget.form!, index)}>
               <X size={16} aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         ))}
       </div>
@@ -125,11 +126,11 @@ export default function Editor({
           </label>
         </fieldset>
       ))}
-      {(!error || error === "remove") && <button disabled={loading} className="buy">
+      {(!error || error === "remove") && <Button variant="zen" type="submit" disabled={loading} className="buy">
         {loading && <ZenMark state="loading" />}
         {loading ? t("Đang tìm…", "Searching…") : t("Lưu và phối", "Save and match")}
 
-      </button>}
+      </Button>}
     </form>
   );
 }

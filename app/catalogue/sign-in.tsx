@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "../../components/ui/button";
 import { useActionState, useRef } from "react";
 import { signIn } from "../actions";
 import type { Filters } from "./header";
@@ -16,13 +17,13 @@ export default function CatalogueSignIn({ lang, theme, secondary = false }: Filt
   }, false);
   return (
     <>
-      <button className={secondary ? "browse-secondary-signin" : "dir-g-button"} onClick={() => dialog.current?.showModal()}>
+      <Button variant="zen" type="button" className={secondary ? "browse-secondary-signin" : "dir-g-button"} onClick={() => dialog.current?.showModal()}>
         {t("Đăng nhập", "Sign in")}
-      </button>
+      </Button>
       <dialog ref={dialog} className="browse-login" aria-labelledby="browse-login-title">
         <div className="browse-heading">
           <h2 id="browse-login-title">{t("Đăng nhập", "Sign in")}</h2>
-          <button onClick={() => dialog.current?.close()}>{t("Đóng", "Close")}</button>
+          <Button variant="zen" type="button" onClick={() => dialog.current?.close()}>{t("Đóng", "Close")}</Button>
         </div>
         <form action={submit}>
           <label>Email<input name="email" type="email" autoComplete="username" required maxLength={254} /></label>
@@ -30,8 +31,8 @@ export default function CatalogueSignIn({ lang, theme, secondary = false }: Filt
             <input name="password" type="password" autoComplete="current-password" required minLength={10} maxLength={128} />
           </label>
           {error && <p role="alert">{t("Kiểm tra lại email và mật khẩu.", "Check your email and password.")}</p>}
-          <button className="dir-g-button" name="mode" value="login" disabled={pending}>{t("Đăng nhập", "Sign in")}</button>
-          <button name="mode" value="register" disabled={pending}>{t("Tạo tài khoản", "Create account")}</button>
+          <Button variant="zen" type="submit" className="dir-g-button" name="mode" value="login" disabled={pending}>{t("Đăng nhập", "Sign in")}</Button>
+          <Button variant="zen" type="submit" name="mode" value="register" disabled={pending}>{t("Tạo tài khoản", "Create account")}</Button>
         </form>
       </dialog>
     </>

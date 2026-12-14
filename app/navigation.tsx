@@ -1,3 +1,4 @@
+import { Button } from "../components/ui/button";
 import Link from "next/link";
 import { PrimaryLinks } from "./primary-links";
 import { redirect } from "next/navigation";
@@ -41,18 +42,18 @@ export function Navigation({ role, path, params, filters = {} }: {
     <header className="zen-header">
       <Link className="dir-g-brand" href={home}><img src="/brand/mark.svg" alt="" />zen</Link>
       <nav className="zen-controls" aria-label={t("Tùy chọn", "Preferences")}>
-        <Link className="dir-g-icon" scroll={false} href={{ pathname: path, query: { ...filters, ...query, lang: t("en", "vi") } }}>{t("EN", "VI")}</Link>
+        <Button variant="zen" nativeButton={false} render={<Link role="link" className="dir-g-icon" scroll={false} href={{ pathname: path, query: { ...filters, ...query, lang: t("en", "vi") } }} />}>{t("EN", "VI")}</Button>
         <ThemeLink path={path} query={{ ...filters, ...query }} />
-        {role === "buyer" && <Link className="dir-g-icon" href={{ pathname: "/cart", query }}
-          prefetch={false} aria-label={t("Giỏ hàng", "Cart")} aria-current={path === "/cart" ? "page" : undefined}>
+        {role === "buyer" && <Button variant="zen" nativeButton={false} render={<Link role="link" className="dir-g-icon" href={{ pathname: "/cart", query }}
+          prefetch={false} aria-label={t("Giỏ hàng", "Cart")} aria-current={path === "/cart" ? "page" : undefined} />}>
           <ShoppingBag />
-        </Link>}
+        </Button>}
         {role && <form action={async () => {
           "use server";
           await logout();
           redirect(roleHome(undefined, query));
         }}>
-          <button className="dir-g-icon" aria-label={t("Đăng xuất", "Sign out")}><LogOut /></button>
+          <Button variant="zen" type="submit" className="dir-g-icon" aria-label={t("Đăng xuất", "Sign out")}><LogOut /></Button>
         </form>}
       </nav>
       <PrimaryLinks role={role} path={path} query={query} catalogue={qaEnabled()} category={filters.category} />

@@ -1,5 +1,6 @@
 import { cartLineInput } from "../../lib/forms/commerce";
 import { formFields } from "../../lib/forms/fields";
+import { Button } from "../../components/ui/button";
 import { localTime, stripeNotice } from "../order-states";
 import { pageTitle } from "../page-title";
 import type { QuantityAction } from "./quantity-form";
@@ -60,9 +61,9 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
     if (!result) redirect("/cart?conflict=1&" + suffix);
     redirect(result.url ?? "/orders/" + encodeURIComponent(result.order._id) + "?" + suffix);
   }
-  const checkoutButton = <button disabled={blocked} className="dir-g-button">
+  const checkoutButton = <Button variant="zen" type="submit" disabled={blocked} className="dir-g-button">
     {stripeReady ? t("Thanh toán thử", "Test checkout") : t("Giữ hàng ngay", "Reserve this set")}
-  </button>;
+  </Button>;
   const footer = cart ? <form action={checkout} className="purchase-reserve">
     <div className="purchase-reserve-total">
       <strong>{total}</strong>

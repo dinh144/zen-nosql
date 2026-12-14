@@ -1,3 +1,4 @@
+import { Button } from "../components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Scene } from "./theme";
 import Link from "next/link";
@@ -64,8 +65,8 @@ export async function PurchaseLines({ lines, en, stock, edit, held }: {
             {edit && <QuantityForm action={edit.bind(null, line.sku)}>
               <input type="number" inputMode="numeric" name="qty" min={1} max={stock.get(line.sku) ?? 0}
                 key={line.qty} required defaultValue={line.qty} aria-label={(en ? "Quantity" : "Số lượng") + " · " + line.sku} />
-              <button className="purchase-edit" name="action" value="update">{en ? "Update" : "Cập nhật"}</button>
-              <button className="purchase-edit" name="action" value="remove" formNoValidate>{en ? "Remove" : "Bỏ món"}</button>
+              <Button variant="zen" type="submit" className="purchase-edit" name="action" value="update">{en ? "Update" : "Cập nhật"}</Button>
+              <Button variant="zen" type="submit" className="purchase-edit" name="action" value="remove" formNoValidate>{en ? "Remove" : "Bỏ món"}</Button>
             </QuantityForm>}
           </div>}
           </div>
