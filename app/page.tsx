@@ -1,24 +1,24 @@
-import { redirect } from "next/navigation";
+import { redirect, notFound } from "next/navigation";
 import { roleHome } from "./navigation";
 import { stripeReady } from "../lib/stripe";
 import { example } from "../lib/search";
-import { orders, scenes } from "../lib/db";
+import { ownedScene } from "../lib/scene-library";
+import { orders } from "../lib/db";
 import { current } from "../lib/auth";
 import { qaEnabled } from "../lib/assistant/qa-contract";
 import Workspace from "./workspace";
-export default async function Home({ searchParams }: { searchParams: Promise<{ payment?: string | string[]; theme?: string; lang?: string }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ scene?: string; payment?: string | string[]; theme?: string; lang?: string }> }) {
   const account = await current();
-  const { payment, theme, lang } = await searchParams;
+  const { payment, theme, lang, scene } = await searchParams;
   const paid = account?.role === "buyer" && typeof payment === "string" &&
     /^[a-f0-9-]{36}$/.test(payment) &&
     await orders.findOne({ _id: payment, buyer: account._id, state: "paid" }, { projection: { _id: 1 } });
   if (account && account.role !== "buyer") redirect(roleHome(account.role, { lang, theme }));
-  const latest =
-    account?.role === "buyer"
-      ? await scenes.findOne({ buyer: account._id }, { sort: { created: -1 } })
-      : null;
+  const latest = account && scene ? await ownedScene(account._id, scene) : null;
+  if (scene !== undefined && !latest) notFound();
   return (
     <Workspace
+      key={latest?._id ?? "sample"}
       report={null}
       ready={stripeReady}
       sample={await example()}

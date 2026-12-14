@@ -126,3 +126,42 @@ test("private recent orders include seeded receipts and support live reservation
     await products.deleteOne({ _id: id });
   }
 });
+
+test("a buyer can reopen an older photo privately and return to the sample", async ({ page }) => {
+  const { mkdir, writeFile, unlink } = await import("node:fs/promises");
+  const sharp = (await import("sharp")).default;
+  const scenes = db.collection<import("../lib/model").Scene>("scenes");
+  const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  await login(page);
+  await page.goto("/scenes");
+  await expect(page.getByText(/Bạn chưa có ảnh nào/)).toBeVisible();
+  try {
+    await mkdir(".photos", { recursive: true });
+    const image = await sharp("public/desk.webp").resize(720).jpeg().toBuffer();
+    for (const id of ids) await writeFile(".photos/" + id, image, { flag: "wx" });
+    await scenes.insertMany(ids.map((_id, i) => ({
+      _id, buyer: i === 2 ? crypto.randomUUID() : buyer, created: new Date(Date.now() - i * 86400000),
+      slots: [{ category: i ? "lamp" : "keyboard", uncertain: false, attributes: i ? "Đèn màu cam" : "Bàn phím",
+        box: [0.1, 0.1, 0.5, 0.5] }],
+    })));
+    await capture(page, "/scenes", "scenes");
+    await expect(page.locator(".scene-card")).toHaveCount(2);
+    await page.locator(".scene-card").last().press("Enter");
+    await expect(page.locator(".studio-g-review textarea").first()).toHaveValue("Đèn màu cam");
+    await expect(page.locator(".photo img[src^='/photos/']").first()).toHaveAttribute("src", "/photos/" + ids[1]);
+    await page.getByRole("button", { name: "Xem ảnh mẫu" }).click();
+    await expect(page.locator(".studio-g-sample-photo")).toBeVisible();
+    await page.goto("/?scene=" + ids[2]);
+    await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+    expect((await page.request.get("/photos/" + ids[2])).status()).toBe(404);
+    await page.goto("/");
+    await expect(page.locator(".studio-g-sample-photo")).toBeVisible();
+    await expect(page.locator(".studio-g-quick-swap")).toHaveCount(0);
+    await page.getByRole("button", { name: "Tài khoản" }).click();
+    await page.getByRole("link", { name: "Ảnh của tôi" }).click();
+    await expect(page.locator(".scene-card")).toHaveCount(2);
+  } finally {
+    await scenes.deleteMany({ _id: { $in: ids } });
+    await Promise.all(ids.map((id) => unlink(".photos/" + id).catch(() => undefined)));
+  }
+});

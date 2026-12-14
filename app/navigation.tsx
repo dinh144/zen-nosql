@@ -41,7 +41,7 @@ export function Navigation({ role, path, params, filters = {} }: {
   } else if (role !== "admin") {
     links.push(["/", t("Về Studio", "Back to Studio")]);
     if (qaEnabled()) links.push(["/catalogue", t("Danh mục", "Catalogue")]);
-    if (role === "buyer") links.push(["/orders", t("Đơn hàng", "Orders")], ["/cart", t("Giỏ hàng", "Cart")]);
+    if (role === "buyer") links.push(["/scenes", t("Ảnh của tôi", "My photos")], ["/orders", t("Đơn hàng", "Orders")], ["/cart", t("Giỏ hàng", "Cart")]);
   }
   const home = roleHome(role, query);
   return (
