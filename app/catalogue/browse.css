@@ -33,3 +33,4 @@
   .browse nav a { padding: 10px 12px; }
   .browse-price { gap: 4px; }
 }
+.dir-g .citation-link { text-decoration: underline; text-underline-offset: 3px; }

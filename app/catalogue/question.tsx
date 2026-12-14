@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Search, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useState, type FormEvent } from "react";
@@ -10,7 +11,7 @@ import { ZenMark } from "../zen-mark";
 import { attributeLabels, attribute, money } from "./display";
 type Result = { answer: string; citations: Citation[]; hybrid: boolean };
 
-export default function CatalogueQuestion({ locale, category }: { locale: "vi" | "en"; category: Category }) {
+export default function CatalogueQuestion({ locale, category, theme }: { theme: string; locale: "vi" | "en"; category: Category }) {
   const language = locale === "en" ? 1 : 0;
   const t = (vi: string, en: string) => language ? en : vi;
   const insufficient = catalogueCopy[locale].insufficient;
@@ -130,7 +131,8 @@ export default function CatalogueQuestion({ locale, category }: { locale: "vi" |
                 <h2>{item.seller} · {item.name}<ArrowUpRight aria-hidden="true" /></h2>
                 <ul>{item.variants.map((v) => (
                   <li key={v.sku} className="catalogue-variant">
-                    <span>SKU {v.sku}</span><strong>{money(v.price)}</strong>
+                    <Link href={{ pathname: "/products/" + encodeURIComponent(v.sku), query: { lang: locale, theme } }}
+                      className="citation-link" prefetch={false}>SKU {v.sku} <ArrowUpRight /></Link><strong>{money(v.price)}</strong>
                     <small>{v.available === null ? t("Chưa rõ số lượng", "Stock level unknown") : t("Còn " + v.available, v.available + " in stock")}</small>
                   </li>
                 ))}</ul>
