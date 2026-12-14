@@ -8,7 +8,7 @@ import { labels, type Slot } from "./model.ts";
 // Exercise checkout's guarded write in independent transactions without publishing
 // a temporary product or adding artificial orders to the sales report.
 export async function lastUnitRace() {
-  const sku = "race-" + crypto.randomUUID();
+  const sku = "race-" + Date.now() + "-" + crypto.randomUUID();
   await inventory.insertOne({ _id: sku, available: 1, held: 0 });
   try {
     const attempt = () => client.withSession(session =>
