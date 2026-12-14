@@ -78,6 +78,21 @@
   letter-spacing: -.065em;
   text-shadow: 0 2px 26px #110b06c4;
 }
+@media (min-width: 901px) {
+  .studio-g .studio:not(:has(.source)) .intro h1 {
+    position: relative;
+    isolation: isolate;
+    width: fit-content;
+  }
+  .studio-g .studio:not(:has(.source)) .intro h1::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -18px -24px;
+    background: #100b0880;
+    filter: blur(22px);
+  }
+}
 .studio-g .intro p {
   width: fit-content;
   max-width: 34ch;
@@ -176,7 +191,17 @@
   padding: 0;
   object-fit: contain;
 }
-.app.studio-g .uploaded .source .tag { margin: 0; }
+.app.studio-g .uploaded .source .tag {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  width: max-content;
+  height: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 4px 10px 4px 5px;
+  border-radius: var(--radius-md);
+}
 .app.studio-g .uploaded .photoTools { inset: 8px 8px auto auto; }
 
 .app.studio-g .studio .board {
@@ -638,7 +663,7 @@
   padding: 10px; margin-block: 10px; border-radius: 12px; background: var(--g-raised);
 }
 .studio-g .studio-recovery p { width: 100%; color: var(--g-ink); }
-.studio-g .studio-review-jump { display: inline-grid; place-items: center; min-height: 44px; text-decoration: underline; color: #fffaf0; }
+.studio-g .studio-review-jump { padding-inline: 12px; display: inline-grid; place-items: center; min-height: 44px; text-decoration: underline; color: #fffaf0; }
 #photo-review { scroll-margin-top: 12px; }
 .studio-g .desk-plan-evidence .desk-plan-source { color: var(--g-muted); font-weight: 500; }
 

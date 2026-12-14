@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { PendingLabel } from "../../route-loading";
+import { PendingLabel } from "../../buyer-link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";

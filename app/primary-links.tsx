@@ -1,5 +1,5 @@
 import { Button } from "../components/ui/button";
-import { BuyerLink } from "./route-loading";
+import { BuyerLink } from "./buyer-link";
 import type { Role } from "../lib/model";
 import "./navigation.css";
 

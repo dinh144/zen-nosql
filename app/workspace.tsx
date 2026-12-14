@@ -7,10 +7,10 @@ import { Dialog, DialogTitle, DialogClose, StudioDialogContent } from "@/compone
 import { Input } from "@/components/ui/input";
 import { Button } from "../components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { toast } from "@/components/ui/toast";
+import { toast, Toaster } from "@/components/ui/toast";
 import { useAppearance } from "./theme";
 import Link from "next/link";
-import { BuyerLink } from "./route-loading";
+import { BuyerLink } from "./buyer-link";
 import Image from "next/image";
 import { PrimaryLinks } from "./primary-links";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
@@ -39,12 +39,12 @@ import {
 import { solve, totalPrice, type Offer, type SetSlot } from "../lib/match";
 import { swapOffer, type Decision } from "../lib/set-edits";
 import { UserRound } from "lucide-react";
-import Overview from "./report";
+import dynamic from "next/dynamic";
 import type { Report } from "../lib/reports";
-import Editor from "./editor";
+
 import { labels as names, type Scene } from "../lib/model";
 import { upload, signIn, signOut } from "./actions";
-import Bag from "./cart";
+
 import "./dir-g.css";
 import "./studio-g.css";
 import { checkTextPreview, editSetInline, editSetText } from "./set-actions";
@@ -55,6 +55,10 @@ import type { Account, Variant } from "../lib/model";
 const samplePins = [[15, 64], [49, 60], [85, 62], [55, 75]];
 
 import { attribute, priceFormatter } from "./catalogue/display";
+const Overview = dynamic(() => import("./report"));
+const Editor = dynamic(() => import("./editor"));
+const Bag = dynamic(() => import("./cart"));
+
 export default function Workspace({
   account,
   report,
@@ -1352,6 +1356,7 @@ export default function Workspace({
           <div className="split"><strong>{t("Tổng cộng", "Total")}</strong><strong>{money(total)}</strong></div>
           </StudioDialogContent>
         </Dialog>
+        <Toaster />
         <ZenCompanion state={pose} onIdle={setIdle} dense={!!report} />
         {bag && (
           <Bag

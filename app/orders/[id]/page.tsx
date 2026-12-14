@@ -11,7 +11,8 @@ import { stripeReady } from "../../../lib/stripe";
 import { release, confirm } from "../../actions";
 import { priceFormatter } from "../../catalogue/display";
 import { preferences, requireRole, type Preferences } from "../../navigation";
-import { BuyerPage, PurchaseLines } from "../../purchase";
+import { PurchaseLines } from "../../purchase-lines";
+import { BuyerPage } from "../../purchase";
 import { holdNotice, localTime, orderPaid, stateNames, stripeNotice, stripeWait, stripeReopen } from "../../order-states";
 
 export async function generateMetadata({ params, searchParams }: {
