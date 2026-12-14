@@ -19,9 +19,9 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<P
       <div className="purchase-row scene-guide">
         <p>{rows.length
           ? t("Mở lại ảnh để kiểm tra nhãn. Giá và gợi ý sẽ được cập nhật khi bạn chọn Lưu và phối.",
-              "Reopen a photo to review labels. Save and match refreshes prices and suggestions.")
+              "Open a photo to review its labels. Select “Save and match” to update prices and suggestions.")
           : t("Bạn chưa có ảnh nào. Mở Studio để tải ảnh bàn làm việc hoặc thử ảnh mẫu.",
-              "No photos yet. Open Studio to upload a desk photo or try the sample.")}</p>
+              "No photos yet. Upload a photo of your desk or try the sample in Studio.")}</p>
         {rows.length ? <StudioLink params={query} /> : <Link className="purchase-link" href={{ pathname: "/", query }}>
           {t("Mở Studio để tải ảnh", "Open Studio to upload a photo")}
         </Link>}
@@ -43,7 +43,7 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<P
       </div>
       <p className="purchase-note">{t(
         "MongoDB · Chỉ mục người mua và ngày tải giúp tìm 10 ảnh gần nhất. Chỉ bạn xem được ảnh của mình.",
-        "MongoDB · The buyer and date index finds your ten latest uploads. Your photos are private.")}</p>
+        "MongoDB · An index on buyer and upload date finds your ten most recent photos. Your photos are private.")}</p>
     </BuyerPage>
   );
 }

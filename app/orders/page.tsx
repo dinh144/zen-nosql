@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { recentOrders } from "../../lib/purchases";
 import { BuyerPage, StudioLink } from "../purchase";
 import { requireRole, preferences, type Preferences } from "../navigation";
-import { money } from "../catalogue/display";
+import { priceFormatter } from "../catalogue/display";
 import { localTime, stateNames } from "../order-states";
 
 export default async function Orders({ searchParams }: { searchParams: Promise<Preferences> }) {
@@ -11,6 +11,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
   const buyer = await requireRole("buyer", params);
   const query = preferences(params);
   const en = query.lang === "en";
+  const money = priceFormatter(en);
   const t = (vi: string, english: string) => en ? english : vi;
   const rows = await recentOrders(buyer._id).toArray();
   return (
@@ -32,7 +33,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
         </div>}
       </div>
       <p className="purchase-note">{t("MongoDB · Chỉ mục người mua và ngày đặt giúp tìm 10 đơn mới nhất của bạn.",
-        "MongoDB · The buyer and date index retrieves your ten latest orders.")}</p>
+        "MongoDB · An index on buyer and order date finds your ten most recent orders.")}</p>
     </BuyerPage>
   );
 }

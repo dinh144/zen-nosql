@@ -1,6 +1,9 @@
 export type Language = "vi" | "en";
 
-export const money = (price: number) => price.toLocaleString("vi-VN") + "\u00a0₫";
+export function priceFormatter(english: boolean) {
+  const numbers = new Intl.NumberFormat(english ? "en-GB" : "vi-VN");
+  return (price: number) => numbers.format(price) + "\u00a0₫";
+}
 
 export const attributeLabels: Record<string, [string, string]> = {
   finish: ["Màu", "Finish"], shade: ["Chụp đèn", "Shade"], width: ["Chiều rộng", "Width"], fit: ["Kiểu đeo", "Fit"],
@@ -30,7 +33,8 @@ const finishes = [
 export function attribute(lang: Language, key: string, value: string) {
   if (key === "finish") {
     const parts = finishes.find((pair) => pair.join(" ") === value);
-    return parts?.[lang === "vi" ? 0 : 1] ?? value;
+    if (!parts) return value;
+    return lang === "vi" ? parts[0] : parts[1][0].toUpperCase() + parts[1].slice(1);
   }
   if (key === "tiers") return value + (lang === "vi" ? " tầng" : " tiers");
   return Object.hasOwn(translated, value) ? translated[value][lang === "vi" ? 0 : 1] : value;

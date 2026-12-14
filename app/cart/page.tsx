@@ -6,13 +6,14 @@ import { totalPrice } from "../../lib/match";
 import { confirm } from "../actions";
 import { preferences, requireRole, type Preferences } from "../navigation";
 import { BuyerPage, PurchaseLines, StudioLink } from "../purchase";
-import { money } from "../catalogue/display";
+import { priceFormatter } from "../catalogue/display";
 
 export default async function CartPage({ searchParams }: { searchParams: Promise<Preferences & { conflict?: string }> }) {
   const params = await searchParams;
   const buyer = await requireRole("buyer", params);
   const query = preferences(params);
   const en = query.lang === "en";
+  const money = priceFormatter(en);
   const t = (vi: string, english: string) => en ? english : vi;
   const cart = await cartFor(buyer._id);
   const revision = cart?.revision;
@@ -50,8 +51,8 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           <strong>{money(totalPrice(cart.lines))}</strong>
           {blocked ? <p role="alert">{t("Bỏ món không còn bán hoặc giảm số lượng trước khi đặt hàng.",
             "Remove unavailable items or reduce quantities before checkout.")}</p> : <p>{stripeReady ? t("Thanh toán thử qua Stripe. Không thu tiền thật.", "Stripe test checkout. You won’t be charged.")
-            : t(`Giữ hàng ${holdDuration / 60000} phút · Chưa cần thanh toán`, `Hold for ${holdDuration / 60000} minutes · No payment due`)}</p>}
-          <p>{t("Mỗi thay đổi sẽ cập nhật giá của cả giỏ hàng.", "Each change refreshes all cart prices.")}</p>
+            : t(`Giữ hàng ${holdDuration / 60000} phút · Chưa cần thanh toán`, `Reserve for ${holdDuration / 60000} minutes · No payment required`)}</p>}
+          <p>{t("Mỗi thay đổi sẽ cập nhật giá của cả giỏ hàng.", "Prices update whenever you change your cart.")}</p>
           <form action={checkout}><button disabled={blocked} className="dir-g-button">{stripeReady ? t("Thanh toán thử", "Test checkout") : t("Giữ hàng ngay", "Reserve this set")}</button></form>
           <StudioLink params={query} />
         </section>
