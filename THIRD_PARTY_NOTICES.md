@@ -15,3 +15,13 @@ TODO (requires network): confirm the licence at the fetched revision for each
 registry set and add the applicable copyright, licence and attribution text.
 This inventory records source provenance. Licence notices for installed npm
 packages are separate from the terms for copied registry source.
+
+## Animate UI
+
+`@animate-ui/react` version 2.5.1 (npm)
+
+Copyright © 2025 Elliot Sutton
+
+MIT with Commons Clause
+
+The licence permits using the components in an application such as zen. The Commons Clause prohibits selling the components themselves. Retain the copyright notice, MIT licence and Commons Clause when redistributing the covered software. This notice applies to the npm package. The registry source verification above remains open.
