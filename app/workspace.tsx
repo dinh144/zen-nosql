@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { PrimaryLinks } from "./primary-links";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
 import { Slider } from "@base-ui/react/slider";
@@ -652,7 +653,7 @@ export default function Workspace({
     return (
       <div key={i} data-recently-changed={recentlyChanged} data-proposed={Boolean(preview && preview.next[i]?.sku !== preview.previous[i]?.sku)} className={"product product" + i} data-pinned={!!pins[i]} id={"offer-" + i} tabIndex={scene ? -1 : undefined}>
         <div className="offer">
-          <img src={item.image} alt="" loading="lazy" />
+          <Image src={item.image} alt="" width={44} height={44} />
           <div className="name">
             {(scene || i < samplePins.length) && <span className="match-number">{i + 1}</span>}
             {names[slots[i].category][lang]} {item.name}
