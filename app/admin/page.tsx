@@ -56,6 +56,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <div>
             <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
             <p>{range} · {t("Cập nhật", "Updated")} {time} (UTC+7)</p>
+            <a className="market-evidence-link" href="#mongodb-evidence">{t("Đến phần kiểm chứng MongoDB", "Jump to MongoDB evidence")}</a>
           </div>
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
         </div>
@@ -79,7 +80,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             <hr />
             <h2>{t("Đang giữ hàng", "Reserved")} · {number(held)}</h2>
             <b>{money(days.reduce((n, d) => n + d.reserved, 0))}</b>
-            <p>{t("Chưa tính vào doanh thu", "Excluded from sales")}</p>
+            <p>{t("Không tính vào doanh thu đã thanh toán", "Excluded from paid sales")}</p>
           </section>
         </div>
         <Evidence en={en} />
