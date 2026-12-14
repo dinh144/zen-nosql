@@ -1,8 +1,16 @@
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Separator } from "@/components/ui/separator";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { KPI } from "@/components/dashboardblocks/kpi";
+import { ReportValue, SalesChart } from "./sales-chart";
 import { adminExcludeInput } from "../../lib/forms/queries";
 import { Scene } from "../theme";
 import { redirect } from "next/navigation";
 import { pageTitle } from "../page-title";
-import { Navigation, preferences, requireRole } from "../navigation";
+import { ValidatedForm } from "../seller/validated-form";
+import { RoleShell } from "../seller/role-shell";
+import { preferences, requireRole } from "../navigation";
 import { RefreshCw } from "lucide-react";
 import { adminReport } from "../../lib/reports";
 import { labels } from "../../lib/model";
@@ -35,8 +43,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const refresh = latest + (filters.end ? "&end=" + filters.end : "");
   if (!report) return (
     <Scene className="dir-g market" lang={lang}>
-      <div className="market-wrap">
-        <Navigation role="admin" path="/admin" filters={filters} params={{ lang, theme }} />
+      <RoleShell role="admin" path="/admin" query={{ lang, theme }} filters={filters}>
+      <div className="market-wrap" id="market-report">
         <div className="market-row market-title">
           <div>
             <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
@@ -45,10 +53,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Thử lại", "Retry")}</a>
         </div>
       </div>
+      </RoleShell>
     </Scene>
   );
   const { days, top, shops, costs, now } = report;
-  const max = Math.max(1, ...days.map((day) => day.count));
   const paid = days.reduce((n, d) => n + d.count, 0);
   const held = days.reduce((n, d) => n + d.held, 0);
   const short = (date: string) => date.slice(8) + "/" + date.slice(5, 7);
@@ -65,8 +73,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   };
   return (
     <Scene className="dir-g market" lang={lang}>
-      <div className="market-wrap">
-        <Navigation role="admin" path="/admin" filters={filters} params={{ lang, theme }} />
+      <RoleShell role="admin" path="/admin" query={{ lang, theme }} filters={filters}>
+      <div className="market-wrap" id="market-report">
         <div className="market-row market-title">
           <div>
             <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
@@ -76,40 +84,49 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
         </div>
         {params.notice === "date" && <p role="alert">{t("Ngày đã chọn không hợp lệ hoặc sau hôm nay. Đang xem tuần gần nhất.", "Invalid or future date. Showing the latest week.")}</p>}
-        <form className="market-week" action="/admin">
+        <ValidatedForm kind="week" today={report.today} lang={lang} className="market-week" action="/admin">
           <input type="hidden" name="lang" value={lang} />
           <input type="hidden" name="theme" value={theme} />
           <label htmlFor="week-end">{t("Ngày kết thúc tuần báo cáo", "Week ending")}</label>
           <WeekEnd key={report.end} end={report.end} today={report.today} en={en} />
-          <label className="market-exclude"><input type="checkbox" name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn thanh toán thử qua Stripe khỏi doanh thu", "Exclude Stripe test orders from sales")}</label>
-          <button className="dir-g-button">{t("Xem tuần", "View week")}</button>
+          <label className="market-exclude"><Checkbox name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn thanh toán thử qua Stripe khỏi doanh thu", "Exclude Stripe test orders from sales")}</label>
+          <Button type="submit" className="dir-g-button">{t("Xem tuần", "View week")}</Button>
           <div className="market-presets">
             <a className="market-evidence-link" href={latest + "&end=" + report.today}>{t("Hôm nay", "Today")}</a>
             {report.selected
               ? <a className="market-evidence-link" href={latest}>{t("Tuần gần nhất có doanh thu", "Latest week with sales")}</a>
               : <span>{report.hasLatest ? t("Tuần gần nhất có doanh thu", "Latest week with sales") : t("Chưa có doanh thu · 7 ngày qua", "No sales yet · Last seven days")}</span>}
           </div>
-        </form>
+        </ValidatedForm>
         <div className="market-grid">
           <section className="dir-g-panel market-chart">
             <h2>{t("Đơn đã thanh toán", "Paid orders")}</h2>
-            <strong>{number(paid)}</strong>
+            <KPI className="market-kpi"><ReportValue value={paid} en={en} /></KPI>
             <p>{t("Gồm cả đơn đã gửi hàng", "Includes shipped orders")}</p>
-            <div className="market-days">
-              {days.map((day) => <div key={day.date}>
-                <b>{number(day.count)}</b>
-                <span style={{ height: day.count / max * 80 }} />
-                <small>{short(day.date)}</small>
-              </div>)}
-            </div>
+            <SalesChart days={days} en={en} />
+            <details className="market-sales-data">
+              <summary>{t("Xem bảng số liệu theo ngày", "View daily figures")}</summary>
+              <Table aria-label={t("Đơn đã thanh toán theo ngày", "Paid orders by day")}>
+                <TableHeader><TableRow>
+                  <TableHead>{t("Ngày", "Date")}</TableHead>
+                  <TableHead>{t("Đơn đã thanh toán", "Paid orders")}</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {days.map(day => <TableRow key={day.date}>
+                    <TableCell><time dateTime={day.date}>{short(day.date)}</time></TableCell>
+                    <TableCell>{number(day.count)}</TableCell>
+                  </TableRow>)}
+                </TableBody>
+              </Table>
+            </details>
           </section>
           <section className="dir-g-panel market-balance">
             <h2>{t("Doanh thu", "Gross sales")}</h2>
-            <strong>{money(days.reduce((n, d) => n + d.amount, 0))}</strong>
+            <KPI className="market-kpi"><ReportValue value={days.reduce((n, d) => n + d.amount, 0)} en={en} money /></KPI>
             <p>{exclude ? t("Đã loại đơn thanh toán thử qua Stripe", "Stripe test orders excluded") : t("Gồm đơn thanh toán thử qua Stripe", "Stripe test orders included")} · {number(report.tests.count)} · {money(report.tests.amount)}</p>
-            <hr />
+            <Separator className="market-divider" />
             <h2>{t("Đang giữ hàng", "Reserved")} · {number(held)}</h2>
-            <b>{money(days.reduce((n, d) => n + d.reserved, 0))}</b>
+            <KPI className="market-kpi"><ReportValue value={days.reduce((n, d) => n + d.reserved, 0)} en={en} money /></KPI>
             <p>{t("Không tính vào doanh thu đã thanh toán", "Excluded from paid sales")}</p>
           </section>
         </div>
@@ -137,7 +154,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             </div>)}
           </section>
         </div>
-        <section className="dir-g-panel">
+        <section className="dir-g-panel" id="market-ai">
           <div className="market-row">
             <h2>{t("Chi phí AI ước tính", "Estimated AI spend")}</h2>
             <b>USD {costs.reduce((n, c) => n + c.cost, 0).toFixed(4)}</b>
@@ -152,6 +169,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <p>{t("MongoDB · $facet đếm đơn trước khi $unwind tách từng món. $group tính doanh thu và chi phí AI riêng.",
           "MongoDB · $facet counts orders before $unwind splits lines. Separate $group stages total sales and AI spend.")}</p>
       </div>
+      </RoleShell>
     </Scene>
   );
 }

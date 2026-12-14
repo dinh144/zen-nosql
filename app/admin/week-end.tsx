@@ -1,5 +1,6 @@
 "use client";
 
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { CalendarDays } from "lucide-react";
 import { useRef } from "react";
 
@@ -10,8 +11,8 @@ export default function WeekEnd({ end, today, en }: { end: string; today: string
   const picker = useRef<HTMLInputElement>(null);
   const format = en ? "DD/MM/YYYY" : "ngày/tháng/năm";
   return (
-    <div className="market-date">
-      <input id="week-end" ref={text} type="text" defaultValue={display(end)} required
+    <InputGroup className="market-date">
+      <InputGroupInput id="week-end" ref={text} type="text" defaultValue={display(end)} required
         placeholder="dd/mm/yyyy" aria-description={format} maxLength={10}
         onChange={({ currentTarget }) => {
           const calendar = picker.current!;
@@ -20,7 +21,7 @@ export default function WeekEnd({ end, today, en }: { end: string; today: string
             ? "Enter a valid date up to today (DD/MM/YYYY)."
             : "Nhập ngày hợp lệ không sau hôm nay (ngày/tháng/năm).");
         }} />
-      <span>
+      <InputGroupAddon align="inline-end">
         <CalendarDays size={18} aria-hidden="true" />
         <input ref={picker} type="date" name="end" defaultValue={end} max={today} required
           aria-label={en ? "Choose date" : "Chọn ngày"}
@@ -28,7 +29,7 @@ export default function WeekEnd({ end, today, en }: { end: string; today: string
             text.current!.value = display(currentTarget.value);
             text.current!.setCustomValidity("");
           }} />
-      </span>
-    </div>
+      </InputGroupAddon>
+    </InputGroup>
   );
 }

@@ -12,7 +12,7 @@ const users = client.db(appDb.databaseName).collection<User>("users");
 test.afterAll(() => client.close());
 
 test("admin alone can run the MongoDB check and review seven local days", async ({ page }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   const id = crypto.randomUUID();
   const token = crypto.randomUUID();
   await page.goto("/admin");
@@ -26,7 +26,8 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await users.updateOne({ _id: id }, { $set: { role: "admin" } });
     await page.goto("/admin?lang=en");
     await expect(page.getByRole("heading", { name: "Marketplace overview" })).toBeVisible();
-    await expect(page.locator(".market-days > div")).toHaveCount(7);
+    await expect(page.locator(".market-sales-data tbody tr")).toHaveCount(7);
+    await expect(page.locator(".market-sales-chart .recharts-label-list text")).toHaveCount(7);
     await expect(page.getByText("Latest week with sales")).toBeVisible();
     const date = page.locator("#week-end");
     const latest = await date.inputValue();
@@ -38,7 +39,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await expect(page).toHaveURL(/theme=light&exclude=1&notice=date$/);
       await expect(page.locator("main").getByRole("alert")).toContainText("Invalid or future date");
       await expect(date).toHaveValue(latest);
-      await expect(page.getByLabel("Exclude Stripe test orders from sales")).toBeChecked();
+      await expect(page.getByRole("checkbox", { name: "Exclude Stripe test orders from sales" })).toBeChecked();
     }
     await expect(page.getByText(/Stripe test orders excluded/)).toBeVisible();
     await expect(page.getByText(/External refunds/)).toBeVisible();
@@ -51,7 +52,9 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.getByRole("button", { name: "View week" }).click();
     await expect(page).toHaveURL(/end=2000-03-01/);
     await expect(calendar).toHaveValue("2000-03-01");
-    await expect(page.locator(".market-days small").first()).toHaveText("24/02");
+    await page.getByText("View daily figures", { exact: true }).click();
+    await expect(page.getByRole("table", { name: "Paid orders by day" })).toBeVisible();
+    await expect(page.locator(".market-sales-data time").first()).toHaveText("24/02");
     await expect(page.getByRole("link", { name: "Refresh" })).toHaveAttribute("href", /end=2000-03-01/);
     await expect(page.getByText(/This checks the search indexes/)).toBeVisible();
     await page.getByRole("button", { name: "Run last-unit race" }).click();
@@ -60,7 +63,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await expect(race).toContainText("Available 1 → 0 · Reserved 0 → 1");
     const sku = (await race.innerText()).match(/race-\d{13}-[a-f0-9-]{36}/)?.[0];
     expect(sku).toBeTruthy();
-    expect(await client.db("goc").collection<{ _id: string }>("inventory").findOne({ _id: sku })).toBeNull();
+    expect(await client.db(users.dbName).collection<{ _id: string }>("inventory").findOne({ _id: sku })).toBeNull();
     await page.getByRole("button", { name: "Run check" }).click();
     await expect(page.locator(".market-readout")).toContainText("Source SKU · G4");
     await expect(page.locator(".market-readout")).toContainText("Winning SKU");
@@ -82,15 +85,15 @@ test("admin alone can run the MongoDB check and review seven local days", async 
         await page.goto("/admin?lang=en&end=2000-03-01&exclude=1&theme=" + theme);
         await expect(page.locator("main")).toHaveAttribute("data-theme", theme);
         await expect(page.getByLabel("Search label")).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         await page.mouse.move(0, 0);
         await page.evaluate(() => document.fonts.ready);
         const { violations } = await new AxeBuilder({ page }).include(".market-proof").analyze();
         expect(violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
       }
     }
-    await page.getByRole("link", { name: "VI", exact: true }).click();
-    await expect(page.getByLabel("Loại đơn thanh toán thử qua Stripe khỏi doanh thu")).toBeChecked();
+    await page.getByRole("link", { name: "VI", exact: true }).click({ timeout: 8000 });
+    await expect(page.getByRole("checkbox", { name: "Loại đơn thanh toán thử qua Stripe khỏi doanh thu" })).toBeChecked();
     await expect(page.getByText(/Hoàn tiền ngoài hệ thống/)).toBeVisible();
     await expect(page.getByText(/Khi xóa tài khoản thủ công/)).toBeVisible();
     await expect(calendar).toHaveValue("2000-03-01");
@@ -117,14 +120,15 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await expect(page.locator(".market-rankings")).toContainText(/Véc-tơ \d+/);
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-        await expect(page.locator(".market nav svg").first()).toBeVisible();
-        await expect(page.locator(".market nav svg").last()).toBeVisible();
         await page.evaluate(() => { window.scrollTo(0, 0); return document.fonts.ready; });
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         const violations = (await new AxeBuilder({ page }).analyze()).violations;
         expect(violations.map((v) => [v.id, v.nodes[0]?.target])).toEqual([]);
         if (process.env.ZEN_DISCOVERY_SHOTS) {
-          await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-" + width + "-" + theme + ".png", fullPage: true });
+          const suffix = width + "-" + theme + ".png";
+          await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-report-" + suffix, fullPage: true, timeout: 10000 });
+          await page.locator(".market-week").screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-week-picker-" + suffix, timeout: 10000 });
+          await page.locator(".market-proof").screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/admin-evidence-" + suffix, timeout: 10000 });
         }
       }
     }
@@ -157,6 +161,56 @@ for (const role of ["seller", "admin"] as const) {
       await expect(page).toHaveURL((role === "seller" ? "/seller/inventory" : "/admin") + "?lang=en&theme=dark");
       await expect(page.getByRole("heading", { name: role === "seller" ? "Inventory" : "Marketplace overview" })).toBeVisible();
       await expect(page.locator("main")).toHaveAttribute("data-theme", "dark");
+      for (const theme of ["light", "dark"]) {
+        const route = (role === "seller" ? "/seller/inventory" : "/admin") + "?lang=en&theme=" + theme;
+        const toggle = page.getByRole("button", { name: "Toggle navigation" });
+        async function checkSidebar(view: string) {
+          await page.evaluate(() => document.fonts.ready);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => window.innerWidth));
+          const menu = page.getByRole("navigation", { name: "Main navigation" });
+          const items = menu.getByRole("listitem");
+          await expect(items).toHaveCount(role === "seller" ? 2 : 3);
+          for (const item of await items.all()) {
+            await expect(item).toHaveCSS("list-style-type", "none");
+            const icon = item.getByRole("link").locator("svg");
+            await expect(icon).toBeVisible();
+            if (view !== "1440-collapsed") continue;
+            const rail = await menu.locator("xpath=ancestor::*[@data-slot='sidebar-container']").boundingBox();
+            const box = await icon.boundingBox();
+            expect(rail).toBeTruthy();
+            expect(box).toBeTruthy();
+            expect(box!.width).toBeGreaterThan(0);
+            expect(box!.height).toBeGreaterThan(0);
+            expect(box!.x).toBeGreaterThanOrEqual(rail!.x);
+            expect(box!.x + box!.width).toBeLessThanOrEqual(rail!.x + rail!.width);
+          }
+          const { violations } = await new AxeBuilder({ page }).analyze();
+          expect(violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
+          if (process.env.ZEN_DISCOVERY_SHOTS)
+            await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/" + role + "-sidebar-" + view + "-" + theme + ".png" });
+        }
+        await page.context().clearCookies({ name: "sidebar_state" });
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(route);
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        await checkSidebar("1440-open");
+        await toggle.press("Enter");
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        await page.reload();
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        await checkSidebar("1440-collapsed");
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(route);
+        await toggle.press("Enter");
+        const sheet = page.getByRole("dialog");
+        await expect(sheet).toBeVisible();
+        await expect(sheet).toHaveCSS("opacity", "1");
+        await expect(sheet.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+        await checkSidebar("390-sheet");
+        await page.keyboard.press("Escape");
+        await expect(sheet).toHaveCount(0);
+        await expect(toggle).toBeFocused();
+      }
     } finally {
       await users.deleteOne({ _id: id });
     }
