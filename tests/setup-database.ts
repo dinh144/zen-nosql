@@ -1,6 +1,7 @@
 import { setTimeout } from "node:timers/promises";
 import { BSON, MongoClient } from "mongodb";
 import { catalogueIndexes, ensureCatalogueIndexes } from "../lib/catalogue-indexes.ts";
+import { applyDatabaseSchema } from "../lib/schema.ts";
 import type { Product } from "../lib/model.ts";
 
 const collections = ["aiUsage", "carts", "inventory", "orders", "products", "scenes", "sellers", "users"];
@@ -46,6 +47,8 @@ export default async function setupDatabase() {
     await markers.insertOne({ _id: "snapshot", signature, hash: await hash(target) });
     console.log("Copied goc to " + name);
   }
+
+  await applyDatabaseSchema(target);
 
   if (name === "goc_e2e") {
     await ensureCatalogueIndexes(products);
