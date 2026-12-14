@@ -2,6 +2,7 @@ import { products, inventory } from "./db.ts";
 import { type Product, type Slot, type Category, categories, labels, features } from "./model.ts";
 import { type SetSlot, type Offer, type OfferEvidence } from "./match.ts";
 import { adc, embed } from "./embed.ts";
+import { portrait } from "./portraits.ts";
 import type { Document } from "mongodb";
 
 export function ranking(slot: Slot, vector?: number[], scoreDetails = false) {
@@ -92,11 +93,13 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
     ).map((v) => [v._id, v.available]),
   );
   const unique = new Map<string, Offer>();
+  const looks = new Map<string, string>();
   for (const p of rows) {
     if (p.category !== slot.category) continue;
     for (const v of p.variants) {
       const available = stock.get(v.sku);
       if (!available || unique.has(v.sku)) continue;
+      looks.set(v.sku, portrait(p) ?? p.images[0]);
       unique.set(v.sku, {
         ...v,
         qty: 1,
@@ -111,6 +114,15 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
     }
   }
   const all = [...unique.values()];
+  // Prefer the first ranked representative of each appearance, while retaining
+  // the original ranks and cheap offers for the solver and same-look swaps.
+  const seenLooks = new Set<string>();
+  const representatives = all.filter(item => {
+    const look = looks.get(item.sku)!;
+    if (seenLooks.has(look)) return false;
+    seenLooks.add(look);
+    return true;
+  });
   if (finish) {
     const matching = all.filter(item => item.evidence?.finish === finish);
     const cheapest = [...matching].sort((a, b) => a.price - b.price)[0];
@@ -119,7 +131,14 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
     const cheap = [...all].sort((a, b) => a.price - b.price).slice(0, 2);
     return { ...slot, offers: [...new Set([...matching.slice(0, 3), ...(cheapest ? [cheapest] : []), ...distinct.slice(0, 2), ...cheap, ...all])].slice(0, 8) };
   }
-  const offers = all.slice(0, 6);
+  const seenFinishes = new Set<string>();
+  const finishes = representatives.filter(item => {
+    const color = item.evidence?.finish;
+    if (!color || seenFinishes.has(color)) return false;
+    seenFinishes.add(color);
+    return true;
+  });
+  const offers = [...new Set([...finishes, ...representatives, ...all])].slice(0, 6);
   for (const item of all.sort((a, b) => a.price - b.price))
     if (!offers.includes(item) && offers.length < 8) offers.push(item);
   return { ...slot, offers };
@@ -199,7 +218,27 @@ export async function retrieve(slots: Slot[], sceneId?: string, options?: { fini
         backfill(), finish ? backfill(finish) : [],
       ]);
       const extra: SearchRow[] = options ? [...exact, ...cheap].map(row => ({ ...row, source: "backfill" })) : cheap;
-      return stocked(slot, rows.concat(extra), finish, !!options);
+      const migrated = rows.concat(extra).some(row => row.images[0]?.startsWith("/portraits/v1/"));
+      const initial = await stocked(slot, rows.concat(extra), finish, !!options || migrated);
+      if (finish || !initial.offers.some(item => item.image.startsWith("/portraits/v1/")) ||
+          new Set(initial.offers.map(item => item.evidence?.finish).filter(Boolean)).size >= 3) return initial;
+
+      // A result window can be dominated by one appearance. Read a bounded
+      // category slice and retain only a few candidates for the missing looks.
+      const feature = features[slot.category];
+      const alternatives = await products.aggregate<SearchRow>([
+        { $match: { category: slot.category, "images.0": /^\/portraits\/v1\// } },
+        { $sort: { "variants.price": 1 } },
+        { $project: { embedding: 0 } },
+        { $group: { _id: ["$attributes.finish", "$attributes." + feature], rows: { $firstN: { input: "$$ROOT", n: 3 } } } },
+        { $limit: 6 },
+        { $unwind: "$rows" },
+        { $replaceWith: "$rows" },
+      ], { maxTimeMS: 2000 }).toArray().catch(() => []);
+      if (!alternatives.length) return initial;
+      const more = alternatives.filter(row => portrait(row) === row.images[0])
+        .map(row => ({ ...row, source: "backfill" as const }));
+      return stocked(slot, rows.concat(extra, more), undefined, true);
     }),
   );
   return { groups, hybrid };
