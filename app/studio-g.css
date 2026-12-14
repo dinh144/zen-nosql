@@ -355,8 +355,7 @@
   .app.studio-g .board .studio-g-assistant { max-height: 44svh; }
   .studio-g .studio-g-assistant .set-edit-request {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr);
   }
   .studio-g .studio-g-assistant .set-edit-request label { grid-column: 1 / -1; }
 }
@@ -494,4 +493,82 @@
   .studio-g > header .nav { grid-template-columns: auto minmax(0,1fr) auto; }
   .studio-g > header .tools button { width: 30px; min-width: 30px; min-height: 32px; }
   .studio-g > header .studio-g-catalogue-link { padding-inline: 5px; }
+}
+
+.studio-g .desk-plan {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  margin-block: 10px;
+  border: 1px solid var(--g-rule);
+  border-radius: 10px;
+  background: var(--g-raised);
+}
+.studio-g .desk-plan h3 { margin: 0; font-size: 15px; }
+.studio-g .desk-plan label { display: grid; gap: 3px; font-size: 13px; }
+.studio-g .desk-plan select {
+  width: 100%;
+  min-height: 34px;
+  border: 1px solid var(--g-line);
+  border-radius: 6px;
+  background: var(--g-surface);
+  color: var(--g-ink);
+}
+.studio-g .desk-plan .desk-plan-required { display: flex; align-items: center; gap: 6px; margin-block: 3px; }
+.studio-g .desk-plan .desk-plan-required input { width: auto; min-height: 0; margin: 0; }
+.studio-g .desk-plan .link {
+  justify-self: start;
+  min-height: 36px;
+  padding-inline: 12px;
+  border: 1px solid var(--g-line);
+  border-radius: 99px;
+  color: var(--g-accent);
+}
+.studio-g .studio-g-changes .desk-plan-evidence { grid-column: 1 / -1; }
+.studio-g .desk-plan-evidence p { color: var(--g-ink); font-weight: 650; }
+.studio-g .desk-plan-evidence summary { min-height: 32px; padding-block: 5px; color: var(--g-muted); font-size: 11px; }
+.studio-g .desk-plan-evidence dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 8px; }
+.studio-g .desk-plan-evidence dd { margin: 0; color: var(--g-ink); }
+.app.studio-g .board .studio-g-assistant:has(.desk-plan) {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(680px, calc(100svh - clamp(118px, 15svh, 155px) - 24px));
+  overflow: hidden;
+}
+.studio-g-assistant:has(.desk-plan) .studio-g-assistant-content {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--g-line) var(--g-raised);
+  overscroll-behavior: contain;
+  padding-inline: 4px;
+}
+.studio-g-assistant-actions { flex: none; border-top: 1px solid var(--g-rule); padding-top: 8px; }
+.studio-g .studio-g-assistant .studio-g-submit-edit {
+  justify-self: start;
+  min-height: 40px;
+  padding-inline: 14px;
+  border-radius: 99px;
+}
+@media (min-width: 901px) {
+  .app.studio-g .studio:not(:has(.source)) {
+    height: max(680px, 100svh);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .app.studio-g .studio:not(:has(.source)) .studio-g-set {
+    min-height: min(46svh, var(--studio-tray-height, 0px));
+  }
+  .app.studio-g .board .studio-g-assistant:has(.desk-plan) {
+    align-self: stretch;
+    contain: size;
+    min-height: 0;
+    max-height: none;
+  }
+}
+@media (max-width: 900px) {
+  .app.studio-g .board .studio-g-assistant:has(.desk-plan) { position: relative; top: auto; max-height: none; overflow: visible; }
+  .studio-g-assistant:has(.desk-plan) .studio-g-assistant-content { overflow: visible; padding-inline: 0; }
 }

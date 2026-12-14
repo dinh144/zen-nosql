@@ -1,5 +1,13 @@
 import type { Line, Slot } from "./model.ts";
-export type Offer = Line & { available: number; score: number };
+export type OfferEvidence = {
+  finish?: string;
+  feature?: string;
+  featureValue?: string;
+  source?: "hybrid" | "lexical" | "backfill";
+  words?: number;
+  visual?: number;
+};
+export type Offer = Line & { available: number; score: number; evidence?: OfferEvidence };
 export type SetSlot = Slot & { offers: Offer[] };
 export const totalPrice = (items: Line[]) =>
   items.reduce((n, o) => n + o.price * o.qty, 0);
