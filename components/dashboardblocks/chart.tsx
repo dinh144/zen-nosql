@@ -703,8 +703,7 @@ function TinyBarChart({
               typeof barProps.dataKey === 'string' || typeof barProps.dataKey === 'number'
                 ? barProps.dataKey
                 : index
-            const color =
-              typeof barProps.fill === 'object' ? barProps.fill.color : barProps.fill
+            const color = barProps.fill
 
             return (
               <Bar

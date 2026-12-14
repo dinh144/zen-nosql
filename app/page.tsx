@@ -38,7 +38,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       textEdits={process.env.ZEN_TEXT_EDITS === "1"}
       catalogueQa={qaEnabled()}
       latest={latest}
-      initialDark={theme === "dark"}
       initialLang={lang === "en" ? 1 : 0}
       payment={paid ? "paid" : payment === "unverified" ? "unverified" : null}
     />

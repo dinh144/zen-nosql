@@ -3,7 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import Admin from "../app/admin/page";
 import { requireRole } from "../app/navigation";
 
-vi.mock("../app/navigation", () => ({ Navigation: () => null, requireRole: vi.fn() }));
+vi.mock(import("../app/navigation"), async original => ({
+  ...await original(), Navigation: vi.fn(), requireRole: vi.fn(),
+}));
 vi.mock("../app/admin/evidence", () => ({ default: () => null }));
 vi.mock("../lib/reports", () => ({
   adminReport: vi.fn().mockRejectedValue(new Error("MaxTimeMSExpired")),

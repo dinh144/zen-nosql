@@ -127,7 +127,7 @@ test("buy pinned set, reserve and release without Stripe", async ({ page, email 
   await expect(page.getByText(/Giữ hàng trong 45 phút với giá này/)).toBeVisible();
   const openCart = emptyCart.getByRole("link", { name: "Mở giỏ hàng" });
   await expect(openCart).toBeInViewport();
-  await expect(openCart).toHaveCSS("color", "rgb(255, 244, 204)");
+  await expect(openCart).toHaveCSS("color", "rgb(54, 48, 23)");
   await expect(emptyCart.getByText("Bạn có thể sửa số lượng hoặc bỏ món trong giỏ.")).toBeVisible();
   await page.getByRole("button", { name: "Giữ hàng ngay" }).click();
   await expect(
@@ -277,4 +277,20 @@ test("failed photo matching preserves edited labels and offers retry and sample 
     await expect(editor).toHaveCount(0);
     await expect(page.locator(".products .product")).toHaveCount(4);
   }
+});
+
+test("Studio and the document share the system theme and remember a manual choice", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/?lang=en");
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await expect(page.locator(".studio-g")).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator(".studio-g")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Dark theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/");
+  await expect(page.locator(".studio-g")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/?theme=light");
+  await expect(page.locator("html")).toHaveClass(/\blight\b/);
+  await expect(page.locator(".studio-g")).toHaveAttribute("data-theme", "light");
 });
