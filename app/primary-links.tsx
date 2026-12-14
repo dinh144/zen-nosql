@@ -3,7 +3,7 @@ import type { Role } from "../lib/model";
 import "./navigation.css";
 
 export function PrimaryLinks({ role, path, query, catalogue, category }: {
-  role?: Role; path: string; query: { lang: "vi" | "en"; theme: "dark" | "light" }; catalogue: boolean; category?: string;
+  role?: Role; path: string; query: { lang: "vi" | "en"; theme: "dark" | "light" | "system" }; catalogue: boolean; category?: string;
 }) {
   const t = (vi: string, english: string) => query.lang === "en" ? english : vi;
   const links: [string, string][] = [];

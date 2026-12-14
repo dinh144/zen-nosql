@@ -1,3 +1,5 @@
+import { preferences } from "../../navigation";
+import { Scene } from "../../theme";
 import { pageTitle } from "../../page-title";
 import { connection } from "next/server";
 import Link from "next/link";
@@ -46,7 +48,7 @@ export default async function ProductPage({ params, searchParams }: {
   const vi = lang !== "en";
   const money = priceFormatter(!vi);
   const t = (viText: string, enText: string) => vi ? viText : enText;
-  const query: Filters = { category, lang: vi ? "vi" : "en", theme: theme === "dark" ? "dark" : "light" };
+  const query: Filters = { category, ...preferences({ lang, theme }) };
   const choices = new Map<string, string>();
   for (const item of await categoryProducts(category).toArray()) {
     for (const v of item.variants) choices.set(v.sku, item.name);
@@ -60,7 +62,7 @@ export default async function ProductPage({ params, searchParams }: {
   const delta = second && second.price - first.price;
   const path = "/products/" + encodeURIComponent(sku);
   return (
-    <main className="dir-g" lang={query.lang} data-theme={query.theme} data-view="catalogue">
+    <Scene className="dir-g" lang={query.lang} data-view="catalogue">
       <CatalogueHeader query={query} sku={sku} peer={peer} role={account?.role} />
       <div className="dir-g-shell offer-view">
         <div className="browse-heading">
@@ -129,6 +131,6 @@ export default async function ProductPage({ params, searchParams }: {
           "MongoDB · Up to two SKUs joined to shop and inventory records with $lookup.",
         )}</p>
       </div>
-    </main>
+    </Scene>
   );
 }

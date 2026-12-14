@@ -1,6 +1,7 @@
+import { Scene } from "../theme";
 import { redirect } from "next/navigation";
 import { pageTitle } from "../page-title";
-import { Navigation, requireRole } from "../navigation";
+import { Navigation, preferences, requireRole } from "../navigation";
 import { RefreshCw } from "lucide-react";
 import { adminReport } from "../../lib/reports";
 import { labels } from "../../lib/model";
@@ -19,9 +20,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   await requireRole("admin", params);
   const en = params.lang === "en";
   const money = priceFormatter(en);
-  const dark = params.theme !== "light";
   const lang = en ? "en" : "vi";
-  const theme = dark ? "dark" : "light";
+  const { theme } = preferences(params);
   const t = (vi: string, english: string) => en ? english : vi;
   const number = (value: number) => value.toLocaleString(en ? "en-GB" : "vi-VN");
   const exclude = params.exclude === "1";
@@ -33,7 +33,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   if (typeof end === "string" && /^\d{4}-\d\d-\d\d$/.test(end)) filters.end = end;
   const refresh = latest + (filters.end ? "&end=" + filters.end : "");
   if (!report) return (
-    <main className="dir-g market" lang={lang} data-theme={theme}>
+    <Scene className="dir-g market" lang={lang}>
       <div className="market-wrap">
         <Navigation role="admin" path="/admin" filters={filters} params={{ lang, theme }} />
         <div className="market-row market-title">
@@ -44,7 +44,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Thử lại", "Retry")}</a>
         </div>
       </div>
-    </main>
+    </Scene>
   );
   const { days, top, shops, costs, now } = report;
   const max = Math.max(1, ...days.map((day) => day.count));
@@ -63,7 +63,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     catalogue: t("Hỏi về sản phẩm", "Product questions"), "set-edit": t("Chỉnh bộ sản phẩm", "Set edits"),
   };
   return (
-    <main className="dir-g market" lang={lang} data-theme={theme}>
+    <Scene className="dir-g market" lang={lang}>
       <div className="market-wrap">
         <Navigation role="admin" path="/admin" filters={filters} params={{ lang, theme }} />
         <div className="market-row market-title">
@@ -151,6 +151,6 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <p>{t("MongoDB · $facet đếm đơn trước khi $unwind tách từng món. $group tính doanh thu và chi phí AI riêng.",
           "MongoDB · $facet counts orders before $unwind splits lines. Separate $group stages total sales and AI spend.")}</p>
       </div>
-    </main>
+    </Scene>
   );
 }

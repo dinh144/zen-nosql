@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { PrimaryLinks } from "./primary-links";
 import { redirect } from "next/navigation";
-import { LogOut, Moon, ShoppingBag, Sun } from "lucide-react";
+import { ThemeLink } from "./theme";
+import { LogOut, ShoppingBag } from "lucide-react";
 import { current, logout } from "../lib/auth";
 import { qaEnabled } from "../lib/assistant/qa-contract";
 import type { Role } from "../lib/model";
@@ -11,7 +12,7 @@ export type Preferences = { lang?: string; theme?: string };
 
 export function preferences(params: Preferences) {
   const lang = params.lang === "en" ? "en" : "vi";
-  const theme = params.theme === "dark" ? "dark" : "light";
+  const theme = params.theme === "dark" || params.theme === "light" ? params.theme : "system";
   return { lang, theme } as const;
 }
 
@@ -34,7 +35,6 @@ export function Navigation({ role, path, params, filters = {} }: {
 }) {
   const query = preferences(params);
   const en = query.lang === "en";
-  const dark = query.theme === "dark";
   const t = (vi: string, english: string) => en ? english : vi;
   const home = roleHome(role, query);
   return (
@@ -42,10 +42,7 @@ export function Navigation({ role, path, params, filters = {} }: {
       <Link className="dir-g-brand" href={home}><img src="/brand/mark.svg" alt="" />zen</Link>
       <nav className="zen-controls" aria-label={t("Tùy chọn", "Preferences")}>
         <Link className="dir-g-icon" scroll={false} href={{ pathname: path, query: { ...filters, ...query, lang: t("en", "vi") } }}>{t("EN", "VI")}</Link>
-        <Link className="dir-g-icon" scroll={false} aria-label={dark ? t("Giao diện sáng", "Light theme") : t("Giao diện tối", "Dark theme")}
-          href={{ pathname: path, query: { ...filters, ...query, theme: dark ? "light" : "dark" } }}>
-          {dark ? <Sun /> : <Moon />}
-        </Link>
+        <ThemeLink path={path} query={{ ...filters, ...query }} />
         {role === "buyer" && <Link className="dir-g-icon" href={{ pathname: "/cart", query }}
           prefetch={false} aria-label={t("Giỏ hàng", "Cart")} aria-current={path === "/cart" ? "page" : undefined}>
           <ShoppingBag />

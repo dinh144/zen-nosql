@@ -59,7 +59,7 @@
 .browse-card .browse-heading svg { flex: none; }
 .browse-stock {
   align-self: start; padding: 2px 8px; border-radius: 6px; margin-top: 2px;
-  color: light-dark(#842e28, #ffc1ba); background: light-dark(#f8e8e5, #462a29);
+  color: var(--destructive); background: var(--destructive-subtle);
   font-size: 12px; font-weight: 700;
 }
 .browse-stock[data-unknown] { color: var(--g-muted); background: var(--g-raised); }

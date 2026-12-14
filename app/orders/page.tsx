@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { pageTitle } from "../page-title";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -27,7 +28,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
             href={{ pathname: "/orders/" + order._id, query }}>
             <img src={order.image} alt="" />
             <span><b>#{order._id.slice(0, 8)}</b><small>{localTime(order.created, en)}</small></span>
-            <span><span className="zen-order-status" data-state={order.state}>{stateNames[order.state][en ? 1 : 0]}</span></span>
+            <span><Badge variant="order" data-state={order.state}>{stateNames[order.state][en ? 1 : 0]}</Badge></span>
             <span><strong>{money(order.total)}</strong><small>{order.quantity} {t("món", order.quantity === 1 ? "item" : "items")}</small></span>
             <ChevronRight />
           </Link>

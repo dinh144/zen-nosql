@@ -3,9 +3,9 @@
   --paper: var(--g-surface);
   --tint: var(--g-raised);
   --ink: var(--g-ink);
-  --muted: var(--g-muted);
+  --zen-muted: var(--g-muted);
   --line: var(--g-rule);
-  --accent: var(--g-accent);
+  --zen-accent: var(--g-accent);
   --btn: var(--g-accent);
   --zen-brand: var(--g-accent);
   --companion-rail: 0px;
