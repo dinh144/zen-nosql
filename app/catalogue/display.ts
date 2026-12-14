@@ -17,12 +17,20 @@ const translated: Record<string, [string, string]> = {
   felt: ["Nỉ", "Felt"], linen: ["Vải lanh", "Linen"],
 };
 
+// Only split known bilingual finishes. Unfamiliar catalogue text stays intact.
+const finishes = [
+  ["Bạc hà", "Mint"], ["Bạc mờ", "Satin silver"], ["Bạc", "silver"],
+  ["Cam", "orange"], ["Cam đất", "Tangerine"], ["Gỗ", "oak"], ["Gỗ sồi", "Oak"],
+  ["Gỗ óc chó", "Walnut"], ["Kem ngà", "ivory"], ["Than chì", "Graphite"],
+  ["Than", "graphite"], ["Thép trắng", "White steel"], ["Trắng ngà", "Ivory"],
+  ["Trắng sữa", "Milk white"], ["Vàng bơ", "Butter yellow"], ["Xanh nhạt", "Sky blue"],
+  ["Xanh rêu", "moss"], ["Đen mờ", "Matte black"],
+];
+
 export function attribute(lang: Language, key: string, value: string) {
   if (key === "finish") {
-    // The seed stores the Vietnamese name followed by its English translation.
-    const parts = value.match(/^(.+?\p{L}) ([a-zA-Z ]+)$/u);
-    if (parts && /[^\x00-\x7F]/.test(parts[1])) return parts[lang === "vi" ? 1 : 2];
-    return value;
+    const parts = finishes.find((pair) => pair.join(" ") === value);
+    return parts?.[lang === "vi" ? 0 : 1] ?? value;
   }
   if (key === "tiers") return value + (lang === "vi" ? " tầng" : " tiers");
   return Object.hasOwn(translated, value) ? translated[value][lang === "vi" ? 0 : 1] : value;

@@ -15,3 +15,10 @@ test("category browse is public, bounded and sorted by the lowest variant price"
   expect(JSON.stringify(queryPlanner.winningPlan)).toContain("category_1_variants.price_1");
   expect(executionStats.totalDocsExamined).toBe(12);
 });
+
+test("localization preserves unknown finishes and translates recorded ones", async () => {
+  const { attribute } = await import("../app/catalogue/display.ts");
+  expect(attribute("vi", "finish", "Gỗ óc chó Walnut")).toBe("Gỗ óc chó");
+  expect(attribute("en", "finish", "Bạc hà Mint")).toBe("Mint");
+  expect(attribute("en", "finish", "Gỗ lim")).toBe("Gỗ lim");
+});

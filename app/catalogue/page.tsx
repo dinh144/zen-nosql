@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
@@ -12,6 +13,7 @@ import "../dir-g.css";
 import "./browse.css";
 
 export default async function Catalogue({ searchParams }: { searchParams: Promise<Partial<Filters>> }) {
+  await connection();
   if (!qaEnabled()) notFound();
   const { theme, lang, category = "lamp" } = await searchParams;
   if (!validCategory(category)) notFound();
@@ -30,7 +32,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
           <h1>{t("Hỏi về sản phẩm", "Ask about products")}</h1>
           <p>{t("Tra cứu giá, mã sản phẩm và thông số trong danh mục của zen.", "Look up prices, SKUs and specifications in the zen catalogue.")}</p>
         </div>
-        {buyer ? <CatalogueQuestion key={category} category={category} locale={query.lang} />
+        {buyer ? <CatalogueQuestion theme={query.theme} key={category} category={category} locale={query.lang} />
           : <p className="browse-signin">{t("Đăng nhập bằng tài khoản người mua để hỏi về sản phẩm.", "Sign in with a buyer account to ask about products.")}</p>}
         <section className="browse" id="browse" aria-labelledby="browse-title">
           <div className="browse-heading">
