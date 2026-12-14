@@ -1,3 +1,5 @@
+// Modified by zen under Apache-2.0. Removed file capture, drop and paste handling
+// and adapted event types for Base UI. See THIRD_PARTY_NOTICES.md.
 "use client";
 
 import type { ComponentProps, FormEvent } from "react";
