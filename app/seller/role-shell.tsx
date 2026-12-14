@@ -1,3 +1,4 @@
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { logout } from "../../lib/auth";
@@ -20,6 +21,6 @@ export async function RoleShell({ role, path, query, filters, children }: Props)
     await logout();
     redirect(roleHome(undefined, query));
   }
-  return <RoleSidebar role={role} path={path} query={query} filters={filters}
-    defaultOpen={open} signOut={signOut}>{children}</RoleSidebar>;
+  return <TooltipProvider><RoleSidebar role={role} path={path} query={query} filters={filters}
+    defaultOpen={open} signOut={signOut}>{children}</RoleSidebar></TooltipProvider>;
 }

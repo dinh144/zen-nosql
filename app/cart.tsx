@@ -9,7 +9,7 @@ import { labels, type Cart, type Variant, type Order } from "../lib/model";
 import { totalPrice } from "../lib/match";
 import { checkoutMode, holdDuration } from "../lib/hold-duration";
 import { formatCount, priceFormatter } from "./catalogue/display";
-import { BuyerLink as Link } from "@/app/route-loading";
+import { BuyerLink as Link } from "@/app/buyer-link";
 import { holdNotice, localTime, orderPaid, stateNames, stripeNotice, stripeWait, stripeReopen } from "./order-states";
 export { stateNames };
 export default function Bag({

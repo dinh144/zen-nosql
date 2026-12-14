@@ -1,9 +1,17 @@
 /* Preserve existing element defaults during the control migration. */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+
+/* Limit utility generation to application sources and the registry blocks in use. */
+@source "./";
+@source "../components/ai-elements";
+@source "../components/animate-ui";
+@source "../components/commercn";
+@source "../components/dashboardblocks/{animated-number,block-state,change-amount,kpi}.tsx";
+@source "../components/ui/{accordion,alert,badge,button,card,chart,checkbox,collapsible,dialog,empty,field,input,input-group,label,native-select,pagination,scroll-area,separator,sheet,sidebar,skeleton,slider,spinner,table,textarea,toast,tooltip}.tsx";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

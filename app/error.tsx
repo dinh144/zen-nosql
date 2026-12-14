@@ -2,7 +2,9 @@
 
 import { Button } from "../components/ui/button";
 import { useSearchParams } from "next/navigation";
-import { ZenMark } from "./zen-mark";
+import dynamic from "next/dynamic";
+
+const ZenMark = dynamic(() => import("./zen-mark").then(module => module.ZenMark));
 
 export default function ErrorPage({ reset }: { reset: () => void }) {
   const en = useSearchParams().get("lang") === "en";

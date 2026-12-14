@@ -14,7 +14,8 @@ import { holdDuration } from "../../lib/hold-duration";
 import { totalPrice } from "../../lib/match";
 import { confirm } from "../actions";
 import { preferences, requireRole, type Preferences } from "../navigation";
-import { BuyerPage, PurchaseLines, StudioLink } from "../purchase";
+import { PurchaseLines } from "../purchase-lines";
+import { BuyerPage, StudioLink } from "../purchase";
 import { formatCount, priceFormatter } from "../catalogue/display";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {

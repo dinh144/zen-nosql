@@ -1,7 +1,5 @@
-import { Toaster } from "@/components/ui/toast";
 import { headers } from "next/headers";
 import { Suspense } from "react";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { ZenTheme } from "./theme";
 import RouteFocus from "./route-focus";
 import "@fontsource-variable/lora";
@@ -26,7 +24,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     <html lang={lang} suppressHydrationWarning>
       <body>
         <ZenTheme>
-          <TooltipProvider><Toaster>{children}</Toaster></TooltipProvider>
+          {children}
           <Suspense><RouteFocus /></Suspense>
         </ZenTheme>
       </body>

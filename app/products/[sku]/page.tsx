@@ -5,7 +5,7 @@ import { preferences } from "../../navigation";
 import { Scene } from "../../theme";
 import { pageTitle } from "../../page-title";
 import { connection } from "next/server";
-import { BuyerLink as Link } from "@/app/route-loading";
+import { BuyerLink as Link } from "@/app/buyer-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { qaEnabled } from "../../../lib/assistant/qa-contract";

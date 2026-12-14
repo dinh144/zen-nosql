@@ -1,6 +1,6 @@
 import { Button } from "../components/ui/button";
 import Link from "next/link";
-import { BuyerLink } from "./route-loading";
+import { BuyerLink } from "./buyer-link";
 import { PrimaryLinks } from "./primary-links";
 import { redirect } from "next/navigation";
 import { ThemeLink } from "./theme";

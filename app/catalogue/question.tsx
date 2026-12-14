@@ -2,7 +2,7 @@
 
 import { Button } from "../../components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { BuyerLink as Link } from "@/app/route-loading";
+import { BuyerLink as Link } from "@/app/buyer-link";
 import { ArrowDownRight, ArrowUpRight, Search, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { nativeQuestion } from "./native-question";
