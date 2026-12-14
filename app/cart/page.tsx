@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { cartFor, cartStock, requote } from "../../lib/purchases";
 import { stripeReady } from "../../lib/stripe";
+import { holdDuration } from "../../lib/hold-duration";
 import { totalPrice } from "../../lib/match";
 import { confirm } from "../actions";
 import { preferences, requireRole, type Preferences } from "../navigation";
@@ -15,6 +16,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const t = (vi: string, english: string) => en ? english : vi;
   const cart = await cartFor(buyer._id);
   const revision = cart?.revision;
+  const units = cart?.lines.reduce((count, line) => count + line.qty, 0) ?? 0;
   const stock = cart && await cartStock(cart.lines);
   const blocked = cart?.lines.some((line) => (stock?.get(line.sku) ?? 0) < line.qty);
   async function edit(sku: string, form: FormData) {
@@ -40,18 +42,19 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
       {params.conflict === "1" && <p role="alert" className="purchase-alert">{t(
         "Giỏ hàng, giá hoặc số lượng có thể đã thay đổi. Kiểm tra lại trước khi đặt hàng.",
         "Your cart, prices or stock may have changed. Review them before trying again.")}</p>}
-      {cart ? <div className="purchase-grid">
-        <PurchaseLines lines={cart.lines} en={en} edit={edit} stock={stock ?? undefined} />
-        <section className="purchase-total dir-g-panel">
+      {cart ? <div className="purchase-grid purchase-cart-grid">
+        <section className="purchase-total purchase-cart-summary dir-g-panel">
+          <p>{t(`${units} món`, `${units} ${units === 1 ? "item" : "items"}`)}</p>
           <h2>{t("Tổng cộng", "Total")}</h2>
           <strong>{money(totalPrice(cart.lines))}</strong>
           {blocked ? <p role="alert">{t("Bỏ món không còn bán hoặc giảm số lượng trước khi đặt hàng.",
             "Remove unavailable items or reduce quantities before checkout.")}</p> : <p>{stripeReady ? t("Thanh toán thử qua Stripe. Không thu tiền thật.", "Stripe test checkout. You won’t be charged.")
-            : t("Giữ hàng trong 45 phút với giá này. Chưa cần thanh toán.", "Reserve these items at this price for 45 minutes. No payment is due now.")}</p>}
+            : t(`Giữ hàng ${holdDuration / 60000} phút · Chưa cần thanh toán`, `Hold for ${holdDuration / 60000} minutes · No payment due`)}</p>}
           <p>{t("Mỗi thay đổi sẽ cập nhật giá của cả giỏ hàng.", "Each change refreshes all cart prices.")}</p>
           <form action={checkout}><button disabled={blocked} className="dir-g-button">{stripeReady ? t("Thanh toán thử", "Test checkout") : t("Giữ hàng ngay", "Reserve this set")}</button></form>
           <StudioLink params={query} />
         </section>
+        <PurchaseLines lines={cart.lines} en={en} edit={edit} stock={stock ?? undefined} />
       </div> : <section className="purchase-total dir-g-panel">
         <h2>{t("Giỏ hàng đang trống", "Your cart is empty")}</h2>
         <p>{t("Chọn một bộ sản phẩm trong Studio rồi thêm vào giỏ.", "Choose a set in Studio and add it to your cart.")}</p>

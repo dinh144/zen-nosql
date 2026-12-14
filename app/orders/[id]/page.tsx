@@ -39,26 +39,29 @@ export default async function Receipt({ params, searchParams }: {
   }
 
   return (
-    <BuyerPage params={query} path={path} title={t("Đơn hàng", "Order") + " #" + id.slice(0, 8)}>
+    <BuyerPage params={query} path={path} title={held && !pending ? t("Đã giữ hàng", "Reserved") : t("Đơn hàng", "Order")}>
       {options.retry && <p className="purchase-alert" role="alert">{t(
         "Chưa thể hoàn tất. Hãy kiểm tra lại trạng thái đơn hàng.", "Couldn’t complete the request. Check the current order status.")}</p>}
-      <div className="purchase-grid">
-        <PurchaseLines lines={order.lines} en={en} stock={stock} />
+      <div className="purchase-grid purchase-receipt-grid">
         <section className="purchase-total dir-g-panel">
-          <div role="status"><h2>{order.state === "paid" ? t("Đã thanh toán đơn hàng", "Order paid") : stateNames[order.state][en ? 1 : 0]}</h2></div>
+          {held && !pending ? <div role="status"><h2>{t("Giữ đến", "Held until")} · {localTime(deadline, en)}</h2>
+            <p>{t("Chưa thanh toán", "Payment pending")}</p></div> :
+            <div role="status"><h2>{order.state === "paid" ? t("Đã thanh toán đơn hàng", "Order paid") : stateNames[order.state][en ? 1 : 0]}</h2></div>}
+          <p>{t("Mã đơn", "Order number")} · #{id.slice(0, 8)}</p>
           <p>{t("Đặt lúc", "Placed")} · {localTime(order.created, en)}</p>
           <strong>{money(order.total)}</strong>
-          {held && <p>{t("Giữ đến", "Held until")} · {localTime(deadline, en)}</p>}
+
           {pending && <p>{t("Đang kiểm tra trạng thái sau thời hạn giữ hàng.", "Awaiting confirmation after the hold deadline.")}</p>}
           {held && !pending && !stripeReady && <p>{t(
-            "Thanh toán thử chưa được bật. Khi cửa hàng bật Stripe, bạn có thể thanh toán tại đây trước khi hết hạn giữ hàng.",
-            "Test checkout is off. If Stripe is enabled before the hold expires, you can pay here.")}</p>}
+            "Chưa thể thanh toán trực tuyến cho đơn này.",
+            "Online payment is currently unavailable for this order.")}</p>}
           {held && !pending && (stripeReady || !order.stripeStarted) && <form action={act}>
-            <button className="dir-g-button">{stripeReady ? t("Thanh toán thử", "Test checkout") : t("Hủy giữ hàng", "Cancel reservation")}</button>
+            <button className={stripeReady ? "dir-g-button" : "purchase-cancel"}>{stripeReady ? t("Thanh toán thử", "Test checkout") : t("Hủy giữ hàng", "Cancel reservation")}</button>
           </form>}
           <a className="purchase-link" href={self}>{t("Kiểm tra lại tình trạng hàng", "Recheck stock")}</a>
           <Link className="purchase-link" href={{ pathname: "/orders", query }}>{t("Về danh sách đơn hàng", "Back to orders")}</Link>
         </section>
+        <PurchaseLines lines={order.lines} en={en} stock={stock} />
       </div>
       <p className="purchase-note">{t(
         "MongoDB · Giá được lưu trong đơn hàng. Số lượng hiện còn lấy từ kho và không bao gồm hàng đang giữ.",
