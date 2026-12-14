@@ -165,6 +165,8 @@ export default function Workspace({
   const studio = useRef<HTMLDivElement>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   useEffect(() => { if (openSignIn) setLoginOpen(true); }, [openSignIn]);
+  const accountButton = useRef<HTMLButtonElement>(null);
+  const loginInstance = useRef(0);
   const loginTrigger = useRef<HTMLElement | null>(null);
   function openLogin() {
     loginTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -176,6 +178,7 @@ export default function Workspace({
     resolver: zodResolver(authInput(lang ? "en" : "vi").pick({ email: true, password: true })),
   });
   function closeLogin() {
+    loginInstance.current++;
     setLoginOpen(false);
     pendingPhoto.current = null;
     credentials.reset();
@@ -353,7 +356,7 @@ export default function Workspace({
     const version = ++editVersion.current;
     setEditBusy(true);
     setPlanFailed(false);
-    setEditStatus(t("zen đang tìm các món hợp với yêu cầu của bạn…", "zen is finding items that fit your request…"));
+    setEditStatus(t("zen đang tìm sản phẩm. Bạn có thể sửa yêu cầu khi tìm xong.", "zen is searching. Your request is read-only until the search finishes."));
     try {
       const result = await editSetText({
         request: editRequest, language: lang ? "en" : "vi",
@@ -845,6 +848,7 @@ export default function Workspace({
                 </Button>
               )}
               <Button variant="zen" type="button"
+                ref={accountButton}
                 className="icon"
                 aria-label={
                   user ? t("Tài khoản", "Account") : t("Đăng nhập", "Sign in")
@@ -1112,7 +1116,7 @@ export default function Workspace({
                           })(event);
                         }}>
                           <label htmlFor="set-edit-text">{t("Nhờ zen chỉnh bộ sản phẩm", "Ask zen to adjust your set")}</label>
-                          <PromptInputTextarea rows={2} id="set-edit-text" maxLength={300}
+                          <PromptInputTextarea readOnly={editBusy} rows={2} id="set-edit-text" maxLength={300}
                             placeholder={t("Ví dụ: Thêm cây, tổng dưới 3 triệu đồng", "Example: Add a plant and stay under 3 million VND")}
                             {...requestForm.register("message", { onChange: () => invalidatePreview() })} />
                           <PromptInputSubmit variant="zen" aria-label={undefined} className="buy studio-g-submit-edit"
@@ -1215,10 +1219,13 @@ export default function Workspace({
                 data.set("email", values.email);
                 data.set("password", values.password);
                 data.set("mode", submitter instanceof HTMLButtonElement ? submitter.value : "login");
+                const instance = loginInstance.current;
                 const result = await signIn(data);
+                if (!result && instance !== loginInstance.current) return;
                 setError(!result);
                 if (!result) react("blocked");
                 if (result) {
+                  loginTrigger.current = accountButton.current;
                   setUser(result);
                   if (result.role !== "buyer") location.assign("/?lang=" + t("vi", "en") + "&theme=" + (dark ? "dark" : "light"));
                   else if (afterLogin === "cart" || afterLogin === "buy")

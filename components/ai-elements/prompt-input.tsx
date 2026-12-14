@@ -2,9 +2,10 @@
 // and adapted event types for Base UI. See THIRD_PARTY_NOTICES.md.
 "use client";
 
-import type { ComponentProps, FormEvent } from "react";
+import { useRef, type ComponentProps, type FormEvent } from "react";
 import { CornerDownLeftIcon } from "lucide-react";
 import { InputGroup, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
+import { submitsPrompt } from "./prompt-key";
 import { cn } from "@/lib/utils";
 
 export interface PromptInputMessage {
@@ -29,15 +30,19 @@ export function PromptInput({ className, children, onSubmit, ...props }: PromptI
 
 export type PromptInputTextareaProps = ComponentProps<typeof InputGroupTextarea>;
 
-export function PromptInputTextarea({ onKeyDown, ...props }: PromptInputTextareaProps) {
-  return <InputGroupTextarea {...props} name="message" onKeyDown={event => {
-    onKeyDown?.(event);
-    if (event.defaultPrevented || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    const form = event.currentTarget.form;
-    const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (submit && !submit.disabled) form?.requestSubmit(submit);
-  }} />;
+export function PromptInputTextarea({ onKeyDown, onCompositionStart, onCompositionEnd, ...props }: PromptInputTextareaProps) {
+  const composing = useRef(false);
+  return <InputGroupTextarea {...props} name="message"
+    onCompositionStart={event => { composing.current = true; onCompositionStart?.(event); }}
+    onCompositionEnd={event => { composing.current = false; onCompositionEnd?.(event); }}
+    onKeyDown={event => {
+      onKeyDown?.(event);
+      if (event.defaultPrevented || !submitsPrompt(event.nativeEvent, composing.current)) return;
+      event.preventDefault();
+      const form = event.currentTarget.form;
+      const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (submit && !submit.disabled) form?.requestSubmit(submit);
+    }} />;
 }
 
 export type PromptInputSubmitProps = ComponentProps<typeof InputGroupButton>;

@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixtures";
 import { createHash } from "node:crypto";
-import { client, users } from "../lib/db.ts";
+import { client, users, scenes } from "../lib/db.ts";
 import { AxeBuilder } from "@axe-core/playwright";
 
 const phoneViews = [[360, "light"], [360, "dark"], [390, "light"], [390, "dark"]] as const;
@@ -293,4 +293,38 @@ test("Studio and the document share the system theme and remember a manual choic
   await page.goto("/?theme=light");
   await expect(page.locator("html")).toHaveClass(/\blight\b/);
   await expect(page.locator(".studio-g")).toHaveAttribute("data-theme", "light");
+});
+
+test("failed removal preserves the draft and reveals the first invalid label", async ({ page, email }) => {
+  const buyer = crypto.randomUUID(), token = crypto.randomUUID(), id = crypto.randomUUID();
+  await users.insertOne({ _id: buyer, role: "buyer", email,
+    session: createHash("sha256").update(token).digest("hex"), expires: new Date(Date.now() + 300000) });
+  await scenes.insertOne({ _id: id, buyer, created: new Date(), slots: [
+    { category: "lamp", attributes: "orange", box: [0, 0, 0.3, 0.4], uncertain: false },
+    { category: "keyboard", attributes: "white", box: [0.4, 0.5, 0.9, 0.8], uncertain: false },
+  ] });
+  await page.goto("/");
+  await page.context().addCookies([{ url: page.url(), name: "zen", value: token }]);
+  await page.goto("/?lang=en&scene=" + id);
+  const editor = page.locator(".studio-g-review");
+  const description = editor.getByRole("textbox");
+  await expect(description).toHaveValue("orange");
+  await description.fill("");
+  await expect(description).toHaveValue("");
+  await editor.getByRole("button", { name: /^2.*Keyboard/ }).click();
+  await editor.getByRole("combobox").selectOption("lamp");
+  await description.fill("draft");
+  const remove = editor.getByRole("button", { name: "Remove item 2" });
+  await remove.click();
+  await expect(editor.getByRole("alert")).toContainText("Check label 1 · Lamp");
+  await expect(description).toBeFocused();
+  await description.fill("orange");
+  await editor.getByRole("button", { name: /^2.*Keyboard/ }).click();
+  await expect(description).toHaveValue("draft");
+  await expect(editor.getByRole("combobox")).toHaveValue("lamp");
+  await scenes.deleteOne({ _id: id, buyer });
+  await remove.click();
+  await expect(editor.getByRole("alert")).toContainText("Couldn’t remove");
+  await expect(description).toHaveValue("draft");
+  await expect(editor.getByRole("combobox")).toHaveValue("lamp");
 });

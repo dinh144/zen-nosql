@@ -37,14 +37,19 @@ export default function Editor({
   const initialSlots = scene.slots.map(({ box, ...slot }) => ({
     ...slot, box: [box[0], box[1], box[2], box[3]] as [number, number, number, number],
   }));
-  const review = useForm({
-    resolver: zodResolver(sceneCorrectionInput(lang ? "en" : "vi")),
+  const validate = zodResolver(sceneCorrectionInput(lang ? "en" : "vi"));
+  const review = useForm<Parameters<typeof validate>[0]>({
+    resolver: (values, context, options) => {
+      // Ignore the discarded label's draft only in the submission copy.
+      const slots = values.slots.map((slot, i) => i === values.remove ? initialSlots[i] : slot);
+      return validate({ ...values, slots }, context, options);
+    },
     defaultValues: { id: scene._id, slots: initialSlots },
   });
   async function save(remove?: number) {
     if (loading) return;
     review.setValue("remove", remove);
-    if (remove !== undefined) review.setValue(`slots.${remove}`, initialSlots[remove]);
+
     await review.handleSubmit(async ({ slots }) => {
       setLoading(true);
       onLoading(true);
@@ -71,11 +76,18 @@ export default function Editor({
         onLoading(false);
         setLoading(false);
       }
-    }, () => {
+    }, errors => {
+      const index = scene.slots.findIndex((_, i) => errors.slots?.[i]);
+      if (index >= 0) {
+        onSelect(index);
+        const field = errors.slots?.[index]?.category ? "category" : "attributes";
+        requestAnimationFrame(() => review.setFocus(`slots.${index}.${field}`));
+      }
       setError(remove === undefined ? "save" : "remove");
       onError();
     })();
   }
+  const invalid = scene.slots.findIndex((_, i) => review.formState.errors.slots?.[i]);
   if (!scene.slots.length) return (
     <div>
       <h2>{t("Ảnh này không còn nhãn", "No labels left on this photo")}</h2>
@@ -91,7 +103,10 @@ export default function Editor({
       <h2>{t("Kiểm tra các món trong ảnh", "Review the items in your photo")}</h2>
       <p className="form-hint">{t("Chọn số để sửa nhãn. Nhấn × để bỏ món và phối lại ngay.", "Select a number to edit its label. Press × to remove the item and rematch now.")}</p>
       {error && <div className="studio-recovery">
-        <p role="alert">{error === "remove"
+        <p role="alert">{invalid >= 0
+          ? t(`Kiểm tra nhãn ${invalid + 1} · ${labels[scene.slots[invalid].category][lang]}. Chọn loại sản phẩm và nhập mô tả.`,
+              `Check label ${invalid + 1} · ${labels[scene.slots[invalid].category][lang]}. Choose a category and enter a description.`)
+          : error === "remove"
           ? t("Chưa bỏ được món này. Nhãn vẫn được giữ nguyên.", "Couldn’t remove the item. Your labels are unchanged.")
           : error === "search"
           ? t("Nhãn đã lưu. Tìm kiếm sản phẩm đang gián đoạn.", "Your labels are saved. Product search is temporarily unavailable.")
