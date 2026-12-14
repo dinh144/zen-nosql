@@ -13,7 +13,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { PrimaryLinks } from "./primary-links";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
-import { Slider } from "@base-ui/react/slider";
+import { Slider, SliderLabel, SliderControl, SliderTrack, SliderIndicator, SliderThumb } from "@/components/ui/slider";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { PromptInput, PromptInputTextarea, PromptInputSubmit } from "@/components/ai-elements/prompt-input";
+import { Suggestion } from "@/components/ai-elements/suggestion";
+import { Shimmer } from "@/components/ai-elements/shimmer";
+import { z } from "zod";
+import { photoFileInput, textPlanInput } from "../lib/forms/studio";
 import { MotionConfig } from "motion/react";
 import {
   Sparkles,
@@ -122,7 +128,7 @@ export default function Workspace({
   const [photoReady, setPhotoReady] = useState(false);
   useEffect(() => setPhotoReady(true), []);
   async function readPhoto(file: File) {
-    if (file.size > 5000000) {
+    if (!photoFileInput(lang ? "en" : "vi").safeParse(file).success) {
       setFailed(true);
       react("error");
       return;
@@ -203,8 +209,9 @@ export default function Workspace({
       : index === (inlineEdits ? 1 : 0) ? offers[0] ?? null : null),
   );
   const [bag, setBag] = useState<{ items: Variant[] | null } | null>(null);
-  const reasons = useRef<HTMLDialogElement>(null);
-  const setDetails = useRef<HTMLDialogElement>(null);
+  const [reasonsOpen, setReasonsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const savingsTrigger = useRef<HTMLButtonElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const [railRange, setRailRange] = useState({ first: 1, last: 0 });
   const [afterLogin, setAfterLogin] = useState<"cart" | "buy" | "photo" | null>(
@@ -229,7 +236,11 @@ export default function Workspace({
     shops?: Record<string, string>; targets?: DeskTarget[]; planningSlots?: PlanningSlot[]; otherCommands?: SetCommand[] } | null>(null);
   const [brief, setBrief] = useState<DeskTarget[]>([]);
   const [trayHeight, setTrayHeight] = useState<number>();
-  const [editRequest, setEditRequest] = useState("");
+  const requestForm = useForm({
+    resolver: zodResolver(z.object({ message: textPlanInput(lang ? "en" : "vi").shape.request })),
+    defaultValues: { message: "" },
+  });
+  const editRequest = requestForm.watch("message");
   const [editBusy, setEditBusy] = useState(false);
   const [editStatus, setEditStatus] = useState("");
   const [planFailed, setPlanFailed] = useState(false);
@@ -610,7 +621,7 @@ export default function Workspace({
               >
                 <Badge variant="inline" className="tag-index">{i + 1}</Badge>{" "}
                 <span className="tag-name">{names[category][lang]}</span>
-                {markerChange(i) && <span className="studio-marker-cue">{proposalCue}<span className="visually-hidden"> · {markerChange(i)?.item.name}</span></span>}
+                {markerChange(i) && <Badge variant="inline" className="studio-marker-cue">{proposalCue}<span className="visually-hidden"> · {markerChange(i)?.item.name}</span></Badge>}
               </Button>
             ))}
         </div>
@@ -664,7 +675,7 @@ export default function Workspace({
               onClick={event => markerChange(i) ? showChange(i, event.currentTarget) : toggle(i)}
             >
               <span>{i + 1}</span>
-              {markerChange(i) && <span className="studio-marker-cue">{proposalCue}<span className="visually-hidden"> · {markerChange(i)?.item.name}</span></span>}
+              {markerChange(i) && <Badge variant="inline" className="studio-marker-cue">{proposalCue}<span className="visually-hidden"> · {markerChange(i)?.item.name}</span></Badge>}
             </Button>
           ))}
         </div>
@@ -672,7 +683,7 @@ export default function Workspace({
     </div>
   );
   const slider = (
-    <Slider.Root
+    <Slider
       className="budget"
       min={1000000}
       max={scene ? 12000000 : 5000000}
@@ -680,6 +691,7 @@ export default function Workspace({
       largeStep={500000}
       value={budget}
       onValueChange={(value) => {
+        if (typeof value !== "number") return;
         invalidatePreview();
         setEdited(null);
         if (inlineEdits || textEdits) {
@@ -696,15 +708,15 @@ export default function Workspace({
       locale={lang ? "en-GB" : "vi-VN"}
     >
       <div className="split">
-        <Slider.Label>{t("Ngân sách", "Budget")}</Slider.Label>
+        <SliderLabel>{t("Ngân sách", "Budget")}</SliderLabel>
         <strong>{money(budget)}</strong>
       </div>
-      <Slider.Control className="control" onPointerDown={() => setDragging(true)} onPointerCancel={() => setDragging(false)}>
-        <Slider.Track className="track">
-          <Slider.Indicator className="fill" />
-          <Slider.Thumb className="thumb" aria-label={t("Ngân sách", "Budget")} aria-valuetext={money(budget)} />
-        </Slider.Track>
-      </Slider.Control>
+      <SliderControl className="control" onPointerDown={() => setDragging(true)} onPointerCancel={() => setDragging(false)}>
+        <SliderTrack className="track">
+          <SliderIndicator className="fill" />
+          <SliderThumb className="thumb" aria-label={t("Ngân sách", "Budget")} aria-valuetext={money(budget)} />
+        </SliderTrack>
+      </SliderControl>
       <div className="split limits">
         <span>{money(1000000)}</span>
         <span>{money(scene ? 12000000 : 5000000)}</span>
@@ -717,7 +729,7 @@ export default function Workspace({
             : t(" · Đã chọn lại các món theo ngân sách mới", " · Set updated for this budget")}</span>}
         </p>
       )}
-    </Slider.Root>
+    </Slider>
   );
   const products = items.map((item, i) => {
     const recentlyChanged = Boolean(appliedFrom && appliedFrom[i]?.sku !== item.sku);
@@ -759,7 +771,7 @@ export default function Workspace({
       <div className="total" aria-live="polite">
         <span>{t("Tổng cộng", "Set total")}</span>
         <strong>{money(total)}</strong>
-        {items.length > 0 && <Button variant="zen" type="button" className="link studio-g-details-link" onClick={() => setDetails.current?.showModal()}>
+        {items.length > 0 && <Button variant="zen" type="button" className="link studio-g-details-link" onClick={() => setDetailsOpen(true)}>
           {t(`Xem đủ ${items.length} món`, `View selection (${items.length})`)}
         </Button>}
       </div>
@@ -1004,9 +1016,11 @@ export default function Workspace({
                       </div>
                       {slider}
                     </div>
-                    {suggested && <Button variant="zen" type="button" className="link studio-g-review-swap" aria-disabled={editBusy} onClick={(event) => {
-                      if (!editBusy) void requestSwap(0, "cheaper", event.currentTarget);
-                    }}>{t("Xem phương án tiết kiệm", "Preview savings")}</Button>}
+                    {suggested && <Suggestion variant="zen" ref={savingsTrigger}
+                      suggestion={t("Xem phương án tiết kiệm", "Preview savings")}
+                      className="link studio-g-review-swap rounded-none" aria-disabled={editBusy} onClick={() => {
+                        if (!editBusy && savingsTrigger.current) void requestSwap(0, "cheaper", savingsTrigger.current);
+                      }} />}
                     {preview?.quick && compared && (
                       <section className="studio-g-quick-swap" aria-label={t("Phương án tiết kiệm", "Lower-cost option")}>
                         {comparison}
@@ -1042,7 +1056,10 @@ export default function Workspace({
                         }}>{t("Hoàn tác", "Undo")}</Button>
                       </div>
                     )}
-                    <div className="products dir-g-rail" data-assistant={inlineEdits} ref={rail} onScroll={readRail}>{products}</div>
+                    <ScrollArea className="studio-rail" viewportProps={{
+                      className: "products dir-g-rail", ref: rail, onScroll: readRail,
+                      ...{ "data-assistant": inlineEdits },
+                    }}>{products}</ScrollArea>
                     {!items.length && (
                       <p className="zen-status"><ZenMark state="empty" />
                         {t("Chưa tìm được bộ phù hợp. Thử đổi ảnh hoặc bỏ ghim một món.", "No matching set yet. Try another photo or unpin an item.")}
@@ -1082,27 +1099,28 @@ export default function Workspace({
                         </ul>}
                         {previewActions}
                         <Button variant="zen" type="button" className="link studio-reasons" aria-haspopup="dialog"
-                          onClick={() => reasons.current?.showModal()}>
+                          onClick={() => setReasonsOpen(true)}>
                           {t("Các phương án khác", "Other options")} · {proposal.decision.rejections.length}
                         </Button>
                       </div>}
                       <div className="studio-g-assistant-content">
                       {textEdits && !proposal && (user ? (
-                        <form className="set-edit-request" onSubmit={(event) => {
-                          event.preventDefault();
-                          if (!editBusy && editRequest.trim() && items.length) void requestTextEdit();
+                        <PromptInput className="set-edit-request" onSubmit={(_, event) => {
+                          if (editBusy || !items.length) return;
+                          return requestForm.handleSubmit(() => requestTextEdit(), errors => {
+                            setEditStatus(errors.message?.message ?? "");
+                          })(event);
                         }}>
                           <label htmlFor="set-edit-text">{t("Nhờ zen chỉnh bộ sản phẩm", "Ask zen to adjust your set")}</label>
-                          <textarea rows={2} id="set-edit-text" maxLength={300} value={editRequest}
+                          <PromptInputTextarea rows={2} id="set-edit-text" maxLength={300}
                             placeholder={t("Ví dụ: Thêm cây, tổng dưới 3 triệu đồng", "Example: Add a plant and stay under 3 million VND")}
-                            onChange={(event) => {
-                              invalidatePreview();
-                              setEditRequest(event.target.value);
-                            }} />
-                          <Button variant="zen" type="submit" className="buy studio-g-submit-edit" disabled={editBusy || !editRequest.trim() || !items.length}>
-                            {editBusy ? t("Đang tìm…", "Searching…") : t("Xem đề xuất", "Preview edit")}
-                          </Button>
-                        </form>
+                            {...requestForm.register("message", { onChange: () => invalidatePreview() })} />
+                          <PromptInputSubmit variant="zen" aria-label={undefined} className="buy studio-g-submit-edit"
+                            disabled={editBusy || !editRequest.trim() || !items.length}>
+                            {editBusy ? <Shimmer as="span" className="studio-searching">{t("Đang tìm…", "Searching…")}</Shimmer>
+                              : t("Xem đề xuất", "Preview edit")}
+                          </PromptInputSubmit>
+                        </PromptInput>
                       ) : null)}
                       {proposal && !editBusy && !planFailed && !briefDirty && !noDeskChange
                         ? <p className="zen-status" role="status">{t("Bộ hiện tại chưa đổi.", "Current set is unchanged.")}</p>
@@ -1264,10 +1282,11 @@ export default function Workspace({
           )}
           </StudioDialogContent>
         </Dialog>
-        {proposal && <dialog ref={reasons} className="cart-dialog studio-reasons-dialog" aria-labelledby="studio-reasons-title">
+        {proposal && <Dialog open={reasonsOpen} onOpenChange={setReasonsOpen}>
+          <StudioDialogContent container={studio} className="cart-dialog studio-reasons-dialog">
           <div className="split">
-            <h2 id="studio-reasons-title">{t("Các phương án khác", "Other options")} · {proposal.decision.rejections.length}</h2>
-            <Button variant="zen" type="button" className="icon" aria-label={t("Đóng", "Close")} onClick={() => reasons.current?.close()}><X /></Button>
+            <DialogTitle className="studio-dialog-title">{t("Các phương án khác", "Other options")} · {proposal.decision.rejections.length}</DialogTitle>
+            <DialogClose render={<Button variant="zen" type="button" className="icon" />} aria-label={t("Đóng", "Close")}><X /></DialogClose>
           </div>
           <div className="studio-solver">
             <strong>{proposal.decision.method === "swap"
@@ -1295,11 +1314,13 @@ export default function Workspace({
                 </li>)}</ul>
             </>}
           </div>
-        </dialog>}
-        <dialog ref={setDetails} aria-labelledby="studio-breakdown-title" className="cart-dialog studio-g-breakdown">
+          </StudioDialogContent>
+        </Dialog>}
+        <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+          <StudioDialogContent container={studio} className="cart-dialog studio-g-breakdown">
           <div className="split">
-            <h2 id="studio-breakdown-title">{t(`Bộ sản phẩm · ${items.length} món`, `Your set (${items.length})`)}</h2>
-            <Button variant="zen" type="button" className="icon" aria-label={t("Đóng", "Close")} onClick={() => setDetails.current?.close()}><X /></Button>
+            <DialogTitle className="studio-dialog-title">{t(`Bộ sản phẩm · ${items.length} món`, `Your set (${items.length})`)}</DialogTitle>
+            <DialogClose render={<Button variant="zen" type="button" className="icon" />} aria-label={t("Đóng", "Close")}><X /></DialogClose>
           </div>
           <ul>
             {items.map((item, index) => <li className="split" key={index}>
@@ -1307,7 +1328,8 @@ export default function Workspace({
             </li>)}
           </ul>
           <div className="split"><strong>{t("Tổng cộng", "Total")}</strong><strong>{money(total)}</strong></div>
-        </dialog>
+          </StudioDialogContent>
+        </Dialog>
         <ZenCompanion state={pose} onIdle={setIdle} dense={!!report} />
         {bag && (
           <Bag

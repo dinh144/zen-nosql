@@ -1,5 +1,11 @@
 "use client";
 import { Button } from "../components/ui/button";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { sceneCorrectionInput } from "../lib/forms/studio";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { FieldSet, FieldLegend } from "@/components/ui/field";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { categories, labels, type Scene } from "../lib/model";
@@ -28,40 +34,47 @@ export default function Editor({
   const t = (vi: string, en: string) => (lang ? en : vi);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<"search" | "save" | "remove" | null>(null);
-  async function save(form: HTMLFormElement, remove?: number) {
+  const initialSlots = scene.slots.map(({ box, ...slot }) => ({
+    ...slot, box: [box[0], box[1], box[2], box[3]] as [number, number, number, number],
+  }));
+  const review = useForm({
+    resolver: zodResolver(sceneCorrectionInput(lang ? "en" : "vi")),
+    defaultValues: { id: scene._id, slots: initialSlots },
+  });
+  async function save(remove?: number) {
     if (loading) return;
-    const data = new FormData(form);
-    setLoading(true);
-    onLoading(true);
-    const slots = scene.slots.map((slot, i) => i === remove ? slot : ({
-      ...slot,
-      category: categories[Number(data.get("c" + i))],
-      attributes: String(data.get("a" + i)),
-      uncertain: false,
-    }));
-    setError(null);
-    try {
-      const updated = await correct(scene._id, slots, remove);
-      if (updated && "groups" in updated) {
-        const selected = remove !== undefined && remove < active ? active - 1 : active;
-        const next = Math.max(0, Math.min(selected, updated.scene.slots.length - 1));
-        onSelect(next);
-        onSave(updated.scene, updated.groups, updated.hybrid, remove === undefined ? undefined : scene.slots[remove].category);
-        if (remove !== undefined) requestAnimationFrame(() => {
-          (document.getElementById("offer-" + next) ??
-            document.querySelector<HTMLButtonElement>(".studio-g-set .boardTitle button"))?.focus();
-        });
-      } else {
-        setError(remove !== undefined ? "remove" : updated?.searchUnavailable ? "search" : "save");
+    review.setValue("remove", remove);
+    if (remove !== undefined) review.setValue(`slots.${remove}`, initialSlots[remove]);
+    await review.handleSubmit(async ({ slots }) => {
+      setLoading(true);
+      onLoading(true);
+      setError(null);
+      try {
+        const updated = await correct(scene._id, slots.map(slot => ({ ...slot, uncertain: false })), remove);
+        if (updated && "groups" in updated) {
+          const selected = remove !== undefined && remove < active ? active - 1 : active;
+          const next = Math.max(0, Math.min(selected, updated.scene.slots.length - 1));
+          onSelect(next);
+          onSave(updated.scene, updated.groups, updated.hybrid, remove === undefined ? undefined : scene.slots[remove].category);
+          if (remove !== undefined) requestAnimationFrame(() => {
+            (document.getElementById("offer-" + next) ??
+              document.querySelector<HTMLButtonElement>(".studio-g-set .boardTitle button"))?.focus();
+          });
+        } else {
+          setError(remove !== undefined ? "remove" : updated?.searchUnavailable ? "search" : "save");
+          onError();
+        }
+      } catch {
+        setError(remove !== undefined ? "remove" : "save");
         onError();
+      } finally {
+        onLoading(false);
+        setLoading(false);
       }
-    } catch {
-      setError(remove !== undefined ? "remove" : "save");
+    }, () => {
+      setError(remove === undefined ? "save" : "remove");
       onError();
-    } finally {
-      onLoading(false);
-      setLoading(false);
-    }
+    })();
   }
   if (!scene.slots.length) return (
     <div>
@@ -73,7 +86,7 @@ export default function Editor({
   return (
     <form onSubmit={(event) => {
       event.preventDefault();
-      void save(event.currentTarget);
+      void save();
     }}>
       <h2>{t("Kiểm tra các món trong ảnh", "Review the items in your photo")}</h2>
       <p className="form-hint">{t("Chọn số để sửa nhãn. Nhấn × để bỏ món và phối lại ngay.", "Select a number to edit its label. Press × to remove the item and rematch now.")}</p>
@@ -100,15 +113,15 @@ export default function Editor({
             <Button variant="zen" type="button" disabled={loading}
               aria-label={t("Bỏ món", "Remove item") + " " + (index + 1) + " · " + labels[slot.category][lang]}
               title={t("Bỏ món và phối lại", "Remove item and rematch")}
-              onClick={(event) => void save(event.currentTarget.form!, index)}>
+              onClick={() => void save(index)}>
               <X size={16} aria-hidden="true" />
             </Button>
           </div>
         ))}
       </div>
       {scene.slots.map((slot, i) => (
-        <fieldset key={i} disabled={loading} className={slot.uncertain ? "uncertain" : undefined} hidden={active !== i}>
-          <legend>{i + 1} · {labels[slot.category][lang]}</legend>
+        <FieldSet key={i} disabled={loading} className={slot.uncertain ? "uncertain" : undefined} hidden={active !== i}>
+          <FieldLegend>{i + 1} · {labels[slot.category][lang]}</FieldLegend>
           {slot.uncertain && (
             <p className="review-uncertain">{t(
               "zen có thể đã nhận nhầm món này. Hãy kiểm tra lại loại sản phẩm.",
@@ -116,15 +129,15 @@ export default function Editor({
             )}</p>
           )}
           <label>{t("Loại sản phẩm", "Category")}
-            <select id={"review-" + i} name={"c" + i} defaultValue={categories.indexOf(slot.category)}>
-              {categories.map((c, j) => <option key={c} value={j}>{labels[c][lang]}</option>)}
-            </select>
+            <NativeSelect className="w-full" id={"review-" + i} {...review.register(`slots.${i}.category`)}>
+              {categories.map(c => <NativeSelectOption key={c} value={c}>{labels[c][lang]}</NativeSelectOption>)}
+            </NativeSelect>
           </label>
           <label>{t("Mô tả", "Description")}
-            <textarea rows={3} name={"a" + i} defaultValue={slot.attributes}
+            <Textarea rows={3} className="field-sizing-fixed min-h-0" {...review.register(`slots.${i}.attributes`)}
               maxLength={160} required={active === i} />
           </label>
-        </fieldset>
+        </FieldSet>
       ))}
       {(!error || error === "remove") && <Button variant="zen" type="submit" disabled={loading} className="buy">
         {loading && <ZenMark state="loading" />}
