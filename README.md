@@ -51,6 +51,22 @@ Playwright starts the production server on port 4417 and uses 4419 for Stripe te
 
 **Windows** — Use WSL2 with the checkout and tools inside Linux for Bash blocks, Unix environment assignments and the exam evidence commands. The latter use GNU `sed -i`, `flock` from util-linux, symbolic links and `/tmp`. In native PowerShell, use `Copy-Item .env.example .env` only if `.env` does not exist. Bash heredocs and these Unix tools require a compatible shell.
 
+## UI stack
+
+zen uses shadcn/ui with the `base-nova` style and Base UI primitives. Tailwind CSS v4 reads the theme in `app/globals.css`. Forms use react-hook-form and `zodResolver` with the shared Zod schemas in `lib/forms/`. Validate submissions again on the server.
+
+| Source | Where it belongs |
+| --- | --- |
+| `@ai-elements` | Studio request box, suggestions and shimmer in `app/workspace.tsx` |
+| `@commercn` | Buyer catalogue, product details, cart and order views from `components/commercn/` |
+| `@dashboardblocks` | Admin dashboard blocks in `components/dashboardblocks/` |
+| `@tablecn` | Order table and filter components in `components/data-table/` and `components/filter/` |
+| `@animate-ui` | Planned icons for Studio pins, seller saves and admin checks via `@animate-ui/react` |
+
+The first four registries are configured in `components.json`. Dashboard and table sources are staged for integration. Animate UI still needs its package installed.
+
+To add a component, run `pnpm exec shadcn add avatar` from the repository root, replacing `avatar` with the component name or a configured `@registry/item`. Review the generated files and dependencies before committing. Import shared controls from `@/components/ui/`, keep existing customizations, and check both themes. See [DESIGN.md](DESIGN.md) for token mappings and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for licensing.
+
 ## How to verify
 
 Run these read-only checks from the repository root with Node 26.15.0, dependencies installed via `pnpm install --frozen-lockfile` (pnpm 12.26.0), and `MONGODB_URI` in the ignored `.env` file. These commands inspect the database selected by `MONGODB_DB` (default `goc`). Use an account that can read the collections and list validators, indexes and Search indexes.

@@ -1333,6 +1333,7 @@ export default function Workspace({
         <ZenCompanion state={pose} onIdle={setIdle} dense={!!report} />
         {bag && (
           <Bag
+            container={studio}
             lang={lang}
             dark={dark}
             ready={ready}

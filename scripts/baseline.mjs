@@ -190,7 +190,7 @@ async function capture(page, lang, width, theme, changes) {
     await page.route("**/api/assistant/qa", route => route.fulfill({ json: { citations, answer: "", hybrid: false } }));
     await find(".catalogue-query textarea").fill(en ? "Mouse prices and SKUs?" : "Giá và mã sản phẩm của chuột?");
     await find(".catalogue-query button").click();
-    await find(".dir-g-answer details > summary").click();
+    await find(".dir-g-answer [data-slot=collapsible-trigger]").click();
     await shot("buyer-catalogue-answered", "Answer with sources open", ".dir-g-answer");
     }
     await visit("/");
@@ -214,7 +214,7 @@ async function capture(page, lang, width, theme, changes) {
     await page.keyboard.press("Escape");
     await page.getByRole("slider").press("End");
     await find("[data-zen-buy-set]").click();
-    await expect(find("dialog[open]")).toContainText("UTC+7");
+    await expect(find(".buyer-bag[open]")).toContainText("UTC+7");
     await shot("buyer-stripe-handoff", "Set added before test checkout");
     if (!studioOnly) {
       await visit("/cart");
@@ -230,7 +230,7 @@ async function capture(page, lang, width, theme, changes) {
       await shot("buyer-orders", "Shipped order");
       await visit("/orders/" + id);
       await shot("buyer-receipt", "Shipped receipt");
-      await find(".purchase-total summary").click();
+      await find(".purchase-total [data-slot=collapsible-trigger]").click();
       await shot("buyer-receipt-expanded", "Full receipt ID");
     }
     await visit("/");

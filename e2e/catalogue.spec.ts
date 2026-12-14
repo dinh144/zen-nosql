@@ -1,3 +1,4 @@
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import { test } from "./fixtures";
 
@@ -103,6 +104,15 @@ for (const lang of ["vi", "en"]) test("buyer asks a catalogue question and follo
       });
     }
   }
+  const sources = page.locator(".dir-g-answer [data-slot=collapsible-trigger]");
+  await sources.press("Enter");
+  await expect(sources).toHaveAttribute("aria-expanded", "true");
+  const specs = page.locator(".dir-g-records [data-slot=collapsible-trigger]").first();
+  await specs.press("Space");
+  await expect(specs).toHaveAttribute("aria-expanded", "true");
+  await expect(sources).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".dir-g-records article").last()).toHaveCSS("opacity", "1");
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => [v.id, v.nodes[0].target, v.nodes[0].failureSummary])).toEqual([]);
   await link.click();
   await expect(page.locator("article:target")).toContainText(/SKU .+₫/);
   await expect(page.locator("article:target .citation-link").first()).toHaveAttribute("href", /\/products\//);

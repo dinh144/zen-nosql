@@ -1,3 +1,5 @@
+import { Alert } from "@/components/ui/alert";
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { Button } from "../../../components/ui/button";
 import CopyReceipt from "../copy-receipt";
 import { pageTitle } from "../../page-title";
@@ -52,8 +54,8 @@ export default async function Receipt({ params, searchParams }: {
 
   return (
     <BuyerPage params={query} path={path} title={held && !pending ? stateNames.held[en ? 1 : 0] : t("Đơn hàng", "Order")}>
-      {options.retry && <p className="purchase-alert" role="alert">{t(
-        "Chưa thể hoàn tất. Hãy kiểm tra lại trạng thái đơn hàng.", "Couldn’t complete the request. Check the current order status.")}</p>}
+      {options.retry && <Alert className="purchase-alert">{t(
+        "Chưa thể hoàn tất. Hãy kiểm tra lại trạng thái đơn hàng.", "Couldn’t complete the request. Check the current order status.")}</Alert>}
       <div className="purchase-grid purchase-receipt-grid">
         <section className="purchase-total dir-g-panel">
           {held && !pending ? <div role="status"><h2>{t("Giữ đến", "Held until")} · {localTime(deadline, en)}</h2>
@@ -63,10 +65,11 @@ export default async function Receipt({ params, searchParams }: {
             <p>{t("Mã đơn", "Order number")} · #{id.slice(0, 8)}</p>
             <CopyReceipt id={id} en={en} />
           </div>
-          <details>
-            <summary>{t("Mã đơn đầy đủ", "Full receipt ID")}</summary>
-            <p style={{ overflowWrap: "anywhere" }}>{id}</p>
-          </details>
+          <Collapsible>
+            <CollapsibleTrigger type="button">{t("Mã đơn đầy đủ", "Full receipt ID")}</CollapsibleTrigger>
+            <CollapsibleContent><p>{id}</p></CollapsibleContent>
+          </Collapsible>
+          <noscript><p>{id}</p></noscript>
           <p>{t("Đặt lúc", "Placed")} · {localTime(order.created, en)}</p>
           <strong>{money(order.total)}</strong>
 

@@ -1,8 +1,7 @@
 import { Button } from "../components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { ShoppingCartOne } from "@/components/commercn/carts/cart-01";
 import { Scene } from "./theme";
 import Link from "next/link";
-import Image from "next/image";
 import { QuantityForm, type QuantityAction } from "./cart/quantity-form";
 import { labels, type Line } from "../lib/model";
 import { linesByShop } from "../lib/purchases";
@@ -28,9 +27,9 @@ export function BuyerPage({ params, path, title, children, footer }: {
   );
 }
 
-export async function PurchaseLines({ lines, en, stock, edit, held }: {
+export async function PurchaseLines({ lines, en, stock, edit, revision, held }: {
   lines: Line[]; en: boolean; stock?: Map<string, number>;
-  held?: boolean;
+  held?: boolean; revision?: string;
   edit?: (sku: string, ...args: Parameters<QuantityAction>) => ReturnType<QuantityAction>;
 }) {
   const groups = await linesByShop(lines);
@@ -43,14 +42,9 @@ export async function PurchaseLines({ lines, en, stock, edit, held }: {
           {items.length > 1 && <strong>{money(totalPrice(items))}</strong>}
         </div>
         {items.map((line, index) => (
-          <div className="purchase-item" key={edit ? line.sku : index}>
-          <Separator aria-hidden="true" className={items.length === 1 ? "my-2" : "my-[15px]"} />
-          <div className="purchase-line">
-            <Image src={line.image} alt="" width={68} height={68} sizes="(max-width: 820px) 48px, 68px" />
-            <div><b>{line.name}</b><small>{labels[line.category][en ? 1 : 0]} · {line.sku}</small>
-              <small>{line.qty} × {money(line.price)}</small></div>
-            <b>{money(line.price * line.qty)}</b>
-          </div>
+          <ShoppingCartOne key={edit ? line.sku : index} single={items.length === 1}
+            cartItem={{ name: line.name, category: labels[line.category][en ? 1 : 0], image: line.image,
+              sku: line.sku, quantity: line.qty, price: money(line.price), total: money(line.price * line.qty) }}>
           {stock && <div className="purchase-stock">
             <div className="purchase-stock-counts">
               {held && <small>{en ? "Held for you" : "Đã giữ cho bạn"} · {line.qty.toLocaleString(en ? "en-GB" : "vi-VN")}</small>}
@@ -62,14 +56,10 @@ export async function PurchaseLines({ lines, en, stock, edit, held }: {
             {edit && (stock.get(line.sku) ?? 0) < line.qty && <strong>
               {stock.get(line.sku) ? (en ? "Not enough stock" : "Không đủ hàng") : (en ? "Unavailable" : "Không còn hàng")}
             </strong>}
-            {edit && <QuantityForm action={edit.bind(null, line.sku)}>
-              <input type="number" inputMode="numeric" name="qty" min={1} max={stock.get(line.sku) ?? 0}
-                key={line.qty} required defaultValue={line.qty} aria-label={(en ? "Quantity" : "Số lượng") + " · " + line.sku} />
-              <Button variant="zen" type="submit" className="purchase-edit" name="action" value="update">{en ? "Update" : "Cập nhật"}</Button>
-              <Button variant="zen" type="submit" className="purchase-edit" name="action" value="remove" formNoValidate>{en ? "Remove" : "Bỏ món"}</Button>
-            </QuantityForm>}
+            {edit && revision && <QuantityForm action={edit.bind(null, line.sku)} sku={line.sku}
+              revision={revision} en={en} quantity={line.qty} available={stock.get(line.sku) ?? 0} />}
           </div>}
-          </div>
+          </ShoppingCartOne>
         ))}
       </section>
     ))}
