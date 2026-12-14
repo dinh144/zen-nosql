@@ -9,7 +9,7 @@ import { categoryProducts } from "../../../lib/catalogue";
 import { categories, features, labels } from "../../../lib/model";
 import { productOffers } from "../../../lib/product";
 import { CatalogueHeader, type Filters } from "../../catalogue/header";
-import { attribute, attributeLabels, money } from "../../catalogue/display";
+import { attribute, attributeLabels, priceFormatter } from "../../catalogue/display";
 import "../../dir-g.css";
 import "../../catalogue/browse.css";
 import "./product.css";
@@ -33,6 +33,7 @@ export default async function ProductPage({ params, searchParams }: {
   const [first, second] = offers;
   const { category } = first;
   const vi = lang !== "en";
+  const money = priceFormatter(!vi);
   const t = (viText: string, enText: string) => vi ? viText : enText;
   const query: Filters = { category, lang: vi ? "vi" : "en", theme: theme === "dark" ? "dark" : "light" };
   const choices = new Map<string, string>();
@@ -63,7 +64,7 @@ export default async function ProductPage({ params, searchParams }: {
         {second && <div className="offer-delta">
           <strong>{delta === 0 ? t("Cùng giá", "Same price") : t(second.sku + (delta > 0 ? " đắt hơn " : " rẻ hơn ") + money(Math.abs(delta)),
             second.sku + " costs " + money(Math.abs(delta)) + (delta > 0 ? " more" : " less"))}</strong>
-          {sameSpecs && <span>{t("Không có khác biệt về thông số được ghi nhận.", "No difference in recorded specifications.")}</span>}
+          {sameSpecs && <span>{t("Không có khác biệt về thông số được ghi nhận.", "The listed specifications are identical.")}</span>}
           <Link href={{ pathname: path, query }}>{t("Dừng so sánh", "Stop comparing")}</Link>
         </div>}
         <p className="browse-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
@@ -79,7 +80,7 @@ export default async function ProductPage({ params, searchParams }: {
                   <div data-different={second && first.available !== second.available}><dt>{t("Có thể mua", "Available")}</dt>
                     <dd>{offer.available === null ? t("Chưa rõ số lượng", "Stock unknown")
                       : offer.available === 0 ? t("Hết hàng", "Out of stock")
-                      : t("Còn " + offer.available, offer.available + " in stock")}</dd></div>
+                      : t("Còn " + offer.available, offer.available.toLocaleString("en-GB") + " in stock")}</dd></div>
                   {specs.map((key) => (
                     <div key={key} data-different={second && first.attributes[key] !== second.attributes[key]}>
                       <dt>{attributeLabels[key][vi ? 0 : 1]}</dt>
@@ -102,7 +103,7 @@ export default async function ProductPage({ params, searchParams }: {
           {choices.size > 0 && <form action={path}>
             <input type="hidden" name="lang" value={query.lang} />
             <input type="hidden" name="theme" value={query.theme} />
-            <label htmlFor="peer">{t("Chọn hoặc nhập mã cùng loại", "Choose or enter a same-category SKU")}</label>
+            <label htmlFor="peer">{t("Chọn hoặc nhập mã cùng loại", "Choose or enter a SKU from this category")}</label>
             <input type="text" name="with" id="peer" list="peers" required maxLength={128}
               defaultValue={peer ?? choices.keys().next().value} />
             <datalist id="peers">
@@ -111,7 +112,7 @@ export default async function ProductPage({ params, searchParams }: {
             <button className="dir-g-button">{t("So sánh", "Compare")}</button>
           </form>}
         </div>
-        {second && first.image === second.image && <p className="browse-note">{t("Hai mã dùng chung ảnh minh họa.", "Both offers share an illustrative image.")}</p>}
+        {second && first.image === second.image && <p className="browse-note">{t("Hai mã dùng chung ảnh minh họa.", "Both offers use the same sample image.")}</p>}
         <p className="browse-note">{t(
           "MongoDB · Tra cứu tối đa hai mã và ghép dữ liệu cửa hàng, kho hàng bằng $lookup.",
           "MongoDB · Up to two SKUs joined to shop and inventory records with $lookup.",

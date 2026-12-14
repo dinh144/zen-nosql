@@ -170,6 +170,7 @@ for (const lang of ["vi", "en"]) {
     const row = page.locator(".studio-decision-changes").getByRole("button", { name: /trên ảnh|on photo/ }).first();
     const cues = page.locator(".photo .tag[data-proposal-cue=true]");
     await expect(cues).toHaveCount(2);
+    await expect(cues.first()).toContainText(t("Đề xuất", "Proposed"));
     await expect(text).toHaveCount(0);
     await row.press("Enter");
     await expect(cues.first()).toHaveAttribute("aria-pressed", "true");
@@ -179,7 +180,8 @@ for (const lang of ["vi", "en"]) {
     await expect(row).toBeFocused();
     await cues.first().click();
     await expect(row).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".studio-photo-preview strong")).toContainText(/₫/);
+    await expect(page.locator(".studio-photo-preview small")).toHaveText(t("Đề xuất trên ảnh tham chiếu", "Proposal on the reference photo"));
+    await expect(page.locator(".studio-photo-preview strong")).toContainText(lang === "en" ? /\d,\d{3}\s₫$/ : /\d\.\d{3}\s₫$/);
     await close.click();
     await expect(cues.first()).toBeFocused();
     await expect(page.getByText(t("Tổng hiện tại", "Current total"), { exact: true }).locator("..")).toContainText(initial);

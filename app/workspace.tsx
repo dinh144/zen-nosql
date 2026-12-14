@@ -37,8 +37,7 @@ import type { Account, Variant } from "../lib/model";
 
 const samplePins = [[15, 64], [49, 60], [85, 62], [55, 75]];
 
-const money = (value: number) =>
-  new Intl.NumberFormat("vi-VN").format(value) + "\u00a0₫";
+import { priceFormatter } from "./catalogue/display";
 export default function Workspace({
   account,
   report,
@@ -200,6 +199,7 @@ export default function Workspace({
     });
   }
   const t = (vi: string, en: string) => (lang ? en : vi);
+  const money = priceFormatter(!!lang);
   type EditState = { slots: SetSlot[]; pins: typeof pins; budget: number; items: Offer[] };
   const [edited, setEdited] = useState<(EditState & { undo: EditState | null }) | null>(null);
   const [preview, setPreview] = useState<{ previous: Offer[]; next: Offer[]; groups?: SetSlot[]; budget?: number; version: number; quick?: boolean;
@@ -470,7 +470,7 @@ export default function Workspace({
                 t(`Thêm ${item.name}`, `Add ${item.name}`)}
                 {item.evidence?.finish && " · " + finishLabel(item.evidence.finish, lang)}
                 {" · "}{previous && item.price > previous.price ? "+" : ""}{money(item.price - (previous?.price ?? 0))}
-                {" · "}{t(`Còn ${item.available}`, `${item.available} in stock`)}
+                {" · "}{t(`Còn ${item.available}`, `${item.available.toLocaleString("en-GB")} in stock`)}
               </p>
               <p className="desk-plan-source">{t("Mã", "SKU")} {item.sku} · {t("Cửa hàng", "Shop")} {item.seller}
                 {item.evidence?.finish && " · " + t("Màu danh mục", "Catalogue finish") + " " + finishLabel(item.evidence.finish, lang)}
@@ -645,7 +645,7 @@ export default function Workspace({
       onValueCommitted={() => {
         setDragging(false);
       }}
-      locale="vi-VN"
+      locale={lang ? "en-GB" : "vi-VN"}
     >
       <div className="split">
         <Slider.Label>{t("Ngân sách", "Budget")}</Slider.Label>
@@ -1069,7 +1069,7 @@ export default function Workspace({
                                   setBrief(brief.map((entry, i) => i === index ? { ...entry, required } : entry));
                                 }} />{t("Bắt buộc đúng màu", "Require this finish")}
                               </label>}
-                              {!briefDirty && target.finish && !matched && <small>{t("Chưa có món đúng màu hoặc kiểu này trong đề xuất.", "This option misses the preferred finish.")}</small>}
+                              {!briefDirty && target.finish && !matched && <small>{t("Chưa có món đúng màu hoặc kiểu này trong đề xuất.", "This option doesn’t match your preferred finish.")}</small>}
                             </div>;
                           })}
                           <button type="button" className="link" disabled={!briefDirty || editBusy} onClick={() => requestTextEdit(true)}>

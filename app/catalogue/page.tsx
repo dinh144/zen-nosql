@@ -9,7 +9,7 @@ import { categories, features, labels } from "../../lib/model";
 import CatalogueQuestion from "./question";
 import CatalogueSignIn from "./sign-in";
 import { CatalogueHeader, type Filters } from "./header";
-import { attribute, money } from "./display";
+import { attribute, priceFormatter } from "./display";
 import "../dir-g.css";
 import "./browse.css";
 
@@ -22,6 +22,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
     current(), shopCards(category),
   ]);
   const vi = lang !== "en";
+  const money = priceFormatter(!vi);
   const t = (viText: string, enText: string) => vi ? viText : enText;
   const query: Filters = { lang: vi ? "vi" : "en", theme: theme === "dark" ? "dark" : "light", category };
   const feature = features[category];
@@ -40,7 +41,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
         <section className="browse" data-browsing={account?.role !== "buyer"} id="browse" aria-labelledby="browse-title">
           <div className="browse-heading">
             <h2 id="browse-title">{t("Danh mục", "Catalogue")}</h2>
-            <span>{t("Giá từ thấp đến cao", "Price, low to high")}</span>
+            <span>{t("Giá từ thấp đến cao", "Lowest price first")}</span>
           </div>
           <nav aria-label={t("Loại sản phẩm", "Product categories")}>
             {categories.map((item) => (

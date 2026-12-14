@@ -8,11 +8,12 @@ import { catalogueCopy, type Citation } from "../../lib/assistant/qa-contract";
 import { categories, features, labels, type Category } from "../../lib/model";
 import { ZenMark } from "../zen-mark";
 
-import { attributeLabels, attribute, money } from "./display";
+import { attributeLabels, attribute, priceFormatter } from "./display";
 type Result = { answer: string; citations: Citation[]; hybrid: boolean };
 
 export default function CatalogueQuestion({ locale, category, theme }: { theme: string; locale: "vi" | "en"; category: Category }) {
   const language = locale === "en" ? 1 : 0;
+  const money = priceFormatter(locale === "en");
   const t = (vi: string, en: string) => language ? en : vi;
   const insufficient = catalogueCopy[locale].insufficient;
   const reduced = useReducedMotion();
@@ -94,11 +95,11 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
                           ? attribute(locale, feature, item.attributes[feature])
                           : describeProduct && differsInFinish
                             ? t("Màu ", "Finish ") + attribute(locale, "finish", finish)
-                            : t("Danh mục chưa ghi nhận khác biệt nào khác.", "No further difference is recorded.");
+                            : t("Danh mục chưa ghi nhận khác biệt nào khác.", "No other differences are listed.");
                         return <li key={variant.sku}>
                           <a href={"#nguon-" + index}>
                             <span>{variant.sku}<small>{difference}</small></span>
-                            <small className="catalogue-stock">{variant.available === null ? t("Chưa rõ tồn kho", "Stock unknown") : t(`Còn ${variant.available}`, `${variant.available} in stock`)}</small>
+                            <small className="catalogue-stock">{variant.available === null ? t("Chưa rõ tồn kho", "Stock unknown") : t(`Còn ${variant.available}`, `${variant.available.toLocaleString("en-GB")} in stock`)}</small>
                             <b>{money(variant.price)}</b><ArrowDownRight aria-hidden="true" />
                           </a>
                         </li>;
@@ -133,7 +134,7 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
                   <li key={v.sku} className="catalogue-variant">
                     <Link href={{ pathname: "/products/" + encodeURIComponent(v.sku), query: { lang: locale, theme } }}
                       className="citation-link" prefetch={false}>SKU {v.sku} <ArrowUpRight /></Link><strong>{money(v.price)}</strong>
-                    <small>{v.available === null ? t("Chưa rõ số lượng", "Stock level unknown") : t("Còn " + v.available, v.available + " in stock")}</small>
+                    <small>{v.available === null ? t("Chưa rõ số lượng", "Stock unknown") : t("Còn " + v.available, v.available.toLocaleString("en-GB") + " in stock")}</small>
                   </li>
                 ))}</ul>
                 <details>

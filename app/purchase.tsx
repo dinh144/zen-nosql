@@ -4,7 +4,7 @@ import { labels, type Line } from "../lib/model";
 import { linesByShop } from "../lib/purchases";
 import { totalPrice } from "../lib/match";
 import { Navigation, preferences, type Preferences } from "./navigation";
-import { money } from "./catalogue/display";
+import { priceFormatter } from "./catalogue/display";
 import "./dir-g.css";
 import "./purchase.css";
 
@@ -30,6 +30,7 @@ export async function PurchaseLines({ lines, en, stock, edit, conflictSku, held 
   edit?: (sku: string, form: FormData) => Promise<void>;
 }) {
   const groups = await linesByShop(lines);
+  const money = priceFormatter(en);
   return <div className="purchase-groups">
     {groups.map(({ name, items }) => (
       <section className="dir-g-panel" data-single-shop-line={items.length === 1} key={items[0].seller}>
@@ -47,10 +48,10 @@ export async function PurchaseLines({ lines, en, stock, edit, conflictSku, held 
           </div>
           {stock && <div className="purchase-stock">
             <div className="purchase-stock-counts">
-              {held && <small>{en ? "Held for you" : "Đã giữ cho bạn"} · {line.qty.toLocaleString("vi-VN")}</small>}
+              {held && <small>{en ? "Held for you" : "Đã giữ cho bạn"} · {line.qty.toLocaleString(en ? "en-GB" : "vi-VN")}</small>}
               <small>{stock.has(line.sku)
                 ? (edit ? (en ? "Available to buy" : "Có thể mua") : (en ? "Available outside this order" : "Còn bán ngoài đơn")) +
-                  " · " + stock.get(line.sku)!.toLocaleString("vi-VN")
+                  " · " + stock.get(line.sku)!.toLocaleString(en ? "en-GB" : "vi-VN")
                 : (en ? "Available stock unknown" : "Chưa rõ số lượng có thể mua")}</small>
             </div>
             {edit && (stock.get(line.sku) ?? 0) < line.qty && <strong>

@@ -30,7 +30,10 @@ test("category browse is public, bounded and sorted by the lowest variant price"
 });
 
 test("localization preserves unknown finishes and translates recorded ones", async () => {
-  const { attribute } = await import("../app/catalogue/display.ts");
+  const { attribute, priceFormatter } = await import("../app/catalogue/display.ts");
+  expect(priceFormatter(true)(1250000)).toBe("1,250,000\u00a0₫");
+  expect(priceFormatter(false)(1250000)).toBe("1.250.000\u00a0₫");
+  expect(attribute("en", "finish", "Gỗ oak")).toBe("Oak");
   expect(attribute("vi", "finish", "Gỗ óc chó Walnut")).toBe("Gỗ óc chó");
   expect(attribute("en", "finish", "Bạc hà Mint")).toBe("Mint");
   expect(attribute("en", "finish", "Gỗ lim")).toBe("Gỗ lim");

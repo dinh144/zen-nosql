@@ -4,7 +4,7 @@ import { availability, receiptFor } from "../../../lib/purchases";
 import { holdDuration } from "../../../lib/hold-duration";
 import { stripeReady } from "../../../lib/stripe";
 import { release, confirm } from "../../actions";
-import { money } from "../../catalogue/display";
+import { priceFormatter } from "../../catalogue/display";
 import { preferences, requireRole, type Preferences } from "../../navigation";
 import { BuyerPage, PurchaseLines } from "../../purchase";
 import { localTime, stateNames } from "../../order-states";
@@ -19,6 +19,7 @@ export default async function Receipt({ params, searchParams }: {
   const order = await receiptFor(buyer._id, id);
   if (!order) notFound();
   const en = query.lang === "en";
+  const money = priceFormatter(en);
   const t = (vi: string, english: string) => en ? english : vi;
   const deadline = new Date(order.created.getTime() + holdDuration);
   const held = order.state === "held";

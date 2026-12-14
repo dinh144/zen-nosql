@@ -3,13 +3,13 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, ChevronDown, Search } from "lucide-react";
 import { sellerInventory } from "../../../lib/reports";
 import { labels, validSku } from "../../../lib/model";
-import { Shop, shopContext, money, type Params } from "../shop";
+import { Shop, shopContext, type Params } from "../shop";
 import { Edit } from "./edit";
 
 export default async function Inventory({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
   const context = await shopContext(params);
-  const { t, id, query, lang } = context;
+  const { t, id, query, lang, money } = context;
   if ((params.sku !== undefined && typeof params.sku !== "string") ||
       (params.page !== undefined && (typeof params.page !== "string" || !/^[1-9]\d{0,2}$/.test(params.page)))) notFound();
   const sku = params.sku?.trim() || undefined;
@@ -23,7 +23,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
       <p className="shop-stock-guide">{t("Có thể bán là lượng hàng còn lại ngoài các đơn đang giữ.",
         "Available stock is what customers can buy outside existing reservations.")}</p>
       <div className="shop-bar">
-        <strong>{data && <>{data.count.toLocaleString("vi-VN")} {t("sản phẩm", data.count === 1 ? "product" : "products")}</>}</strong>
+        <strong>{data && <>{data.count.toLocaleString(lang === "en" ? "en-GB" : "vi-VN")} {t("sản phẩm", data.count === 1 ? "product" : "products")}</>}</strong>
         <form className="shop-search" role="search" action={pathname}>
           <input name="lang" type="hidden" value={lang} />
           <input name="theme" type="hidden" value={query.theme} />
@@ -42,7 +42,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
               <img src={product.images[0]} alt="" />
               <span><strong>{product.name}</strong><small>{labels[product.category][lang === "vi" ? 0 : 1]} · {product.variants.map((v) => v.sku).join(", ")}</small></span>
               <span>{product.variants.some((v) => !v.stock) ? t("Chưa rõ số lượng", "Stock unknown")
-                : t("Có thể bán", "Available") + " · " + product.available.toLocaleString("vi-VN")}</span>
+                : t("Có thể bán", "Available") + " · " + product.available.toLocaleString(lang === "en" ? "en-GB" : "vi-VN")}</span>
               <strong>{product.variants.length > 1 && <small>{t("Từ", "From")}</small>}{money(Math.min(...product.variants.map((v) => v.price)))}</strong>
               <ChevronDown />
             </summary>
@@ -50,7 +50,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
               <div className="shop-row" key={sku}>
                 <strong>{sku}<small>{money(price)}</small></strong>
                 {stock ? <>
-                  <span>{t("Đang giữ", "Reserved")} · {stock.held.toLocaleString("vi-VN")}</span>
+                  <span>{t("Đang giữ", "Reserved")} · {stock.held.toLocaleString(lang === "en" ? "en-GB" : "vi-VN")}</span>
                   <Edit stock={stock} english={lang === "en"} />
                 </> : <p>{t("Chưa có dữ liệu kho.", "Stock data unavailable.")}</p>}
               </div>
@@ -65,7 +65,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
           {(page + 1) * 10 < data.count && page < 500 && <Link aria-label={t("Trang sau", "Next page")} className="dir-g-icon" href={{ pathname, query: { ...query, page: page + 2 } }}><ChevronRight /></Link>}
         </nav>}
       <p className="shop-note">{t("MongoDB · Tra cứu theo chỉ mục mã sản phẩm. Chỉ cập nhật số lượng có thể bán khi số liệu kho vẫn khớp.",
-        "MongoDB · Indexed SKU lookup. Available stock changes only if both counts still match.")}</p>
+        "MongoDB · Indexed SKU lookup. Stock updates only if the available and reserved quantities haven’t changed.")}</p>
     </Shop>
   );
 }

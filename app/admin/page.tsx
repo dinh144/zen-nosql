@@ -2,7 +2,7 @@ import { Navigation, requireRole } from "../navigation";
 import { RefreshCw } from "lucide-react";
 import { adminReport } from "../../lib/reports";
 import { labels } from "../../lib/model";
-import { money } from "../catalogue/display";
+import { priceFormatter } from "../catalogue/display";
 import Evidence from "./evidence";
 import "../dir-g.css";
 import "./market.css";
@@ -11,11 +11,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const params = await searchParams;
   await requireRole("admin", params);
   const en = params.lang === "en";
+  const money = priceFormatter(en);
   const dark = params.theme !== "light";
   const lang = en ? "en" : "vi";
   const theme = dark ? "dark" : "light";
   const t = (vi: string, english: string) => en ? english : vi;
-  const number = (value: number) => value.toLocaleString(en ? "en-US" : "vi-VN");
+  const number = (value: number) => value.toLocaleString(en ? "en-GB" : "vi-VN");
   const refresh = "/admin?lang=" + lang + "&theme=" + theme;
   const report = await adminReport().catch(() => null);
   if (!report) return (
@@ -37,6 +38,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const paid = days.reduce((n, d) => n + d.count, 0);
   const held = days.reduce((n, d) => n + d.held, 0);
   const short = (date: string) => date.slice(8) + "/" + date.slice(5, 7);
+  const range = en
+    ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
+      .formatRange(new Date(days[0].date), new Date(days[6].date))
+    : short(days[0].date) + " – " + short(days[6].date) + "/" + days[6].date.slice(0, 4);
   const time = now.toLocaleTimeString(en ? "en-GB" : "vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
   const empty = t("Chưa có dữ liệu trong 7 ngày qua.", "No data in the last seven days.");
   const operations = {
@@ -50,7 +55,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <div className="market-row market-title">
           <div>
             <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
-            <p>{short(days[0].date)} – {short(days[6].date)}/{days[6].date.slice(0, 4)} · {t("Cập nhật", "Updated")} {time} (UTC+7)</p>
+            <p>{range} · {t("Cập nhật", "Updated")} {time} (UTC+7)</p>
             <a className="market-evidence-link" href="#mongodb-evidence">{t("Đến phần kiểm chứng MongoDB", "Jump to MongoDB evidence")}</a>
           </div>
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
@@ -71,7 +76,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <section className="dir-g-panel market-balance">
             <h2>{t("Doanh thu", "Gross sales")}</h2>
             <strong>{money(days.reduce((n, d) => n + d.amount, 0))}</strong>
-            <p>{t("Theo ngày đặt hàng trong 7 ngày qua", "By creation date over seven days")}</p>
+            <p>{t("Theo ngày đặt hàng trong 7 ngày qua", "Orders placed in the past seven days")}</p>
             <hr />
             <h2>{t("Đang giữ hàng", "Reserved")} · {number(held)}</h2>
             <b>{money(days.reduce((n, d) => n + d.reserved, 0))}</b>

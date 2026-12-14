@@ -4,24 +4,24 @@ import { sellers } from "../../../lib/db";
 import { totalPrice } from "../../../lib/match";
 import { labels } from "../../../lib/model";
 import { sellerOrders } from "../../../lib/reports";
-import { Shop, shopContext, money, type Params } from "../shop";
+import { Shop, shopContext, type Params } from "../shop";
 
 export default async function Orders({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
   const context = await shopContext(params);
-  const { id, lang, t } = context;
+  const { id, lang, t, money } = context;
   const [seller, sales] = await Promise.all([
     sellers.findOne({ _id: id }),
     sellerOrders(id).toArray(),
   ]);
   const date = new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-GB", {
-    timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
+    timeZone: "Asia/Ho_Chi_Minh", dateStyle: lang === "en" ? "medium" : "short", timeStyle: "short",
   });
   return (
     <Shop context={context} name={seller?.name} section="orders" params={params}>
       <p className="shop-note">{t(
         "Đơn gần đây · Trạng thái áp dụng cho cả đơn. Số tiền chỉ tính các món của cửa hàng bạn.",
-        "Recent orders · Status applies to the entire order. Subtotals cover only your shop’s items.",
+        "Status applies to the whole order. Subtotals include only your shop’s items.",
       )}</p>
       <div className="shop-list">
         {!sales.length && <p className="shop-row">{t("Chưa có đơn hàng.", "No orders yet.")}</p>}
@@ -46,7 +46,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
       </div>
       <p className="shop-note">{t(
         "MongoDB · Chỉ mục đa khóa theo cửa hàng và ngày đặt. Chỉ các món của cửa hàng bạn được trả về.",
-        "MongoDB · Multikey index on seller and order date. Only your shop’s lines are returned.",
+        "MongoDB · Multikey index on seller and order date. Only items from your shop are shown.",
       )}</p>
     </Shop>
   );
