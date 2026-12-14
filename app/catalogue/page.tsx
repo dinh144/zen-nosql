@@ -29,14 +29,22 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
       <CatalogueHeader query={query} />
       <div className="dir-g-shell">
         <div className="dir-g-page-title">
-          <h1>{t("Hỏi về sản phẩm", "Ask about products")}</h1>
+          <h1>{t("Khám phá sản phẩm", "Browse products")}</h1>
           <p>{t("Tra cứu giá, mã sản phẩm và thông số trong danh mục của zen.", "Look up prices, SKUs and specifications in the zen catalogue.")}</p>
         </div>
-        {buyer ? <CatalogueQuestion theme={query.theme} key={category} category={category} locale={query.lang} />
-          : <p className="browse-signin">{t("Đăng nhập bằng tài khoản người mua để hỏi về sản phẩm.", "Sign in with a buyer account to ask about products.")}</p>}
+        <section className="browse-ask" aria-labelledby="browse-ask-title">
+          <h2 id="browse-ask-title">{t("Hỏi về sản phẩm", "Ask about products")}</h2>
+          {buyer ? <CatalogueQuestion theme={query.theme} key={category} category={category} locale={query.lang} />
+            : <p className="browse-signin">
+              {t("Đăng nhập bằng tài khoản người mua để hỏi về sản phẩm.", "Sign in with a buyer account to ask about products.")}{" "}
+              <Link href={{ pathname: "/", query: { lang: query.lang, theme: query.theme, signIn: "1" } }}>
+                {t("Đăng nhập", "Sign in")}
+              </Link>
+            </p>}
+        </section>
         <section className="browse" id="browse" aria-labelledby="browse-title">
           <div className="browse-heading">
-            <h2 id="browse-title">{t("Khám phá sản phẩm", "Browse products")}</h2>
+            <h2 id="browse-title">{t("Danh mục", "Catalogue")}</h2>
             <span>{t("Giá từ thấp đến cao", "Price, low to high")}</span>
           </div>
           <nav aria-label={t("Loại sản phẩm", "Product categories")}>

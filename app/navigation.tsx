@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PrimaryLinks } from "./primary-links";
 import { redirect } from "next/navigation";
 import { LogOut, Moon, ShoppingBag, Sun } from "lucide-react";
 import { current, logout } from "../lib/auth";
@@ -35,14 +36,6 @@ export function Navigation({ role, path, params, filters = {} }: {
   const en = query.lang === "en";
   const dark = query.theme === "dark";
   const t = (vi: string, english: string) => en ? english : vi;
-  const links: [string, string][] = [];
-  if (role === "seller") {
-    links.push(["/seller/inventory", t("Kho hàng", "Inventory")], ["/seller/orders", t("Đơn hàng", "Orders")]);
-  } else if (role !== "admin") {
-    links.push(["/", t("Về Studio", "Back to Studio")]);
-    if (qaEnabled()) links.push(["/catalogue", t("Danh mục", "Catalogue")]);
-    if (role === "buyer") links.push(["/scenes", t("Ảnh của tôi", "My photos")], ["/orders", t("Đơn hàng", "Orders")]);
-  }
   const home = roleHome(role, query);
   return (
     <header className="zen-header">
@@ -65,11 +58,7 @@ export function Navigation({ role, path, params, filters = {} }: {
           <button className="dir-g-icon" aria-label={t("Đăng xuất", "Sign out")}><LogOut /></button>
         </form>}
       </nav>
-      {links.length > 0 && <nav className="zen-links" aria-label={t("Điều hướng chính", "Main navigation")}>
-        {links.map(([pathname, label]) => <Link key={pathname} prefetch={false}
-          href={{ pathname, query: { ...query, ...(pathname === "/catalogue" && filters.category ? { category: filters.category } : {}) } }}
-          aria-current={path === pathname ? "page" : undefined}>{label}</Link>)}
-      </nav>}
+      <PrimaryLinks role={role} path={path} query={query} catalogue={qaEnabled()} category={filters.category} />
     </header>
   );
 }

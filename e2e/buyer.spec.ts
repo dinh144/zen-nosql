@@ -129,7 +129,7 @@ test("private recent orders include seeded receipts and support live reservation
     await expect(page.getByText(/Giữ đến/)).toBeVisible();
     await expect(page.locator(".purchase-line")).toContainText("Đèn bàn · " + sku);
     await expect(page.locator(".purchase-line")).not.toContainText(id);
-    await expect(page.getByText(/Thanh toán thử chưa/)).toBeVisible();
+    await expect(page.getByText("Chưa thể thanh toán trực tuyến cho đơn này.")).toBeVisible();
     await capture(page, "/orders/" + id, "receipt");
     await page.getByRole("button", { name: "Hủy giữ hàng" }).click();
     await expect(page.getByRole("status")).toContainText("Đã hủy");
@@ -175,8 +175,7 @@ test("a buyer can reopen an older photo privately and return to the sample", asy
     await page.goto("/");
     await expect(page.locator(".studio-g-sample-photo")).toBeVisible();
     await expect(page.locator(".studio-g-quick-swap")).toHaveCount(0);
-    await page.getByRole("button", { name: "Tài khoản" }).click();
-    await page.getByRole("link", { name: "Ảnh của tôi" }).click();
+    await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name: "Ảnh của tôi" }).click();
     await expect(page.locator(".scene-card")).toHaveCount(2);
   } finally {
     await scenes.deleteMany({ _id: { $in: ids } });

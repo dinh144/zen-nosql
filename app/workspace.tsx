@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { PrimaryLinks } from "./primary-links";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
 import { Slider } from "@base-ui/react/slider";
-import { motion, MotionConfig } from "motion/react";
+import { MotionConfig } from "motion/react";
 import {
   Sparkles,
   Moon,
@@ -43,6 +44,8 @@ export default function Workspace({
   ready,
   latest,
   sample,
+  requestedOffer,
+  openSignIn,
   payment,
   inlineEdits,
   textEdits,
@@ -55,6 +58,8 @@ export default function Workspace({
   ready: boolean;
   latest: Scene | null;
   sample: SetSlot[];
+  requestedOffer?: string;
+  openSignIn: boolean;
   inlineEdits: boolean;
   textEdits: boolean;
   catalogueQa: boolean;
@@ -140,6 +145,9 @@ export default function Workspace({
 
   const [user, setUser] = useState(account);
   const login = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (openSignIn && !login.current?.open) login.current?.showModal();
+  }, [openSignIn]);
   const [error, setError] = useState(false);
   const [lang, setLang] = useState<number>(initialLang);
   const [dark, setDark] = useState(initialDark);
@@ -165,7 +173,9 @@ export default function Workspace({
   }, [scene]);
   const [budget, setBudget] = useState(4000000);
   const [pins, setPins] = useState<(Offer | null)[]>(() =>
-    sample.map(({ offers }, index) => index === (inlineEdits ? 1 : 0) ? offers[0] ?? null : null),
+    sample.map(({ offers }, index) => requestedOffer
+      ? offers.find(({ sku }) => sku === requestedOffer) ?? null
+      : index === (inlineEdits ? 1 : 0) ? offers[0] ?? null : null),
   );
   const [bag, setBag] = useState<{ items: Variant[] | null } | null>(null);
   const setDetails = useRef<HTMLDialogElement>(null);
@@ -464,6 +474,9 @@ export default function Workspace({
       ))}
     </ul>
   );
+  const proposal = preview && !preview.quick ? preview : null;
+  const proposedTotal = proposal ? totalPrice(proposal.next) : 0;
+  const proposedBudget = proposal?.budget ?? budget;
   const previewActions = preview && (
     <div className="set-edit-controls">
       <button className="buy" ref={applyButton} disabled={editBusy || briefDirty || noDeskChange} onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
@@ -696,7 +709,7 @@ export default function Workspace({
         <a className="skip" href="#main">
           {t("Đến nội dung chính", "Skip to content")}
         </a>
-        <header>
+        <header data-role={user?.role}>
           <div className="nav">
             <div className="brand">
               <ZenMark state={pose} />
@@ -708,14 +721,7 @@ export default function Workspace({
                   ? t("Quản trị", "Admin")
                   : t("Bán hàng", "Seller")}
               </strong>
-            ) : catalogueQa ? (
-              <nav aria-label={t("Điều hướng Studio", "Studio navigation")}>
-                <Link href={{ pathname: "/catalogue", query: { lang: t("vi", "en"), ...(dark && { theme: "dark" }) } }}
-                  className="studio-g-catalogue-link">
-                  {t("Hỏi về sản phẩm", "Ask about products")}
-                </Link>
-              </nav>
-            ) : <span />}
+            ) : null}
             <div className="tools">
               {(!user || user.role === "buyer") && (
                 <button
@@ -759,6 +765,8 @@ export default function Workspace({
                 {dark ? <Sun /> : <Moon />}
               </button>
             </div>
+            {!report && <PrimaryLinks role={user?.role} path="/" catalogue={catalogueQa}
+              query={{ lang: lang ? "en" : "vi", theme: dark ? "dark" : "light" }} />}
           </div>
         </header>
         {payment && (
@@ -934,6 +942,17 @@ export default function Workspace({
                       <div className="dir-g-panel-head"><h2 id="studio-proposal-title" ref={proposalHeading} tabIndex={-1}>
                         {t("Đề xuất của zen", "Suggestions from zen")}
                       </h2></div>
+                      {proposal && <div className="studio-g-decision">
+                        {proposal.targets?.length ? <h3 id="desk-plan-title" ref={briefHeading} tabIndex={-1}>
+                          {t("Phối lại góc làm việc", "Desk style plan")}
+                        </h3> : null}
+                        <dl className="set-edit-ledger" aria-live="polite">
+                          <div><dt>{t("Tổng hiện tại", "Current total")}</dt><dd>{money(total)}</dd></div>
+                          <div><dt>{t("Tổng đề xuất", "Proposed total")}</dt><dd>{money(proposedTotal)}</dd></div>
+                          <div><dt>{t("Còn trong ngân sách", "Budget remaining")}</dt><dd>{money(proposedBudget - proposedTotal)}</dd></div>
+                        </dl>
+                        {previewActions}
+                      </div>}
                       <div className="studio-g-assistant-content">
                       {textEdits && (user ? (
                         <form className="set-edit-request" onSubmit={(event) => {
@@ -965,8 +984,9 @@ export default function Workspace({
                         {!scene && <small>{t("Bạn vẫn có thể phối các món trong ảnh mẫu ở đây.", "You can still build with the sample photo here.")}</small>}
                       </div>}
                       {preview?.planningSlots && brief.length > 0 && (
-                        <section className="desk-plan" aria-labelledby="desk-plan-title">
-                          <h3 id="desk-plan-title" ref={briefHeading} tabIndex={-1}>{t("Phối lại góc làm việc", "Desk style plan")}</h3>
+                        <details className="desk-plan">
+                          <summary>{t("Chỉnh yêu cầu phối", "Edit plan constraints")}</summary>
+                          <div className="desk-plan-fields">
                           {preview.planningSlots.map(({ pinned, category }, index) => pinned &&
                             <small key={index}>{index + 1} · {names[category][lang]} · {t("Giữ món đã ghim", "Keep pinned item")}</small>)}
                           {brief.map((target, index) => {
@@ -994,41 +1014,14 @@ export default function Workspace({
                           <button type="button" className="link" disabled={!briefDirty || editBusy} onClick={() => requestTextEdit(true)}>
                             {t("Cập nhật theo lựa chọn", "Update preview")}
                           </button>
-                        </section>
+                          </div>
+                        </details>
                       )}
                       {!quickSwap && comparison}
-                      {preview && !preview.quick && (
-                        <motion.div className="set-edit-preview" initial={{ x: -5, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.16 }}>
-                          {preview.budget !== undefined && preview.budget !== budget && (
-                            <p>{t("Ngân sách mới", "New budget")} {money(preview.budget)}</p>
-                          )}
-                          {preview.next.length === preview.previous.length &&
-                            preview.next.every((item, i) => item.sku === preview.previous[i].sku) && (
-                            <p>{t("Các món đã chọn vẫn nằm trong ngân sách mới.", "Your current selection still fits the new budget.")}</p>
-                          )}
-                          <div className="set-edit-ledger">
-                            <span>{t("Tổng mới", "New total")}</span>
-                            <strong>
-                              {totalPrice(preview.previous) !== totalPrice(preview.next) && <><del>{money(totalPrice(preview.previous))}</del> → </>}
-                              {money(totalPrice(preview.next))}
-                            </strong>
-                            {preview.budget !== undefined && preview.budget >= totalPrice(preview.next) && (
-                              <small>{t("Còn ", "Remaining ")}{money(preview.budget - totalPrice(preview.next))}</small>
-                            )}
-                            {totalPrice(preview.previous) !== totalPrice(preview.next) && (
-                              <small>{t("Chênh lệch ", "Difference ")}
-                                {totalPrice(preview.next) > totalPrice(preview.previous) ? "+" : "−"}{money(Math.abs(totalPrice(preview.next) - totalPrice(preview.previous)))}
-                              </small>
-                            )}
-                            <small><Pin size={12} />{t("Giữ nguyên các món đã ghim", "Pinned items stay the same")}</small>
-                          </div>
-                        </motion.div>
-                      )}
                       </div>
-                      {preview && !preview.quick && <div className="studio-g-assistant-actions">{previewActions}</div>}
                     </section>
                   )}
-                  {checkout}
+                  {!proposal && checkout}
                 </>
               )}
             </div>
