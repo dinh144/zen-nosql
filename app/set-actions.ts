@@ -7,7 +7,7 @@ import { current } from "../lib/auth";
 import { aiUsageAllowed } from "../lib/ai-usage";
 import { planSetEdit } from "../lib/set-intent-provider";
 import { example, finishPalettes, productEvidence, retrieve } from "../lib/search";
-import { labels } from "../lib/model";
+import { labels, validSku } from "../lib/model";
 import { adc } from "../lib/embed";
 import { parseSetIntent, type DeskTarget, type PlanningSlot, type SetCommand } from "../lib/set-intent";
 
@@ -26,7 +26,7 @@ type EditInput = SetInput & {
 
 function skus(value: unknown, max: number): value is string[] {
   return Array.isArray(value) && value.length > 0 && value.length <= max &&
-    value.every((sku) => typeof sku === "string" && sku.length > 0 && sku.length <= 80);
+    value.every(validSku);
 }
 
 async function catalogueOffers(skus: string[]) {

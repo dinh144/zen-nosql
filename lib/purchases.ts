@@ -1,5 +1,5 @@
 import { carts, orders, sellers, inventory, products } from "./db.ts";
-import type { Line, Order } from "./model.ts";
+import { validSku, type Line, type Order } from "./model.ts";
 
 export async function cartFor(buyer: string) {
   return carts.findOne({ _id: buyer }, { projection: { revision: 1, lines: 1, _id: 0 } });
@@ -30,7 +30,7 @@ export async function availability(lines: Line[]) {
 
 // A Studio replacement or checkout invalidates every outstanding line edit.
 export async function requote(buyer: string, revision: string, sku: string, quantity: string) {
-  if (typeof revision !== "string" || typeof sku !== "string" || typeof quantity !== "string" ||
+  if (typeof revision !== "string" || !validSku(sku) || typeof quantity !== "string" ||
       !/^(0|[1-9]\d{0,9})$/.test(quantity) || Number(quantity) > 2147483647) return false;
   const filter = { _id: buyer, revision };
   const cart = await carts.findOne(filter);

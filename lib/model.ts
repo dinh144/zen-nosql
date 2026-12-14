@@ -19,6 +19,11 @@ export type User = Account & {
   session?: string;
   expires?: Date;
 };
+// Shared with MongoDB. Keep each SKU a single, URL-safe path segment after encoding.
+export const skuPattern = /^[\p{L}\p{N}_-][\p{L}\p{M}\p{N}_.+ -]{0,63}(?<! )(?![\s\S])/u;
+export function validSku(value: unknown): value is string {
+  return typeof value === "string" && skuPattern.test(value);
+}
 export type Variant = { sku: string; price: number };
 export type Product = {
   embedding?: number[];

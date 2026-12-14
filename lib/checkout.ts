@@ -1,17 +1,12 @@
 import { client, products, carts, inventory, orders } from "./db.ts";
-import type { Variant, Line, Order } from "./model.ts";
+import { validSku, type Variant, type Line, type Order } from "./model.ts";
 import { totalPrice } from "./match.ts";
 
 export async function addSet(buyer: string, items: Variant[]) {
   if (!Array.isArray(items) || !items.length || items.length > 8) return null;
   const lines: Line[] = [];
   for (const v of items) {
-    if (
-      typeof v?.sku !== "string" ||
-      v.sku.length > 64 ||
-      !Number.isSafeInteger(v.price)
-    )
-      return null;
+    if (!validSku(v?.sku) || !Number.isSafeInteger(v.price)) return null;
     const p = await products.findOne(
       { "variants.sku": v.sku },
       { projection: { embedding: 0 } },

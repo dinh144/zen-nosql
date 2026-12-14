@@ -1,5 +1,5 @@
 import { client, db, users, products, orders, scenes, usage } from "./db.ts";
-import { aiOperations, categories, features } from "./model.ts";
+import { aiOperations, categories, features, skuPattern } from "./model.ts";
 const str = { bsonType: "string", minLength: 1 };
 const count = { bsonType: "int", minimum: 0 };
 const positive = { ...count, minimum: 1 };
@@ -17,7 +17,8 @@ const list = (items: unknown, maxItems: number, minItems = 1) => ({
   minItems,
   maxItems,
 });
-const variant = { sku: str, price: positive };
+const sku = { ...str, pattern: skuPattern.source };
+const variant = { sku, price: positive };
 const lines = list(
   object({
     ...variant,
@@ -60,7 +61,7 @@ const schemas = {
       },
     })),
   },
-  inventory: object({ _id: str, available: count, held: count }),
+  inventory: object({ _id: sku, available: count, held: count }),
   carts: object({ _id: str, revision: str, lines }),
   orders: object({
     _id: str,
