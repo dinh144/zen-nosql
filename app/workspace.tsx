@@ -457,6 +457,9 @@ export default function Workspace({
                 {" · "}{previous && item.price > previous.price ? "+" : ""}{money(item.price - (previous?.price ?? 0))}
                 {" · "}{t(`Còn ${item.available}`, `${item.available} in stock`)}
               </p>
+              <p className="desk-plan-source">{t("Mã", "SKU")} {item.sku} · {t("Cửa hàng", "Shop")} {item.seller}
+                {item.evidence?.finish && " · " + t("Màu danh mục", "Catalogue finish") + " " + finishLabel(item.evidence.finish, lang)}
+              </p>
               <details>
               <summary>{t("Chi tiết MongoDB", "MongoDB details")} · {item.sku}</summary>
               <dl>

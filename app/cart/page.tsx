@@ -61,9 +61,6 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
         <p>{t("Chọn một bộ sản phẩm trong Studio rồi thêm vào giỏ.", "Choose a set in Studio and add it to your cart.")}</p>
         <StudioLink params={query} />
       </section>}
-      <p className="purchase-note">{t(
-        "MongoDB · Mỗi người mua có một giỏ hàng. Khi đặt hàng, giao dịch kiểm tra giá và giữ hàng cho cả bộ.",
-        "MongoDB · Each buyer has one cart. Checkout verifies prices and reserves the set in one transaction.")}</p>
     </BuyerPage>
   );
 }

@@ -639,3 +639,4 @@
 .studio-g .studio-recovery p { width: 100%; color: var(--g-ink); }
 .studio-g .studio-review-jump { display: inline-grid; place-items: center; min-height: 44px; text-decoration: underline; color: #fffaf0; }
 #photo-review { scroll-margin-top: 12px; }
+.studio-g .desk-plan-evidence .desk-plan-source { color: var(--g-muted); font-weight: 500; }
