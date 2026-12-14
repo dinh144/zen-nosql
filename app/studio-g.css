@@ -6,7 +6,7 @@
   --muted: var(--g-muted);
   --line: var(--g-rule);
   --accent: var(--g-accent);
-  --btn: #443716;
+  --btn: var(--g-accent);
   --zen-brand: var(--g-accent);
   --companion-rail: 0px;
   position: relative;
@@ -14,7 +14,7 @@
   background: #2d241b;
   padding-inline-end: 0;
 }
-.app.studio-g.dark { --btn: #655121; }
+
 
 .studio-g > header {
   position: absolute;
@@ -590,8 +590,6 @@
 .studio-g .set-edit-ledger dd { margin: 0; color: var(--g-ink); font-size: 14px; font-weight: 700; }
 .studio-g .desk-plan summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 650; }
 .studio-g .desk-plan-fields { display: grid; gap: 8px; }
-@media (max-width: 900px) {
-}
 
 .app.studio-g > header .nav {
   grid-template: "brand links tools" auto / 1fr auto 1fr;
@@ -612,4 +610,44 @@
   .app.studio-g .studio:has(.studio-g-decision):has(.source) {
     grid-template: "intro" auto "photo" auto "proposal" auto "dock" auto / minmax(0, 1fr);
   }
+}
+
+.studio-g .photo .dir-g-marker[data-proposed=true] {
+  outline: 3px solid #fbe58f; outline-offset: 4px; z-index: 3;
+}
+.studio-g .studio-photo-preview {
+  position: absolute; z-index: 4; inset: auto var(--g-edge) 72px auto; max-width: calc(100% - 2 * var(--g-edge));
+  display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 12px;
+  background: var(--g-surface); color: var(--g-ink); border: 1px solid var(--g-line); font-size: 13px;
+}
+.app.studio-g .photo .studio-photo-preview img { width: 42px; height: 42px; object-fit: contain; border-radius: 6px; }
+.studio-g .studio-photo-preview button { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.studio-g .desk-marker-link { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.studio-g .desk-plan-summary {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; list-style: none; padding: 0; margin: 0;
+  font-size: 12px;
+}
+.studio-g .desk-plan-summary li { display: grid; }
+.studio-g .desk-plan-summary span { color: var(--g-muted); }
+
+.studio-g .studio-recovery {
+  display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
+  padding: 10px; margin-block: 10px; border-radius: 12px; background: var(--g-raised);
+}
+.studio-g .studio-recovery p { width: 100%; color: var(--g-ink); }
+.studio-g .studio-review-jump { display: inline-grid; place-items: center; min-height: 44px; text-decoration: underline; color: #fffaf0; }
+#photo-review { scroll-margin-top: 12px; }
+.studio-g .desk-plan-evidence .desk-plan-source { color: var(--g-muted); font-weight: 500; }
+
+.app.studio-g :is(.dir-g-proposal, .account-dialog, .cart-sheet) .buy {
+  min-height: 44px; background: var(--g-accent); color: var(--g-on-accent);
+}
+.app.studio-g > header .tools button { min-width: 44px; min-height: 44px; }
+.studio-g .desk-plan select, .studio-g .desk-plan .link { min-height: 44px; }
+.studio-g .studio-decision-changes { display: grid; gap: 4px; padding: 0; margin: 0; list-style: none; font-size: 13px; }
+.studio-g .studio-decision-changes li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.studio-g .studio-decision-changes b { flex: none; font-variant-numeric: tabular-nums; }
+.studio-g .photoTools .studio-reference-label { padding: 0; background: transparent; border: 0; }
+@media (max-width: 900px) {
+  .studio-g .photo:not(.uploaded) .photoTools .studio-reference-label { display: none; }
 }

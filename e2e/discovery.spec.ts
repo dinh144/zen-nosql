@@ -69,6 +69,12 @@ test("product details compare exact SKUs and distinguish a price change from a s
     await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
     await expect(page.locator(".offer-grid")).toHaveCount(0);
   }
+  await page.goto("/products/G100?lang=en");
+  const offerName = await page.getByRole("heading", { level: 1 }).innerText();
+  await page.getByRole("link", { name: "Use this item in Studio" }).click();
+  await expect(page).toHaveURL(/offer=G100/);
+  await expect(page.locator(".product[data-pinned=true]")).toHaveCount(1);
+  await expect(page.locator(".product[data-pinned=true] .name")).toContainText(offerName);
   await checkViews(page, "/products/G0", "product");
   await checkViews(page, "/products/G0?with=G4", "compare");
 });

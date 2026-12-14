@@ -22,7 +22,9 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<P
               "Reopen a photo to review labels. Save and match refreshes prices and suggestions.")
           : t("Bạn chưa có ảnh nào. Mở Studio để tải ảnh bàn làm việc hoặc thử ảnh mẫu.",
               "No photos yet. Open Studio to upload a desk photo or try the sample.")}</p>
-        <StudioLink params={query} />
+        {rows.length ? <StudioLink params={query} /> : <Link className="purchase-link" href={{ pathname: "/", query }}>
+          {t("Mở Studio để tải ảnh", "Open Studio to upload a photo")}
+        </Link>}
       </div>
       <div className="scene-cards">
         {rows.map((row) => (

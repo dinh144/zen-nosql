@@ -72,6 +72,8 @@ export default function Workspace({
   const [scene, setScene] = useState(latest);
   const [editing, setEditing] = useState(!!latest);
   const [activeSlot, setActiveSlot] = useState(0);
+  const [previewMarker, setPreviewMarker] = useState<number | null>(null);
+  const photoRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [matching, setMatching] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -258,6 +260,7 @@ export default function Workspace({
   function invalidatePreview() {
     editVersion.current++;
     setPreview(null);
+    setPreviewMarker(null);
     setBrief([]);
     setTrayHeight(undefined);
     setEditStatus("");
@@ -395,6 +398,7 @@ export default function Workspace({
     setEdited({ slots: nextSlots, pins: nextPins, budget: nextBudget, items: preview.next, undo });
     setTrayHeight(undefined);
     setPreview(null);
+    setPreviewMarker(null);
     react("success", 650);
     setEditStatus("");
   }
@@ -441,11 +445,20 @@ export default function Workspace({
           <div>{item.image !== previous?.image && <img src={item.image} alt="" loading="lazy" />}<strong>{item.name}</strong><b>{money(item.price)}</b></div>
           {preview?.targets && (
             <div className="desk-plan-evidence">
+              {index < (scene?.slots.length ?? samplePins.length) && <button type="button" className="link desk-marker-link"
+                id={"proposal-marker-" + index} aria-pressed={previewMarker === index} onClick={() => {
+                  setPreviewMarker(index);
+                  setLabels(true);
+                  photoRef.current?.scrollIntoView({ block: "nearest" });
+                }}>{t(`Xem món ${index + 1} trên ảnh`, `Show item ${index + 1} on photo`)}</button>}
               <p>{previous ? t(`Đổi ${previous.name} sang ${item.name}`, `Swap ${previous.name} for ${item.name}`) :
                 t(`Thêm ${item.name}`, `Add ${item.name}`)}
                 {item.evidence?.finish && " · " + finishLabel(item.evidence.finish, lang)}
                 {" · "}{previous && item.price > previous.price ? "+" : ""}{money(item.price - (previous?.price ?? 0))}
                 {" · "}{t(`Còn ${item.available}`, `${item.available} in stock`)}
+              </p>
+              <p className="desk-plan-source">{t("Mã", "SKU")} {item.sku} · {t("Cửa hàng", "Shop")} {item.seller}
+                {item.evidence?.finish && " · " + t("Màu danh mục", "Catalogue finish") + " " + finishLabel(item.evidence.finish, lang)}
               </p>
               <details>
               <summary>{t("Chi tiết MongoDB", "MongoDB details")} · {item.sku}</summary>
@@ -488,7 +501,15 @@ export default function Workspace({
   );
 
   const photo = (
-    <div className={"photo" + (scene ? " uploaded" : "")}>
+    <div className={"photo" + (scene ? " uploaded" : "")} ref={photoRef}>
+      {previewMarker !== null && preview?.next[previewMarker] && <div className="studio-photo-preview" role="status">
+        <img src={preview.next[previewMarker].image} alt="" />
+        <span>{previewMarker + 1} · {preview.next[previewMarker].name}</span>
+        <button type="button" aria-label={t("Đóng xem trước", "Close item preview")} onClick={() => {
+          document.getElementById("proposal-marker-" + previewMarker)?.focus();
+          setPreviewMarker(null);
+        }}><X size={18} /></button>
+      </div>}
       {scene && (
         <div className="source">
           <img
@@ -501,6 +522,7 @@ export default function Workspace({
                 className="tag dir-g-marker"
                 key={i}
                 data-selected={activeSlot === i}
+                data-proposed={previewMarker === i}
                 aria-label={(i + 1) + " " + names[category][lang]}
                 style={{
                   left:
@@ -528,8 +550,12 @@ export default function Workspace({
           <ScanLine size={16} />
           {scene
             ? t("Ảnh tham chiếu · ", "Reference photo · ") + scene.slots.length + t(" món", " detected")
-            : t("Ảnh tham chiếu · 4 món", "Reference photo · 4 items")}
+            : <><span className="studio-reference-label">{t("Ảnh tham chiếu · ", "Reference photo · ")}</span>{t("4 món", "4 items")}</>}
         </span>
+        {scene && editing && <a className="studio-review-jump" href="#photo-review"
+          onClick={() => document.getElementById("photo-review")?.focus()}>
+          {t("Kiểm tra nhãn", "Review labels")}
+        </a>}
         <button
           className="icon"
           aria-label={
@@ -562,6 +588,7 @@ export default function Workspace({
               style={{ "--marker-x": (x - 50) / 100, "--marker-bottom": (100 - y) / 100 } as CSSProperties}
               aria-label={(i + 1) + " · " + pinText(i)}
               aria-pressed={!!pins[i]}
+              data-proposed={previewMarker === i}
               disabled={!items.length && !pins[i]}
               onClick={() => toggle(i)}
             >
@@ -833,7 +860,7 @@ export default function Workspace({
             </div>
             <div className="board">
               {scene && editing ? (
-                <div className="studio-g-review dir-g-proposal">
+                <div className="studio-g-review dir-g-proposal" id="photo-review" tabIndex={-1}>
                   <Editor
                     key={scene._id}
                     scene={scene}
@@ -951,6 +978,21 @@ export default function Workspace({
                           <div><dt>{t("Tổng đề xuất", "Proposed total")}</dt><dd>{money(proposedTotal)}</dd></div>
                           <div><dt>{t("Còn trong ngân sách", "Budget remaining")}</dt><dd>{money(proposedBudget - proposedTotal)}</dd></div>
                         </dl>
+                        {proposal.targets?.length ? <ul className="desk-plan-summary">
+                          {proposal.next.map((item, index) => <li key={index}>
+                            <b>{index + 1} · {names[item.category][lang]}</b>
+                            <span>{pins[index] ? t("Giữ món đã ghim", "Pinned · Kept") :
+                              item.sku === proposal.previous[index]?.sku ? t("Giữ nguyên", "Kept") :
+                              proposal.previous[index] ? t("Đổi món", "Changed") : t("Thêm món", "Added")}</span>
+                          </li>)}
+                        </ul> : null}
+                        {changed.length > 0 && <ul className="studio-decision-changes">
+                          {changed.map(({ item, previous, index }) => <li key={index}>
+                            <span>{previous ? previous.name + " → " + item.name :
+                              t(`Thêm ${item.name}`, `Add ${item.name}`)}</span>
+                            <b>{item.price > (previous?.price ?? 0) ? "+" : item.price < (previous?.price ?? 0) ? "−" : ""}{money(Math.abs(item.price - (previous?.price ?? 0)))}</b>
+                          </li>)}
+                        </ul>}
                         {previewActions}
                       </div>}
                       <div className="studio-g-assistant-content">
@@ -998,7 +1040,7 @@ export default function Workspace({
                                   const finish = event.currentTarget.value || null;
                                   setBrief(brief.map((entry, i) => i === index ? { ...entry, finish, required: !!finish && entry.required } : entry));
                                 }}>
-                                  <option value="">{t("Giữ món hiện tại", "Keep current")}</option>
+                                  <option value="">{t("Giữ nguyên", "Keep current")}</option>
                                   {slot.finishes.map(finish => <option key={finish} value={finish}>{finishLabel(finish, lang)}</option>)}
                                 </select>
                               </label>

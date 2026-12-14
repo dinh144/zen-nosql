@@ -30,8 +30,10 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
         </form>
       </div>
       <div className="shop-list">
-        {!data?.rows.length && <p className="shop-row">{invalid ? t("Mã sản phẩm không hợp lệ.", "Invalid SKU.")
-          : t("Không tìm thấy sản phẩm.", "No products found.")}</p>}
+        {!data?.rows.length && <section className="shop-row">
+          <h2>{invalid ? t("Mã sản phẩm không hợp lệ.", "Invalid SKU.") : t("Không tìm thấy sản phẩm.", "No products found.")}</h2>
+          {sku && <Link className="shop-link" href={{ pathname, query }}>{t("Xóa bộ lọc", "Clear filter")}</Link>}
+        </section>}
         {data?.rows.map((product, i) => (
           <details key={product._id} open={i === 0}>
             <summary>
@@ -54,8 +56,8 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
           </details>
         ))}
       </div>
-      {sku || !data?.rows.length ? <p className="shop-note"><Link className="shop-link" href={{ pathname, query }}>{t("Xem tất cả sản phẩm", "All products")}</Link></p>
-        : <nav className="shop-pages" aria-label={t("Phân trang", "Pages")}>
+      {sku && data?.rows.length ? <p className="shop-note"><Link className="shop-link" href={{ pathname, query }}>{t("Xem tất cả sản phẩm", "All products")}</Link></p>
+        : !!data?.rows.length && <nav className="shop-pages" aria-label={t("Phân trang", "Pages")}>
           {page > 0 && <Link aria-label={t("Trang trước", "Previous page")} className="dir-g-icon" href={{ pathname, query: { ...query, page } }}><ChevronLeft /></Link>}
           <span>{page + 1} / {Math.ceil(data.count / 10)}</span>
           {(page + 1) * 10 < data.count && page < 500 && <Link aria-label={t("Trang sau", "Next page")} className="dir-g-icon" href={{ pathname, query: { ...query, page: page + 2 } }}><ChevronRight /></Link>}
