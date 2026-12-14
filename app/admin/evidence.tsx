@@ -13,8 +13,8 @@ export default function Evidence({ en }: { en: boolean }) {
     <section className="market-proof dir-g-panel" id="mongodb-evidence" aria-labelledby="mongodb-evidence-title" tabIndex={-1}>
       <div className="market-row">
         <h2 id="mongodb-evidence-title"><Database />{t("Kiểm chứng MongoDB", "MongoDB evidence")}</h2>
-        <form action={run}>
-          <button className="dir-g-button" disabled={pending}>
+        <form action={run} onSubmit={event => { if (pending) event.preventDefault(); }}>
+          <button className="dir-g-button" aria-disabled={pending}>
             {pending ? t("Đang kiểm tra…", "Checking…") : result ? t("Chạy lại", "Run again") : t("Chạy kiểm tra", "Run check")}
           </button>
         </form>
