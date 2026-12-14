@@ -1,6 +1,7 @@
 import { pageTitle } from "../../page-title";
 import { connection } from "next/server";
 import Link from "next/link";
+import Form from "next/form";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { qaEnabled } from "../../../lib/assistant/qa-contract";
@@ -108,7 +109,7 @@ export default async function ProductPage({ params, searchParams }: {
           ))}
         </div>
         <div className="offer-heading offer-comparison-form">
-          {choices.size > 0 && <form action={path}>
+          {choices.size > 0 && <Form action={path}>
             <input type="hidden" name="lang" value={query.lang} />
             <input type="hidden" name="theme" value={query.theme} />
             <label htmlFor="peer">{t("Chọn hoặc nhập mã cùng loại", "Choose or enter a SKU from this category")}</label>
@@ -118,7 +119,7 @@ export default async function ProductPage({ params, searchParams }: {
               {[...choices].map(([code, name]) => <option key={code} value={code}>{name}</option>)}
             </datalist>
             <button className="dir-g-button">{t("So sánh", "Compare")}</button>
-          </form>}
+          </Form>}
         </div>
         {second && first.image === second.image && <p className="browse-note">{t("Hai mã dùng chung ảnh minh họa.", "Both offers use the same sample image.")}</p>}
         <p className="browse-note">{t(
