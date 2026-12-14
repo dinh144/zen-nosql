@@ -61,7 +61,9 @@ test("one reservation follows the buyer, seller and admin and releases the same 
     const [buyerPage, sellerPage, adminPage] = pages;
     const adminHeld = adminPage.locator(".market-balance h2").last();
     const readHeld = async () => Number((await adminHeld.innerText()).split(" · ").at(-1)?.replace(/\D/g, ""));
-    await adminPage.goto("/admin");
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format();
+    const adminReport = "/admin?end=" + today;
+    await adminPage.goto(adminReport);
     const baseline = await readHeld();
     await buyerPage.goto("/cart");
     await buyerPage.getByRole("button", { name: "Giữ hàng ngay" }).click();
@@ -86,7 +88,7 @@ test("one reservation follows the buyer, seller and admin and releases the same 
       await expect(sellerPage.getByText("Đang giữ · 1")).toBeVisible();
       await check(sellerPage, "03-seller-stock-held", width, theme);
 
-      await adminPage.goto("/admin?theme=" + theme);
+      await adminPage.goto(adminReport + "&theme=" + theme);
       await expect.poll(readHeld).toBe(baseline + 1);
       await expect(adminPage.getByText("Không tính vào doanh thu đã thanh toán")).toBeVisible();
       await adminPage.getByRole("link", { name: "Đến phần kiểm chứng MongoDB" }).press("Enter");
@@ -107,7 +109,7 @@ test("one reservation follows the buyer, seller and admin and releases the same 
       await expect(sellerPage.getByText("Đang giữ · 0")).toBeVisible();
       await check(sellerPage, "05-seller-stock-released", width, theme);
     }
-    await adminPage.goto("/admin");
+    await adminPage.goto(adminReport);
     await expect.poll(readHeld).toBe(baseline);
     console.log("Released", reference, sku, "4/1 → 5/0", "admin held", baseline + 1, "→", baseline);
   } finally {
