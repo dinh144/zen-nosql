@@ -453,7 +453,6 @@ export default function Workspace({
     item.sku === appliedFrom[index]?.sku ? [] : [{ item, previous: appliedFrom[index], index }]) : [];
   const singleSwap = appliedChanges.length === 1 && appliedChanges[0].previous ? appliedChanges[0] : null;
   const appliedSaving = appliedFrom ? totalPrice(appliedFrom) - total : 0;
-  const quickSwap = suggested || preview?.quick;
   const comparison = changed.length > 0 && (
     <ul className="set-edit-changes studio-g-changes" aria-label={t("Món thay đổi", "Changed items")}>
       {changed.map(({ item, previous, index }) => (
@@ -1102,7 +1101,7 @@ export default function Workspace({
                               " combinations after locks. Exact search up to 4,096 combinations.")}
                           </p>}
                           {proposal.decision.rejections.length > 0 && <details>
-                            <summary>{t("Các lựa chọn không được chọn", "Other candidates")} · {proposal.decision.rejections.length}</summary>
+                            <summary>{t("Các phương án khác", "Other candidates")} · {proposal.decision.rejections.length}</summary>
                             <p>{t("Kiểm tra từng lựa chọn khi giữ nguyên các món khác. Tối đa ba mã hết hàng từ mỗi lượt tìm.",
                               "Each swap keeps the other items fixed. Up to three sold-out SKUs per search.")}</p>
                             <ul>{proposal.decision.rejections.map(({ slot, sku, reason, excess, actual, required }) =>
@@ -1110,10 +1109,10 @@ export default function Workspace({
                                 <b>{slot} · {names[proposal.next[slot - 1].category][lang]} · {sku}</b>
                                 <span>{reason === "stock" ? t("Không đủ hàng", "Insufficient stock")
                                   : reason === "budget" ? t("Vượt ngân sách ", "Over budget by ") + money(excess!)
-                                  : reason === "size" ? t("Sai kích thước", "Wrong size") + " · " + (actual ?? "—") + " / " + required
+                                  : reason === "size" ? (actual ? t("Sai kích thước", "Wrong size") : t("Thiếu kích thước", "Size unavailable")) + " · " + (actual ?? "—") + " / " + required
                                   : reason === "finish" ? t("Không đúng màu bắt buộc", "Required finish mismatch")
                                   : reason === "price" ? t("Không rẻ hơn", "No saving")
-                                  : t("Vẫn phù hợp, ngoài bộ đã chọn", "Fits, alternative to the selected set")}</span>
+                                  : t("Đủ hàng và trong ngân sách", "In stock and within budget")}</span>
                               </li>)}</ul>
                           </details>}
                         </div>

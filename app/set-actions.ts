@@ -232,7 +232,7 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   }
 
   for (const [index, group] of groups.entries()) {
-    if (locks[index]) continue;
+    if (locks[index] || groups.some((other, i) => i !== index && other.category === group.category)) continue;
     const required = requestedSize(group.category, input.request);
     if (!required) continue;
     group.offers = group.offers.filter(item => {
@@ -247,8 +247,6 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
     const i = command.slot - 1;
     const replaced = swapOffer(selected, groups[i].offers, i, command.mode === "cheaper", budget);
     if (!replaced) return null;
-    rejections.push(...alternativesFor(replaced, i, groups[i].offers, budget,
-      command.mode === "cheaper" ? selected[i].price : undefined));
     selected[i] = replaced[i];
     locks[i] = replaced[i];
   }
@@ -259,7 +257,9 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   if (next.length !== groups.length || !available(next) || totalPrice(next) > budget ||
       (!targets.length && budget === input.budget && next.every(({ sku }, i) => sku === previous[i]?.sku))) return null;
   for (const [i, group] of groups.entries()) {
-    if (!unchanged && !locks[i]) rejections.push(...alternativesFor(next, i, group.offers, budget));
+    const swap = swaps.find(command => command.slot === i + 1);
+    if (!locks[i] || swap) rejections.push(...alternativesFor(next, i, group.offers, budget,
+      swap?.mode === "cheaper" ? previous[i].price : undefined));
     if (!group.offers.some(({ sku }) => sku === next[i].sku)) {
       group.offers = [next[i], ...group.offers].slice(0, 8);
     }

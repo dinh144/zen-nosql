@@ -157,6 +157,28 @@ test("text replacement skips an over-budget new look and keeps an affordable alt
   }
 });
 
+test("an explicit shelf width only admits the right size and reports the excluded SKU", async () => {
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    current.mockResolvedValue({ _id: "buyer" });
+    const rows = ["old", "wide", "fits"].map((sku, i) => ({
+      _id: sku, name: "Shelf", category: "stand", seller: "seller", images: ["/stand.webp"],
+      attributes: { finish: "oak", width: i === 2 ? "60 cm" : "80 cm" }, variants: [{ sku, price: 400000 }],
+    }));
+    findProducts.mockReturnValue({ toArray: async () => rows });
+    findStock.mockReturnValue({ toArray: async () => rows.map(({ _id }) => ({ _id, available: 1 })) });
+    planner.mockResolvedValue([{ tool: "swap", slot: 1, mode: "replace" }]);
+    const result = await editSetText({ request: "Replace my shelf, width 60 cm.", sceneId: null, budget: 1000000,
+      selected: ["old"], pinned: [false], candidates: [["old", "wide", "fits"]] });
+    expect(result?.next[0].sku).toBe("fits");
+    expect(result?.decision.rejections).toContainEqual({
+      slot: 1, sku: "wide", reason: "size", actual: "80 cm", required: "60 cm",
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 test("combined command adds a stocked category and observes the lower budget", async () => {
   current.mockResolvedValue({ _id: "buyer" });
   const fixed = offer("fixed", 600000);
