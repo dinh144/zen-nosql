@@ -1,6 +1,7 @@
+import { adjustStock } from "../lib/stock.ts";
 import { test as base } from "@playwright/test";
 import { unlink } from "node:fs/promises";
-import { carts, client, inventory, orders, scenes, usage, users } from "../lib/db.ts";
+import { carts, client, orders, scenes, usage, users } from "../lib/db.ts";
 
 export const test = base.extend<{ email: string }>({
   email: async ({}, use) => {
@@ -19,10 +20,7 @@ export const test = base.extend<{ email: string }>({
             if (order.state !== "held" && order.state !== "paid") continue;
             for (const { sku, qty } of order.lines) {
               const held = order.state === "held" ? qty : 0;
-              const result = await inventory.updateOne(
-                { _id: sku, held: { $gte: held } },
-                { $inc: { available: qty, held: -held } }, { session },
-              );
+              const result = await adjustStock({ _id: sku, held: { $gte: held } }, qty, -held, session);
               if (!result.matchedCount) throw Error("Cannot restore test stock for " + sku);
             }
           }

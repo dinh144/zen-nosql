@@ -54,9 +54,10 @@ for (const lang of ["vi", "en"]) test("buyer asks a catalogue question and follo
   await page.getByRole("link", { name: "Danh mục" }).click();
   const en = lang === "en";
   if (en) await page.getByRole("link", { name: "EN", exact: true }).click();
-  await page.getByRole("combobox", { name: en ? "Category" : "Danh mục", exact: true }).selectOption("mouse");
-  const question = page.getByLabel(en ? "Question" : "Câu hỏi", { exact: true });
-  const ask = page.getByRole("button", { name: en ? "Ask question" : "Gửi câu hỏi" });
+  const form = page.getByRole("region", { name: en ? "Ask about products" : "Hỏi về sản phẩm" }).locator("form");
+  await form.getByRole("combobox", { name: en ? "Category" : "Danh mục", exact: true }).selectOption("mouse");
+  const question = form.getByLabel(en ? "Question" : "Câu hỏi", { exact: true });
+  const ask = form.getByRole("button", { name: en ? "Ask question" : "Gửi câu hỏi" });
   await question.fill(en ? "Show the prices and SKUs of mice in these results."
     : "Cho tôi xem giá và mã SKU của chuột trong kết quả tìm kiếm.");
   const reply = page.waitForResponse("**/api/assistant/qa");

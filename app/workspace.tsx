@@ -468,7 +468,7 @@ export default function Workspace({
             {t(`Xem món ${index + 1} trên ảnh`, `Show item ${index + 1} on photo`)}
           </button>}
           {preview?.targets && (
-            <div className="desk-plan-evidence">
+            <div className="desk-plan-evidence" data-slot={index + 1}>
               <p>{previous ? t(`Đổi ${previous.name} sang ${item.name}`, `Swap ${previous.name} for ${item.name}`) :
                 t(`Thêm ${item.name}`, `Add ${item.name}`)}
                 {item.evidence?.finish && " · " + finishLabel(item.evidence.finish, lang)}
@@ -1017,7 +1017,7 @@ export default function Workspace({
                           {changed.map(({ item, previous, index }) => {
                             const name = previous ? previous.name + " → " + item.name : t(`Thêm ${item.name}`, `Add ${item.name}`);
                             const change = <><span>{index + 1} · {name}</span><b>{delta(item, previous)}</b></>;
-                            return <li key={index}>{index < markerCount
+                            return <li key={index} data-slot={index + 1}>{index < markerCount
                               ? <button type="button" aria-label={index + 1 + " · " + name + " " + delta(item, previous) + " · " + t(`Xem món ${index + 1} trên ảnh`, `Show item ${index + 1} on photo`)}
                                   aria-pressed={previewMarker === index} onClick={event => showChange(index, event.currentTarget)}>{change}</button>
                               : change}</li>;
