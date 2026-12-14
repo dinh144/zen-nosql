@@ -113,13 +113,19 @@ test("one reservation follows the buyer, seller and admin and releases the same 
     await expect.poll(readHeld).toBe(baseline);
     console.log("Released", reference, sku, "4/1 → 5/0", "admin held", baseline + 1, "→", baseline);
   } finally {
-    await Promise.all(contexts.map(context => context.close()));
-    await orders.deleteOne({ _id: id });
-    await carts.deleteOne({ _id: buyer.id });
-    await stock.deleteOne({ _id: sku });
-    await products.deleteOne({ _id: id });
-    await sellers.deleteOne({ _id: seller.id });
-    await users.deleteMany({ _id: { $in: accounts.map(account => account.id) } });
-    await client.close();
+    try {
+      await Promise.all(contexts.map(context => context.close()));
+    } finally {
+      try {
+        await orders.deleteOne({ _id: id });
+        await carts.deleteOne({ _id: buyer.id });
+        await stock.deleteOne({ _id: sku });
+        await products.deleteOne({ _id: id });
+        await sellers.deleteOne({ _id: seller.id });
+        await users.deleteMany({ _id: { $in: accounts.map(account => account.id) } });
+      } finally {
+        await client.close();
+      }
+    }
   }
 });
