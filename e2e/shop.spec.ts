@@ -9,6 +9,12 @@ test("phone shoppers can review the savings and see every item before adding the
   await expect(suggestion).toContainText("Tiết kiệm 540.000");
   await expect(suggestion).toContainText("Tổng mới 3.180.000");
   await expect(page.locator(".checkout .total")).toContainText("3.720.000");
+  const checkout = await page.locator(".checkout").boundingBox();
+  const prices = await page.locator(".products .offer b").all();
+  for (const price of prices.slice(0, 2)) {
+    const box = await price.boundingBox();
+    expect(box!.y + box!.height).toBeLessThan(Math.min(checkout!.y, 844));
+  }
   await expect(page.getByText("1–2 / 4")).toBeVisible();
   await page.getByRole("button", { name: "Món tiếp theo" }).click();
   await expect(page.getByText("3–4 / 4")).toBeVisible();

@@ -318,9 +318,11 @@
 }
 .dir-g .catalogue-shared-image small { display: block; }
 .dir-g .catalogue-offers { display: grid; gap: 4px; margin-block: 10px; }
+.dir-g .catalogue-seller-group h3 { margin: 5px 0 3px; font-size: 13px; }
+.dir-g .catalogue-seller-group ul { display: grid; gap: 3px; margin: 0; }
 .dir-g .catalogue-offers a {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) minmax(48px, 7ch) minmax(70px, auto) auto;
   gap: 8px;
   min-height: 44px;
   padding: 6px 9px;
@@ -329,6 +331,7 @@
 .dir-g .catalogue-offers a:hover { background: var(--g-selected); }
 .dir-g .catalogue-offers b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dir-g .catalogue-offers small { display: block; color: var(--g-muted); }
+.dir-g .catalogue-offers :is(.catalogue-stock, b) { text-align: end; }
 @media (max-width: 650px) {
   .dir-g-page-title { padding-block: 22px 14px; }
   .dir-g-question { gap: 8px; }

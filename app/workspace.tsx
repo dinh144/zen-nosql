@@ -5,6 +5,7 @@ import { useState, useRef, useEffect, type CSSProperties } from "react";
 import { Slider } from "@base-ui/react/slider";
 import { motion, MotionConfig } from "motion/react";
 import {
+  Sparkles,
   Moon,
   Sun,
   Pin,
@@ -348,7 +349,8 @@ export default function Workspace({
     item.sku === compared.previous[index]?.sku ? [] : [{ item, previous: compared.previous[index] }]
   ) ?? [];
   const appliedChanges = appliedFrom ? items.flatMap((item, index) =>
-    item.sku === appliedFrom[index]?.sku ? [] : [{ item, previous: appliedFrom[index] }]) : [];
+    item.sku === appliedFrom[index]?.sku ? [] : [{ item, previous: appliedFrom[index], index }]) : [];
+  const singleSwap = appliedChanges.length === 1 && appliedChanges[0].previous ? appliedChanges[0] : null;
   const appliedSaving = appliedFrom ? totalPrice(appliedFrom) - total : 0;
   const quickSwap = suggested || preview?.quick;
   const comparison = changed.length > 0 && (
@@ -634,6 +636,14 @@ export default function Workspace({
               >
                 <UserRound />
               </button>
+              {textEdits && !user && !report && (
+                <button className="studio-g-guest-edit" onClick={() => {
+                  setAfterLogin(null);
+                  login.current?.showModal();
+                }} aria-label={t("Đăng nhập để nhờ zen chỉnh bộ sản phẩm", "Sign in to ask zen to adjust your set")}>
+                  <Sparkles size={16} />
+                </button>
+              )}
               <button onClick={() => { setLang(1 - lang); react("language"); }}>{t("EN", "VI")}</button>
               <button
                 className="icon theme"
@@ -764,6 +774,15 @@ export default function Workspace({
                             <Pin size={14} />
                             {pins.filter(Boolean).length} {t("món đã ghim", "pinned")}
                           </span>
+                    {railRange.last > 0 && (railRange.first > 1 || railRange.last < items.length) && (
+                      <div className="studio-g-rail-nav">
+                        <span aria-live="polite">{railRange.first}–{railRange.last} / {items.length}</span>
+                        <button type="button" aria-label={t("Món trước", "Previous items")} disabled={railRange.first <= 1}
+                          onClick={() => pageRail(false)}><ChevronLeft /></button>
+                        <button type="button" aria-label={t("Món tiếp theo", "Next items")} disabled={railRange.last >= items.length}
+                          onClick={() => pageRail(true)}><ChevronRight /></button>
+                      </div>
+                    )}
                         </div>
                         <p className="studio-g-hint">{hint}</p>
                       </div>
@@ -777,7 +796,7 @@ export default function Workspace({
                             <strong>{t("Tiết kiệm ", "Save ")}{money(totalPrice(compared.previous) - totalPrice(compared.next))}</strong>
                             <span>{t("Tổng mới ", "New total ")}{money(totalPrice(compared.next))}</span>
                           </div>
-                          {suggested && <button className="link" aria-disabled={editBusy} onClick={(event) => {
+                          {suggested && <button className="link studio-g-review-swap" aria-disabled={editBusy} onClick={(event) => {
                             if (!editBusy) void requestSwap(0, "cheaper", event.currentTarget);
                           }}>{t("Xem trước thay đổi", "Preview swap")}</button>}
                           {preview?.quick && previewActions}
@@ -786,10 +805,11 @@ export default function Workspace({
                     )}
                     {appliedFrom && edited?.undo && (
                       <div className="studio-g-applied">
+                        {singleSwap && <img src={singleSwap.item.image} alt="" width={32} height={32} />}
                         <p role="status">
-                          {appliedChanges.length === 1 && appliedChanges[0].previous
-                            ? t(`Đã đổi ${appliedChanges[0].previous.name} sang ${appliedChanges[0].item.name}`,
-                                `Swapped ${appliedChanges[0].previous.name} for ${appliedChanges[0].item.name}`)
+                          {singleSwap
+                            ? t(`${singleSwap.index + 1} · Đã đổi ${singleSwap.previous.name} sang ${singleSwap.item.name}`,
+                                `${singleSwap.index + 1} · Swapped ${singleSwap.previous.name} for ${singleSwap.item.name}`)
                             : t("Đã cập nhật bộ sản phẩm", "Set updated")}
                           {appliedSaving > 0 && <strong>{t(" · Giảm ", " · Saved ")}{money(appliedSaving)}</strong>}
                         </p>
@@ -804,15 +824,6 @@ export default function Workspace({
                           invalidatePreview();
                           setEditStatus(t("Đã hoàn tác.", "Change undone."));
                         }}>{t("Hoàn tác", "Undo")}</button>
-                      </div>
-                    )}
-                    {railRange.last > 0 && (railRange.first > 1 || railRange.last < items.length) && (
-                      <div className="studio-g-rail-nav">
-                        <span aria-live="polite">{railRange.first}–{railRange.last} / {items.length}</span>
-                        <button type="button" aria-label={t("Món trước", "Previous items")} disabled={railRange.first <= 1}
-                          onClick={() => pageRail(false)}><ChevronLeft /></button>
-                        <button type="button" aria-label={t("Món tiếp theo", "Next items")} disabled={railRange.last >= items.length}
-                          onClick={() => pageRail(true)}><ChevronRight /></button>
                       </div>
                     )}
                     <div className="products dir-g-rail" data-assistant={inlineEdits} ref={rail} onScroll={readRail}>{products}</div>
@@ -830,7 +841,7 @@ export default function Workspace({
                     )}
                   </section>
                   {(inlineEdits || textEdits) && (
-                    <section className="set-edit-status dir-g-proposal studio-g-assistant" aria-labelledby="studio-proposal-title">
+                    <section className="set-edit-status dir-g-proposal studio-g-assistant" data-empty={!user && !preview && !editStatus} aria-labelledby="studio-proposal-title">
                       <div className="dir-g-panel-head"><h2 id="studio-proposal-title" ref={proposalHeading} tabIndex={-1}>
                         {t("Đề xuất của zen", "Suggestions from zen")}
                       </h2></div>
@@ -850,11 +861,7 @@ export default function Workspace({
                             {editBusy ? t("Đang tìm…", "Searching…") : t("Xem đề xuất", "Preview edit")}
                           </button>
                         </form>
-                      ) : (
-                        <button className="link" onClick={() => login.current?.showModal()}>
-                          {t("Đăng nhập để nhờ zen chỉnh bộ sản phẩm", "Sign in to ask zen to adjust your set")}
-                        </button>
-                      ))}
+                      ) : null)}
                       <p className="zen-status" role="status">
                         {editStatus && <><ZenMark state={preview ? "hop" : pulse === "success" ? "success" : "idle"} />{editStatus}</>}
                       </p>
@@ -1008,6 +1015,7 @@ export default function Workspace({
             ready={ready}
             items={bag.items}
             currentTotal={total}
+            currentCount={items.length}
             canAdd={items.length > 0 && total <= budget}
             addSet={() => openBag(true)}
             close={() => { setBag(null); react("hop"); }}

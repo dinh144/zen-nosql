@@ -18,6 +18,7 @@ export default function Bag({
   lang,
   items,
   currentTotal,
+  currentCount,
   canAdd,
   addSet,
   ready,
@@ -28,6 +29,7 @@ export default function Bag({
   lang: number;
   items: Variant[] | null;
   currentTotal: number;
+  currentCount: number;
   canAdd: boolean;
   addSet: () => void;
   ready: boolean;
@@ -201,10 +203,10 @@ export default function Bag({
       )}
       {!data && !pending && !error && (
         <div className="cart-empty">
-          <ZenMark state="empty" />
           <p className="zen-status">{t("Giỏ hàng đang trống", "Your cart is empty")}</p>
           {canAdd ? <>
-            <p>{t("Tổng tiền các món đã chọn", "Current set total")} · <strong>{money(currentTotal)}</strong></p>
+            <div className="cart-current-set"><p>{t("Tổng tiền các món đã chọn", "Current set total")}</p>
+              <p>{t(`${currentCount} món`, `${currentCount} items`)} · <strong>{money(currentTotal)}</strong></p></div>
             <button className="buy" onClick={addSet}>{t("Thêm cả bộ vào giỏ", "Add set to cart")}</button>
           </> : <>
             <p>{t("Chọn các món vừa ngân sách rồi thêm cả bộ vào giỏ.", "Choose a set within your budget, then add it to your cart.")}</p>

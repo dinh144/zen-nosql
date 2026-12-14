@@ -75,7 +75,7 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
   await page.locator("[name=email]").fill(crypto.randomUUID() + "@example.test");
   await page.locator("[name=password]").fill(crypto.randomUUID());
   await page.locator("[value=register]").click();
-  const request = page.getByLabel("Nhờ zen chỉnh bộ sản phẩm");
+  const request = page.getByRole("textbox", { name: "Nhờ zen chỉnh bộ sản phẩm", exact: true });
   await request.fill("Thêm một cây cảnh vào bộ sản phẩm và đặt ngân sách là 5 triệu đồng.");
   const slider = page.getByRole("slider");
   await expect(slider).toHaveAttribute("aria-valuenow", "4000000");

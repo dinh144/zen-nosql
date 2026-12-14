@@ -26,6 +26,7 @@ export default function CatalogueQuestion({ locale }: { locale: "vi" | "en" }) {
   const citations = result?.citations ?? [];
   const offers = citations.flatMap((item, index) => item.variants.map((variant) => ({ item, index, variant })));
   if (priceQuestion) offers.sort((a, b) => a.variant.price - b.variant.price);
+  const bySeller = Map.groupBy(offers, ({ item }) => item.seller);
   const sharedImages = new Set(citations.flatMap(({ image }, index) =>
     image && citations.some((other, i) => i !== index && other.image === image) ? [image] : []));
   const sharedGrip = citations[0]?.attributes.grip;
@@ -88,16 +89,30 @@ export default function CatalogueQuestion({ locale }: { locale: "vi" | "en" }) {
                 </figcaption>
               </figure>}
               <ul className="catalogue-offers" aria-label={t("Giá và mã sản phẩm", "Prices and SKUs")}>
-                {offers.map(({ item, index, variant }) => (
-                  <li key={variant.sku}>
-                    <a href={"#nguon-" + index}>
-                      <span><strong>{item.seller}</strong> · {variant.sku}
-                        <small>{sameGrip && sharedImages.size > 0
-                          ? variant.available === null ? t("Chưa rõ số lượng", "Stock level unknown") : t(`Còn ${variant.available} món`, `${variant.available} in stock`)
-                          : attributeValue(features[item.category], item.attributes[features[item.category]] ?? item.name)}</small>
-                      </span>
-                      <b>{vnd.format(variant.price)}</b><ArrowDownRight aria-hidden="true" />
-                    </a>
+                {[...bySeller].map(([seller, group]) => (
+                  <li key={seller} className="catalogue-seller-group">
+                    <h3>{seller}</h3>
+                    <ul>
+                      {group.map(({ item, index, variant }) => {
+                        const feature = features[item.category];
+                        const differs = citations.some(other => other.attributes[feature] !== item.attributes[feature]);
+                        const finish = item.attributes.finish;
+                        const differsInFinish = finish && citations.some(other => other.attributes.finish !== finish);
+                        const describeProduct = item.variants.length === 1 || variant === item.variants[0];
+                        const difference = describeProduct && differs && item.attributes[feature]
+                          ? attributeValue(feature, item.attributes[feature])
+                          : describeProduct && differsInFinish
+                            ? t("Bề mặt ", "Finish ") + finish
+                            : t("Danh mục chưa ghi nhận khác biệt nào khác.", "No further difference is recorded.");
+                        return <li key={variant.sku}>
+                          <a href={"#nguon-" + index}>
+                            <span>{variant.sku}<small>{difference}</small></span>
+                            <small className="catalogue-stock">{variant.available === null ? t("Chưa rõ tồn kho", "Stock unknown") : t(`Còn ${variant.available}`, `${variant.available} in stock`)}</small>
+                            <b>{vnd.format(variant.price)}</b><ArrowDownRight aria-hidden="true" />
+                          </a>
+                        </li>;
+                      })}
+                    </ul>
                   </li>
                 ))}
               </ul>
