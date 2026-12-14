@@ -36,12 +36,11 @@ try {
   const page = await context.newPage();
   await page.goto(origin, { timeout: 20000 });
   await page.getByRole('slider').press('End', { timeout: 15000 });
-  for (const [flag, selector] of [
-    ['ZEN_INLINE_EDITS', '.set-edit-controls button'],
-    ['ZEN_TEXT_EDITS', '.set-edit-status button'],
-    ['ZEN_CATALOGUE_QA', 'a[href^="/catalogue"]'],
+  for (const [flag, control] of [
+    ['ZEN_INLINE_EDITS', page.locator('.product .set-edit-controls button').first()],
+    ['ZEN_TEXT_EDITS', page.getByRole('button', { name: /^(Đăng nhập để nhờ Zen chỉnh bộ|Sign in to ask Zen to edit)$/ })],
+    ['ZEN_CATALOGUE_QA', page.locator('a[href^="/catalogue"]')],
   ]) {
-    const control = page.locator(selector).first();
     if (process.env[flag] === '1') await expect(control).toBeVisible();
     else await expect(control).toHaveCount(0);
     console.log(flag, process.env[flag] === '1' ? 'enabled' : 'disabled');
