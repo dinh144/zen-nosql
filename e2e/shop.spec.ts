@@ -1,6 +1,23 @@
 import { test, expect } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 
+test("phone shoppers can review the savings and see every item before adding the set", async ({ page }) => {
+  test.skip(process.env.ZEN_INLINE_EDITS !== "1", "Inline edits disabled");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const suggestion = page.getByRole("region", { name: "Phương án tiết kiệm" });
+  await expect(suggestion).toContainText("Tiết kiệm 540.000");
+  await expect(suggestion).toContainText("Tổng mới 3.180.000");
+  await expect(page.locator(".checkout .total")).toContainText("3.720.000");
+  await expect(page.getByText("1–2 / 4")).toBeVisible();
+  await page.getByRole("button", { name: "Món tiếp theo" }).click();
+  await expect(page.getByText("3–4 / 4")).toBeVisible();
+  await page.getByRole("button", { name: "Xem đủ 4 món" }).click();
+  const details = page.getByRole("dialog", { name: "Bộ sản phẩm · 4 món" });
+  await expect(details.getByRole("listitem")).toHaveCount(4);
+  await expect(details).toContainText("3.720.000");
+});
+
 for (const viewport of [{ width: 1200, height: 900 }, { width: 844, height: 390 }]) {
   test(`sample markers can be tabbed to and clicked at ${viewport.width} × ${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -31,7 +48,7 @@ test("Studio supports keyboard, English and dark mode", async ({ page }) => {
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await page.getByRole("button", { name: "Dark theme" }).click();
   await page.getByRole("slider").press("Home");
-  await expect(page.locator(".checkout button")).toBeDisabled();
+  await expect(page.locator("[data-zen-buy-set]")).toBeDisabled();
   expect(
     (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
   ).toEqual([]);
@@ -39,12 +56,15 @@ test("Studio supports keyboard, English and dark mode", async ({ page }) => {
 test("buy pinned set, reserve and release without Stripe", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("slider").press("Home");
-  await expect(page.locator(".checkout button")).toBeDisabled();
+  await expect(page.locator("[data-zen-buy-set]")).toBeDisabled();
   await page.getByRole("slider").press("End");
-  await page.getByRole("button", { name: "Giữ cả bộ" }).click();
+  await page.getByRole("button", { name: "Giỏ hàng", exact: true }).click();
   await page.fill("[name=email]", crypto.randomUUID() + "@example.test");
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");
+  const emptyCart = page.getByRole("dialog", { name: "Giỏ hàng" });
+  await expect(emptyCart).toContainText("Tổng bộ đang phối");
+  await emptyCart.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
   await expect(page.getByText(/Giữ nguyên giá và tồn kho trong 45 phút/)).toBeVisible();
   await page.getByRole("button", { name: "Đặt giữ hàng" }).click();
   await expect(
@@ -117,7 +137,7 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   await page.mouse.move(0, 0);
   await page.waitForTimeout(350);
   await page.screenshot({ path: "test-results/core.png", fullPage: true });
-  await page.getByText("Giữ cả bộ").click();
+  await page.getByText("Thêm cả bộ vào giỏ").click();
   await page.getByText("Đặt giữ hàng").click();
   await expect(page.getByText("Đã giữ hàng")).toBeVisible();
   await page.screenshot({ path: "test-results/reserved.png", fullPage: true });

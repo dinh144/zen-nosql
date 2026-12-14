@@ -21,9 +21,9 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
   await page.getByRole("button", { name: "Áp dụng thay đổi" }).click();
   await expect(total).not.toHaveText(before);
   const swappedCard = page.locator(".product").filter({ hasText: "Đèn bàn Trăng" });
-  await expect(swappedCard.getByText("Vừa đổi", { exact: true })).toBeVisible();
+  await expect(swappedCard).toHaveAttribute("data-recently-changed", "true");
   await expect(swappedCard.locator(".offer")).toHaveCSS("opacity", "1");
-  await expect(changed).toContainText(/Nấm.*790\.000.*Trăng.*250\.000/);
+  await expect(page.locator(".studio-g-applied")).toContainText(/Đã đổi .*Nấm sang .*Trăng · Giảm 540\.000/);
   await expect(pinned).toHaveText(fixedName);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
   await expect(total).toHaveText(before);
@@ -46,7 +46,7 @@ test("a round trip on the slider cannot restore a superseded swap", async ({ pag
   await slider.press("ArrowRight");
   await expect(total).toHaveText(original);
   await expect(page.getByRole("button", { name: "Hoàn tác" })).toHaveCount(0);
-  await expect(page.locator(".studio-budget-feedback")).toContainText("Bộ phù hợp giữ nguyên");
+  await expect(page.locator(".studio-budget-feedback")).toContainText("Đổi ngân sách, giữ nguyên bộ");
 });
 
 test("keyboard focus follows the suggested swap through apply and undo", async ({ page }) => {

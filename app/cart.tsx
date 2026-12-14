@@ -17,6 +17,9 @@ export const stateNames = {
 export default function Bag({
   lang,
   items,
+  currentTotal,
+  canAdd,
+  addSet,
   ready,
   close,
   onPose,
@@ -24,6 +27,9 @@ export default function Bag({
 }: {
   lang: number;
   items: Variant[] | null;
+  currentTotal: number;
+  canAdd: boolean;
+  addSet: () => void;
   ready: boolean;
   close: () => void;
   onPose: (state: ZenState, duration?: number) => void;
@@ -74,6 +80,14 @@ export default function Bag({
         setError(true);
       }
     });
+  }
+  function paymentButton(id: string) {
+    return <>
+      <button className="buy" disabled={pending} onClick={() => checkout(id)}>
+        {t("Thanh toán thử", "Test checkout")}
+      </button>
+      <p className="studio-g-payment-note">{t("Không thu tiền thật", "No real payment")}</p>
+    </>;
   }
   return (
     <dialog
@@ -138,27 +152,17 @@ export default function Bag({
             <strong>{t("Tổng cộng", "Total")}</strong>
             <strong>{money(totalPrice(data.lines))}</strong>
           </div>
-          {"revision" in data ? (
+          {"revision" in data ? (ready ? paymentButton(data.revision) : (
             <button
               className="buy"
               disabled={pending}
               onClick={() => checkout(data.revision)}
             >
-              {ready
-                ? t("Thanh toán thử", "Test checkout")
-                : t("Đặt giữ hàng", "Reserve set")}
+              {t("Đặt giữ hàng", "Reserve set")}
             </button>
-          ) : (
+          )) : (
             data.state === "held" &&
-            (ready ? (
-              <button
-                className="buy"
-                disabled={pending}
-                onClick={() => checkout(data._id)}
-              >
-                {t("Thanh toán thử", "Test checkout")}
-              </button>
-            ) : (
+            (ready ? paymentButton(data._id) : (
               <>
                 <p>
                   {t(
@@ -199,8 +203,13 @@ export default function Bag({
         <div className="cart-empty">
           <ZenMark state="empty" />
           <p className="zen-status">{t("Giỏ hàng trống", "Cart empty")}</p>
-          <p>{t("Phối các món theo ngân sách rồi thêm cả bộ vào giỏ.", "Build a set within your budget, then add it here.")}</p>
-          <button className="buy" onClick={close}>{t("Tiếp tục phối", "Continue building")}</button>
+          {canAdd ? <>
+            <p>{t("Tổng bộ đang phối", "Current set total")} · <strong>{money(currentTotal)}</strong></p>
+            <button className="buy" onClick={addSet}>{t("Thêm cả bộ vào giỏ", "Add set to cart")}</button>
+          </> : <>
+            <p>{t("Phối các món theo ngân sách rồi thêm cả bộ vào giỏ.", "Build a set within your budget, then add it here.")}</p>
+            <button className="buy" onClick={close}>{t("Tiếp tục phối", "Continue building")}</button>
+          </>}
         </div>
       )}
       {history.length > 0 && (

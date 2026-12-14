@@ -34,10 +34,11 @@ for (const [title, number] of [
     }).toArray()).map((stock) => [stock._id, stock]));
     await page.goto("/");
     await page.getByRole("slider").press("End");
-    await page.getByRole("button", { name: "Mua cả bộ" }).click();
+    await page.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(crypto.randomUUID());
     await page.locator("[value=register]").click();
+    await expect(page.getByText("Không thu tiền thật")).toBeVisible();
     await page.getByRole("button", { name: "Thanh toán thử" }).click();
     await page.waitForURL("https://checkout.stripe.com/**", { timeout: 30_000 });
     const buyer = await users.findOne({ email });

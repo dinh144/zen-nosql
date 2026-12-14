@@ -13,6 +13,8 @@ import {
   ScanLine,
   Eye,
   EyeOff,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { solve, totalPrice, type Offer, type SetSlot } from "../lib/match";
 import { swapOffer } from "../lib/set-edits";
@@ -29,7 +31,7 @@ import { editSetInline, editSetText } from "./set-actions";
 import { ZenMark, ZenCompanion, type ZenState } from "./zen-mark";
 import type { Account, Variant } from "../lib/model";
 
-const samplePins = [[15, 54], [49, 60], [85, 62], [56, 71]];
+const samplePins = [[15, 64], [49, 60], [85, 62], [55, 75]];
 
 const money = (value: number) =>
   new Intl.NumberFormat("vi-VN").format(value) + "\u00a0₫";
@@ -143,6 +145,7 @@ export default function Workspace({
   const [labels, setLabels] = useState(true);
   const samplePhoto = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLElement>(null);
   useEffect(() => {
     const plane = samplePhoto.current;
     const panel = dock.current;
@@ -150,10 +153,11 @@ export default function Workspace({
     const updateMarkerLimit = () => {
       const distance = panel.getBoundingClientRect().top - plane.getBoundingClientRect().top;
       plane.style.setProperty("--dock-top", distance + "px");
+      stage.current?.style.setProperty("--sample-dock-top", distance + "px");
     };
     updateMarkerLimit();
     const observer = new ResizeObserver(updateMarkerLimit);
-    observer.observe(plane);
+    if (stage.current) observer.observe(stage.current);
     observer.observe(panel);
     return () => observer.disconnect();
   }, [scene]);
@@ -162,6 +166,9 @@ export default function Workspace({
     sample.map(({ offers }, index) => index === (inlineEdits ? 1 : 0) ? offers[0] ?? null : null),
   );
   const [bag, setBag] = useState<{ items: Variant[] | null } | null>(null);
+  const setDetails = useRef<HTMLDialogElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const [railRange, setRailRange] = useState({ first: 1, last: 0 });
   const [afterLogin, setAfterLogin] = useState<"cart" | "buy" | "photo" | null>(
     null,
   );
@@ -179,7 +186,7 @@ export default function Workspace({
   const t = (vi: string, en: string) => (lang ? en : vi);
   type EditState = { slots: SetSlot[]; pins: typeof pins; budget: number; items: Offer[] };
   const [edited, setEdited] = useState<(EditState & { undo: EditState | null }) | null>(null);
-  const [preview, setPreview] = useState<{ previous: Offer[]; next: Offer[]; groups?: SetSlot[]; budget?: number; version: number } | null>(null);
+  const [preview, setPreview] = useState<{ previous: Offer[]; next: Offer[]; groups?: SetSlot[]; budget?: number; version: number; quick?: boolean } | null>(null);
   const [editRequest, setEditRequest] = useState("");
   const [editBusy, setEditBusy] = useState(false);
   const [editStatus, setEditStatus] = useState("");
@@ -198,6 +205,37 @@ export default function Workspace({
   }, [preview, edited, editStatus]);
   const items = edited?.slots === slots && edited.pins === pins && edited.budget === budget
     ? edited.items : solve(slots, pins, budget);
+
+  function readRail() {
+    const list = rail.current;
+    if (!list) return;
+    const { left, right } = list.getBoundingClientRect();
+    const visible = Array.from(list.children).flatMap((card, index) => {
+      const box = card.getBoundingClientRect();
+      return box.left >= left - 1 && box.right <= right + 1 ? [index + 1] : [];
+    });
+    if (!visible.length) return;
+    const first = visible[0], last = visible[visible.length - 1];
+    setRailRange((range) => range.first === first && range.last === last ? range : { first, last });
+  }
+
+  useEffect(() => {
+    const list = rail.current;
+    if (!list) return;
+    readRail();
+    const observer = new ResizeObserver(readRail);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [items.length, scene, editing]);
+
+  function pageRail(forward: boolean) {
+    const list = rail.current;
+    if (!list) return;
+    const count = railRange.last - railRange.first + 1;
+    const index = forward ? railRange.last : Math.max(0, railRange.first - count - 1);
+    const card = list.children[index];
+    if (card) list.scrollLeft = card.getBoundingClientRect().left - list.children[0].getBoundingClientRect().left;
+  }
 
   function invalidatePreview() {
     editVersion.current++;
@@ -222,7 +260,7 @@ export default function Workspace({
       if (version !== editVersion.current) return;
       if (trigger && document.activeElement === trigger) proposalFocus.current = result ? "apply" : "heading";
       if (result) {
-        setPreview({ ...result, version });
+        setPreview({ ...result, version, quick: !!trigger });
         setEditStatus(t("Zen tìm được một món thay thế.", "Zen found a replacement."));
         react("hop");
       } else {
@@ -276,10 +314,11 @@ export default function Workspace({
     setSlots(nextSlots);
     setPins(nextPins);
     setBudget(nextBudget);
+    setBudgetStatus(null);
     setEdited({ slots: nextSlots, pins: nextPins, budget: nextBudget, items: preview.next, undo });
     setPreview(null);
     react("success", 650);
-    setEditStatus(t("Đã đổi bộ sản phẩm. Tổng mới ", "Set updated. New total ") + money(totalPrice(preview.next)) + ".");
+    setEditStatus("");
   }
 
   const total = totalPrice(items);
@@ -297,18 +336,43 @@ export default function Workspace({
     names[slots[i].category][lang];
   const heading = t("Phối góc làm việc", "Desk builder");
   const hint = t(
-    "Ghim món bạn thích, kéo ngân sách để đổi các món còn lại.",
-    "Pin your favorites, then adjust the budget to swap the rest.",
+    "Ghim món bạn thích trước khi chỉnh ngân sách.",
+    "Pin your favorites before adjusting the budget.",
   );
   const appliedFrom = edited?.slots === slots && edited.pins === pins && edited.budget === budget
     ? edited.undo?.items : undefined;
   const suggested = inlineEdits && !scene && !preview && !appliedFrom && !editStatus && !pins[0] &&
     swapOffer(items, slots[0]?.offers ?? [], 0, true, budget);
-  const compared = preview ?? (appliedFrom && { previous: appliedFrom, next: items }) ??
-    (suggested ? { previous: items, next: suggested } : null);
+  const compared = preview ?? (suggested ? { previous: items, next: suggested } : null);
   const changed = compared?.next.flatMap((item, index) =>
     item.sku === compared.previous[index]?.sku ? [] : [{ item, previous: compared.previous[index] }]
   ) ?? [];
+  const appliedChanges = appliedFrom ? items.flatMap((item, index) =>
+    item.sku === appliedFrom[index]?.sku ? [] : [{ item, previous: appliedFrom[index] }]) : [];
+  const appliedSaving = appliedFrom ? totalPrice(appliedFrom) - total : 0;
+  const quickSwap = suggested || preview?.quick;
+  const comparison = changed.length > 0 && (
+    <ul className="set-edit-changes studio-g-changes" aria-label={t("Món thay đổi", "Changed items")}>
+      {changed.map(({ item, previous }) => (
+        <li key={item.sku}>
+          {previous && <>
+            <div><img src={previous.image} alt="" loading="lazy" /><span>{previous.name}</span><span>{money(previous.price)}</span></div>
+            <span className="studio-g-swap-arrow" aria-hidden="true">→</span>
+          </>}
+          <div><img src={item.image} alt="" loading="lazy" /><strong>{item.name}</strong><b>{money(item.price)}</b></div>
+        </li>
+      ))}
+    </ul>
+  );
+  const previewActions = preview && (
+    <div className="set-edit-controls">
+      <button className="buy" ref={applyButton} onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
+      <button className="link" onClick={() => {
+        proposalFocus.current = "heading";
+        invalidatePreview();
+      }}>{t("Bỏ đề xuất", "Dismiss proposal")}</button>
+    </div>
+  );
 
   const photo = (
     <div className={"photo" + (scene ? " uploaded" : "")}>
@@ -433,8 +497,8 @@ export default function Workspace({
         <p className="studio-budget-feedback">
           <strong>{t("Còn ", "Remaining ")}{money(budget - total)}</strong>
           {budgetStatus && <span>{budgetStatus === "same"
-            ? t(" · Bộ phù hợp giữ nguyên", " · Best available set unchanged")
-            : t(" · Đã phối lại bộ", " · Set recomposed")}</span>}
+            ? t(" · Đổi ngân sách, giữ nguyên bộ", " · Budget changed, set unchanged")
+            : t(" · Đã phối lại theo ngân sách", " · Set updated for this budget")}</span>}
         </p>
       )}
     </Slider.Root>
@@ -446,12 +510,11 @@ export default function Workspace({
         <div className="offer">
           <img src={item.image} alt="" loading="lazy" />
           <div className="name">
-            {scene && <span className="match-number">{i + 1}</span>}
+            {(scene || i < samplePins.length) && <span className="match-number">{i + 1}</span>}
             {names[slots[i].category][lang]} {item.name}
             {scene && <small>{t("Gợi ý thay thế", "Suggested replacement")}</small>}
           </div>
           <b>{money(item.price)}</b>
-          {recentlyChanged && <span className="studio-g-recent">{t("Vừa đổi", "Just changed")}</span>}
         </div>
         {inlineEdits && !pins[i] && (
           <div className="set-edit-controls">
@@ -480,6 +543,9 @@ export default function Workspace({
       <div className="total" aria-live="polite">
         <span>{t("Tổng cộng", "Set total")}</span>
         <strong>{money(total)}</strong>
+        {items.length > 0 && <button type="button" className="link studio-g-details-link" onClick={() => setDetails.current?.showModal()}>
+          {t(`Xem đủ ${items.length} món`, `View all ${items.length} items`)}
+        </button>}
       </div>
       <button
         className="buy"
@@ -494,7 +560,7 @@ export default function Workspace({
         ) : (
           <>
             <ShoppingBag size={19} />
-            {ready ? t("Mua cả bộ", "Buy the set") : t("Giữ cả bộ", "Reserve the set")}
+            {t("Thêm cả bộ vào giỏ", "Add set to cart")}
           </>
         )}
       </button>
@@ -593,10 +659,10 @@ export default function Workspace({
         {report ? (
           <Overview report={report} lang={lang} />
         ) : (
-          <main className="studio" id="main" data-editing={Boolean(scene && editing)}>
+          <main className="studio" id="main" ref={stage} data-editing={Boolean(scene && editing)}>
             {photo}
             <div className="intro">
-              <h1>{heading}</h1>
+              <h1>{!scene && !lang ? <><span>Phối góc</span>{" "}<span>làm việc</span></> : heading}</h1>
               <div className="studio-g-photo-actions">
               <input
                 ref={picker}
@@ -703,7 +769,53 @@ export default function Workspace({
                       </div>
                       {slider}
                     </div>
-                    <div className="products dir-g-rail" data-assistant={inlineEdits}>{products}</div>
+                    {quickSwap && compared && (
+                      <section className="studio-g-quick-swap" aria-label={t("Phương án tiết kiệm", "Lower-cost option")}>
+                        {comparison}
+                        <div className="studio-g-quick-summary">
+                          <div>
+                            <strong>{t("Tiết kiệm ", "Save ")}{money(totalPrice(compared.previous) - totalPrice(compared.next))}</strong>
+                            <span>{t("Tổng mới ", "New total ")}{money(totalPrice(compared.next))}</span>
+                          </div>
+                          {suggested && <button className="link" aria-disabled={editBusy} onClick={(event) => {
+                            if (!editBusy) void requestSwap(0, "cheaper", event.currentTarget);
+                          }}>{t("Kiểm tra phương án", "Check this swap")}</button>}
+                          {preview?.quick && previewActions}
+                        </div>
+                      </section>
+                    )}
+                    {appliedFrom && edited?.undo && (
+                      <div className="studio-g-applied">
+                        <p role="status">
+                          {appliedChanges.length === 1 && appliedChanges[0].previous
+                            ? t(`Đã đổi ${appliedChanges[0].previous.name} sang ${appliedChanges[0].item.name}`,
+                                `Swapped ${appliedChanges[0].previous.name} for ${appliedChanges[0].item.name}`)
+                            : t("Đã cập nhật bộ sản phẩm", "Set updated")}
+                          {appliedSaving > 0 && <strong>{t(" · Giảm ", " · Saved ")}{money(appliedSaving)}</strong>}
+                        </p>
+                        <button type="button" className="studio-g-undo" ref={undoButton} onClick={() => {
+                          const previous = edited.undo;
+                          if (!previous) return;
+                          proposalFocus.current = "heading";
+                          setSlots(previous.slots);
+                          setPins(previous.pins);
+                          setBudget(previous.budget);
+                          setEdited({ ...previous, undo: null });
+                          invalidatePreview();
+                          setEditStatus(t("Đã hoàn tác.", "Change undone."));
+                        }}>{t("Hoàn tác", "Undo")}</button>
+                      </div>
+                    )}
+                    {railRange.last > 0 && (railRange.first > 1 || railRange.last < items.length) && (
+                      <div className="studio-g-rail-nav">
+                        <span aria-live="polite">{railRange.first}–{railRange.last} / {items.length}</span>
+                        <button type="button" aria-label={t("Món trước", "Previous items")} disabled={railRange.first <= 1}
+                          onClick={() => pageRail(false)}><ChevronLeft /></button>
+                        <button type="button" aria-label={t("Món tiếp theo", "Next items")} disabled={railRange.last >= items.length}
+                          onClick={() => pageRail(true)}><ChevronRight /></button>
+                      </div>
+                    )}
+                    <div className="products dir-g-rail" data-assistant={inlineEdits} ref={rail} onScroll={readRail}>{products}</div>
                     {!items.length && (
                       <p className="zen-status"><ZenMark state="empty" />
                         {t("Chưa tìm được bộ phù hợp.", "No matching set yet.")}
@@ -746,27 +858,8 @@ export default function Workspace({
                       <p className="zen-status" role="status">
                         {editStatus && <><ZenMark state={preview ? "hop" : pulse === "success" ? "success" : "idle"} />{editStatus}</>}
                       </p>
-                      {changed.length > 0 && (
-                        <ul className="set-edit-changes studio-g-changes" aria-label={t("Món thay đổi", "Changed items")}>
-                          {changed.map(({ item, previous }) => (
-                            <li key={item.sku}>
-                              {previous && <>
-                                <div><img src={previous.image} alt="" loading="lazy" /><span>{previous.name}</span><span>{money(previous.price)}</span></div>
-                                <span className="studio-g-swap-arrow" aria-hidden="true">→</span>
-                              </>}
-                              <div><img src={item.image} alt="" loading="lazy" /><strong>{item.name}</strong><b>{money(item.price)}</b></div>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      {suggested && (
-                        <button className="link" aria-disabled={editBusy} onClick={(event) => {
-                          if (!editBusy) void requestSwap(0, "cheaper", event.currentTarget);
-                        }}>
-                          {t("Kiểm tra phương án", "Check this swap")}
-                        </button>
-                      )}
-                      {preview && (
+                      {!quickSwap && comparison}
+                      {preview && !preview.quick && (
                         <motion.div className="set-edit-preview" initial={{ x: -5, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.16 }}>
                           {preview.budget !== undefined && preview.budget !== budget && (
                             <p>{t("Ngân sách mới", "New budget")} {money(preview.budget)}</p>
@@ -791,27 +884,8 @@ export default function Workspace({
                             )}
                             <small><Pin size={12} />{t("Giữ nguyên món đã ghim", "Pins stay unchanged")}</small>
                           </div>
-                          <div className="set-edit-controls">
-                            <button className="buy" ref={applyButton} onClick={applyEdit}>{t("Áp dụng thay đổi", "Apply change")}</button>
-                            <button className="link" onClick={() => {
-                              proposalFocus.current = "heading";
-                              invalidatePreview();
-                            }}>{t("Bỏ đề xuất", "Dismiss proposal")}</button>
-                          </div>
+                          {previewActions}
                         </motion.div>
-                      )}
-                      {edited?.slots === slots && edited.pins === pins && edited.budget === budget && edited.undo && (
-                        <button type="button" className="studio-g-undo" ref={undoButton} onClick={() => {
-                          const previous = edited.undo;
-                          if (!previous) return;
-                          proposalFocus.current = "heading";
-                          setSlots(previous.slots);
-                          setPins(previous.pins);
-                          setBudget(previous.budget);
-                          setEdited({ ...previous, undo: null });
-                          invalidatePreview();
-                          setEditStatus(t("Đã hoàn tác.", "Change undone."));
-                        }}>{t("Hoàn tác", "Undo")}</button>
                       )}
                     </section>
                   )}
@@ -915,12 +989,27 @@ export default function Workspace({
             </form>
           )}
         </dialog>
+        <dialog ref={setDetails} aria-labelledby="studio-breakdown-title" className="cart-dialog studio-g-breakdown">
+          <div className="split">
+            <h2 id="studio-breakdown-title">{t(`Bộ sản phẩm · ${items.length} món`, `Your set · ${items.length} items`)}</h2>
+            <button className="icon" aria-label={t("Đóng", "Close")} onClick={() => setDetails.current?.close()}><X /></button>
+          </div>
+          <ul>
+            {items.map((item, index) => <li className="split" key={index}>
+              <span>{index + 1}. {item.name}</span><b>{money(item.price * item.qty)}</b>
+            </li>)}
+          </ul>
+          <div className="split"><strong>{t("Tổng cộng", "Total")}</strong><strong>{money(total)}</strong></div>
+        </dialog>
         <ZenCompanion state={pose} onIdle={setIdle} dense={!!report} />
         {bag && (
           <Bag
             lang={lang}
             ready={ready}
             items={bag.items}
+            currentTotal={total}
+            canAdd={items.length > 0 && total <= budget}
+            addSet={() => openBag(true)}
             close={() => { setBag(null); react("hop"); }}
             onPose={react}
             onPending={setWaiting}

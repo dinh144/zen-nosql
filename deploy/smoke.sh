@@ -45,7 +45,7 @@ try {
     else await expect(control).toHaveCount(0);
     console.log(flag, process.env[flag] === '1' ? 'enabled' : 'disabled');
   }
-  await page.getByRole('button', { name: /Mua cả bộ|Buy the set/i }).click({ timeout: 15000 });
+  await page.getByRole('button', { name: /Thêm cả bộ vào giỏ|Add set to cart/i }).click({ timeout: 15000 });
   await page.locator('[name=email]').fill(randomUUID() + '@example.test', { timeout: 15000 });
   await page.locator('[name=password]').fill(randomUUID(), { timeout: 15000 });
   await page.locator('[value=register]').click({ timeout: 15000 });

@@ -52,13 +52,20 @@ test("buyer asks a catalogue question and follows a grounded citation", async ({
   const response = await reply;
   expect(response.status()).toBe(200);
   expect((await response.json()).hybrid).toBe(true);
-  const link = page.getByRole("list", { name: "Nguồn trong danh mục" }).getByRole("link").first();
+  const prices = page.getByRole("list", { name: "Giá và mã sản phẩm" });
+  const data = await response.json();
+  const variants = data.citations.flatMap((item: { variants: { sku: string; price: number }[] }) => item.variants)
+    .sort((a: { price: number }, b: { price: number }) => a.price - b.price);
+  await expect(prices.getByRole("link")).toHaveCount(variants.length);
+  const link = prices.getByRole("link").first();
+  await expect(link).toContainText(variants[0].sku);
+  await expect(link).toContainText(new Intl.NumberFormat("vi-VN").format(variants[0].price));
   await expect(link).toBeVisible();
   await link.click();
   await expect(page.locator("article:target")).toContainText(/SKU .+₫/);
-  await expect(page.locator("article:target img")).toHaveAttribute("loading", "lazy");
+  await expect(page.locator(".dir-g-evidence img").first()).toHaveAttribute("loading", "lazy");
   await page.getByLabel("Câu hỏi").fill("Chuột có chịu được tải trọng 300 kg không?");
   await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
   await expect(page.getByRole("status")).toContainText("Không đủ thông tin", { timeout: 35000 });
-  await expect(page.getByRole("list", { name: "Nguồn trong danh mục" })).toHaveCount(0);
+  await expect(prices).toHaveCount(0);
 });
