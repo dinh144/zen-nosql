@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { cartFor, availability, requote } from "../../lib/purchases";
+import { cartFor, cartStock, requote } from "../../lib/purchases";
 import { stripeReady } from "../../lib/stripe";
 import { totalPrice } from "../../lib/match";
 import { confirm } from "../actions";
@@ -15,7 +15,8 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const t = (vi: string, english: string) => en ? english : vi;
   const cart = await cartFor(buyer._id);
   const revision = cart?.revision;
-  const stock = cart && await availability(cart.lines);
+  const stock = cart && await cartStock(cart.lines);
+  const blocked = cart?.lines.some((line) => (stock?.get(line.sku) ?? 0) < line.qty);
   async function edit(sku: string, form: FormData) {
     "use server";
     const owner = await requireRole("buyer", query);
@@ -44,10 +45,11 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
         <section className="purchase-total dir-g-panel">
           <h2>{t("Tổng cộng", "Total")}</h2>
           <strong>{money(totalPrice(cart.lines))}</strong>
-          <p>{stripeReady ? t("Thanh toán thử qua Stripe. Không thu tiền thật.", "Stripe test checkout. You won’t be charged.")
-            : t("Giữ hàng trong 45 phút với giá này. Chưa cần thanh toán.", "Reserve these items at this price for 45 minutes. No payment is due now.")}</p>
+          {blocked ? <p role="alert">{t("Bỏ món không còn bán hoặc giảm số lượng trước khi đặt hàng.",
+            "Remove unavailable items or reduce quantities before checkout.")}</p> : <p>{stripeReady ? t("Thanh toán thử qua Stripe. Không thu tiền thật.", "Stripe test checkout. You won’t be charged.")
+            : t("Giữ hàng trong 45 phút với giá này. Chưa cần thanh toán.", "Reserve these items at this price for 45 minutes. No payment is due now.")}</p>}
           <p>{t("Mỗi thay đổi sẽ cập nhật giá của cả giỏ hàng.", "Each change refreshes all cart prices.")}</p>
-          <form action={checkout}><button className="dir-g-button">{stripeReady ? t("Thanh toán thử", "Test checkout") : t("Giữ hàng ngay", "Reserve this set")}</button></form>
+          <form action={checkout}><button disabled={blocked} className="dir-g-button">{stripeReady ? t("Thanh toán thử", "Test checkout") : t("Giữ hàng ngay", "Reserve this set")}</button></form>
           <StudioLink params={query} />
         </section>
       </div> : <section className="purchase-total dir-g-panel">

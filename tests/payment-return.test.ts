@@ -17,13 +17,35 @@ test("Stripe return redirects only verified paid sessions to their owned receipt
   try {
     const { GET } = await import("../app/paid/route");
     await orders.insertOne({
-      _id: id, buyer, created: new Date(), state: "held", total: 100, stripeSession: session.id,
+      _id: id, buyer, created: new Date(), state: "held", total: 100, stripeStarted: false,
       lines: [{ name: "Fixture", image: "/item-0.webp", sku: id, category: "lamp", seller: "U1", qty: 1, price: 100 }],
     });
     await inventory.insertOne({ _id: id, available: 0, held: 1 });
     await expect(GET(request)).rejects.toThrow("payment=unverified");
     expect((await orders.findOne({ _id: id }))?.state).toBe("held");
     session.amount_total = 100;
+    const { reconcileStripeEvent, stripeSession } = await import("../lib/stripe");
+    const held = (await orders.findOne({ _id: id }))!;
+    const create = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ ...session, status: "open", payment_status: "unpaid",
+      url: "https://checkout.stripe.com/test" }));
+    vi.stubGlobal("fetch", create);
+    await stripeSession(held);
+    const [, init] = create.mock.calls[0];
+    const cancel = (init.body as URLSearchParams).get("cancel_url")!;
+    expect(new URL(cancel).pathname).toBe("/paid");
+    await expect(GET(new Request(cancel))).rejects.toThrow("/orders/" + id + "?lang=en&theme=dark");
+    await expect(GET(new Request(cancel.replace(id, crypto.randomUUID())))).rejects.toThrow("/orders?lang=en&theme=dark");
+    expect(create).toHaveBeenCalledTimes(1);
+    vi.stubGlobal("fetch", async () => Response.json(session));
+    for (const [saved, returned] of [["cs_test_other", "cs_test_demo"], ["cs_test_demo", "cs_test_other"]]) {
+      await orders.updateOne({ _id: id }, { $set: { stripeSession: saved } });
+      session.id = returned;
+      await expect(GET(request)).rejects.toThrow("payment=unverified");
+      await reconcileStripeEvent("checkout.session.completed", "cs_test_demo");
+      expect((await orders.findOne({ _id: id }))?.state).toBe("held");
+    }
+    session.id = "cs_test_demo";
+    await orders.updateOne({ _id: id }, { $unset: { stripeSession: "" } });
     await expect(GET(request)).rejects.toThrow("/orders/" + id + "?lang=en&theme=dark");
     expect((await orders.findOne({ _id: id }))?.state).toBe("paid");
     expect((await inventory.findOne({ _id: id }))?.held).toBe(0);

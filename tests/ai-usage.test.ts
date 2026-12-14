@@ -1,5 +1,6 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { aiUsageAllowed } from "../lib/ai-usage.ts";
+import { embed } from "../lib/embed.ts";
 import { usage } from "../lib/db.ts";
 
 test("concurrent attempts reserve exactly the operation limit", async () => {
@@ -23,6 +24,22 @@ test("concurrent attempts reserve exactly the operation limit", async () => {
     expect(await aiUsageAllowed(buyer, "catalogue")).toBe(true);
     expect(await aiUsageAllowed(buyer, "catalogue")).toBe(false);
   } finally {
+    await usage.deleteMany({ buyer });
+  }
+});
+
+test("billable planner embeddings record provider token counts under the buyer", async () => {
+  const buyer = crypto.randomUUID();
+  vi.stubGlobal("fetch", async () => Response.json({
+    predictions: [{ embeddings: { statistics: { token_count: 10 }, values: Array(256).fill(0.1) } }],
+  }));
+  try {
+    await embed("lamp", "fixture", "RETRIEVAL_QUERY", buyer);
+    expect(await usage.findOne({ buyer })).toMatchObject({
+      operation: "set-edit", model: "gemini-embedding-001", input: 10, output: 0, costUSD: 0.0000015,
+    });
+  } finally {
+    vi.unstubAllGlobals();
     await usage.deleteMany({ buyer });
   }
 });

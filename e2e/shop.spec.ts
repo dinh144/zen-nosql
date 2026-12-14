@@ -178,7 +178,7 @@ test("failed photo matching preserves edited labels and offers retry and sample 
   await page.locator("[value=register]").click();
   await expect(page.getByRole("button", { name: "Tài khoản" })).toBeVisible();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Tải ảnh", exact: true }).click();
+  await page.getByRole("button", { name: "Tải ảnh của bạn", exact: true }).click();
   await (await chooser).setFiles({ name: "desk.webp", mimeType: "image/webp",
     buffer: await import("node:fs/promises").then(fs => fs.readFile("public/desk.webp")) });
   const editor = page.locator(".studio-g-review");

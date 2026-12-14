@@ -37,10 +37,11 @@ async function stripe<T>(suffix: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
-function matches(data: StripeSession, order: Order) {
+function matches(data: StripeSession, order: Order, requested = data.id) {
   return (
     data.livemode === false &&
-    sessionId.test(data.id) &&
+    data.id === requested && sessionId.test(data.id) &&
+    (!order.stripeSession || data.id === order.stripeSession) &&
     data.currency === "vnd" &&
     data.amount_total === order.total &&
     data.client_reference_id === order._id
@@ -68,7 +69,7 @@ export async function stripeSession(order: Order) {
     mode: "payment",
     client_reference_id: order._id,
     success_url: origin + "/paid?id={CHECKOUT_SESSION_ID}",
-    cancel_url: origin + "/orders/" + encodeURIComponent(order._id),
+    cancel_url: origin + "/paid?cancel=" + encodeURIComponent(order._id),
     expires_at: String(expiry),
     "allowed_payment_method_types[0]": "card",
   });
@@ -97,7 +98,7 @@ export async function verifyPayment(buyer: string, id: string) {
   const data = await stripe<StripeSession>("/" + id);
   if (data.payment_status !== "paid") return null;
   const order = await orders.findOne({ _id: data.client_reference_id, buyer });
-  return order && matches(data, order) ? settle(buyer, order._id, "paid") : null;
+  return order && matches(data, order, id) ? settle(buyer, order._id, "paid") : null;
 }
 
 export async function expiredStripeState(order: Order): Promise<"paid" | "expired" | null> {
@@ -142,7 +143,7 @@ export async function reconcileStripeEvent(type: string, id: string) {
   if (!stripeReady) throw new Error("Stripe reconciliation is unavailable");
   const data = await stripe<StripeSession>("/" + id);
   const order = await orders.findOne({ _id: data.client_reference_id });
-  if (!order || !matches(data, order) || (order.stripeSession && order.stripeSession !== id))
+  if (!order || !matches(data, order, id))
     return;
   if (type === "checkout.session.completed" && data.payment_status === "paid") {
     await settle(order.buyer, order._id, "paid");

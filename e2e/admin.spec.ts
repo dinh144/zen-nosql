@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { createHash } from "node:crypto";
 import { MongoClient } from "mongodb";
+import { passwordHash } from "../lib/password.ts";
 import type { User } from "../lib/model.ts";
 
 const client = new MongoClient(process.env.MONGODB_URI!);
@@ -53,3 +54,27 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await users.deleteOne({ _id: id });
   }
 });
+
+for (const role of ["seller", "admin"] as const) {
+  test(role + " signs in from Studio and lands on the role home with preferences", async ({ page }) => {
+    const id = crypto.randomUUID();
+    const email = id + "@example.test";
+    const password = crypto.randomUUID();
+    try {
+      await users.insertOne({ _id: id, email, role, hash: await passwordHash(password) });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/");
+      await page.getByRole("button", { name: "EN", exact: true }).click();
+      await page.getByRole("button", { name: "Dark theme" }).click();
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await page.fill("[name=email]", email);
+      await page.fill("[name=password]", password);
+      await page.click("[value=login]");
+      await expect(page).toHaveURL((role === "seller" ? "/seller/inventory" : "/admin") + "?lang=en&theme=dark");
+      await expect(page.getByRole("heading", { name: role === "seller" ? "Inventory" : "Marketplace overview" })).toBeVisible();
+      await expect(page.locator("main")).toHaveAttribute("data-theme", "dark");
+    } finally {
+      await users.deleteOne({ _id: id });
+    }
+  });
+}

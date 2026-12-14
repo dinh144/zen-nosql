@@ -7,7 +7,7 @@ import { current } from "../lib/auth";
 import { aiUsageAllowed } from "../lib/ai-usage";
 import { planSetEdit } from "../lib/set-intent-provider";
 import { example, finishPalettes, productEvidence, retrieve } from "../lib/search";
-import { labels } from "../lib/model";
+import { labels, validSku } from "../lib/model";
 import { adc } from "../lib/embed";
 import { parseSetIntent, type DeskTarget, type PlanningSlot, type SetCommand } from "../lib/set-intent";
 
@@ -26,7 +26,7 @@ type EditInput = SetInput & {
 
 function skus(value: unknown, max: number): value is string[] {
   return Array.isArray(value) && value.length > 0 && value.length <= max &&
-    value.every((sku) => typeof sku === "string" && sku.length > 0 && sku.length <= 80);
+    value.every(validSku);
 }
 
 async function catalogueOffers(skus: string[]) {
@@ -106,7 +106,7 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   if (!buyer) return null;
   const scene = input.sceneId ? await scenes.findOne({ _id: input.sceneId, buyer: buyer._id }) : null;
   if (input.sceneId && !scene) return null;
-  if (!revised && !(await aiUsageAllowed(buyer._id, "set-edit"))) return null;
+  if (!(await aiUsageAllowed(buyer._id, "set-edit"))) return null;
 
   const token = adc().catch(() => null);
   const evidence = await catalogueOffers([...input.selected, ...input.candidates.flat()]);
@@ -194,7 +194,7 @@ export async function editSetText(input: TextEditInput, revised?: { targets: Des
   targets.sort((a, b) => a.slot - b.slot);
   if (searches.length) {
     const matched = await retrieve(searches.map(({ index, query }) => ({ ...groups[index], attributes: query })),
-      scene?._id, { finishes: searches.map(({ finish }) => finish), token });
+      scene?._id, { plannerBuyer: buyer._id, finishes: searches.map(({ finish }) => finish), token });
     for (const [i, { index, finish, required }] of searches.entries()) {
       const current = previous[index];
       let alternatives = matched.groups[i].offers;

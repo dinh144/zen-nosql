@@ -23,6 +23,7 @@ export async function adminReport(now = new Date()) {
   const end = new Date(today + "T00:00:00+07:00").getTime();
   const start = new Date(end - 6 * 86400000);
   const paid = { $in: ["$state", ["paid", "shipped"]] };
+  const deadline = { maxTimeMS: 5000 };
   const [metrics, costs] = await Promise.all([
     orders
       .aggregate<Metrics>([
@@ -72,7 +73,7 @@ export async function adminReport(now = new Date()) {
             ],
           },
         },
-      ])
+      ], deadline)
       .next(),
     usage
       .aggregate<{
@@ -89,10 +90,12 @@ export async function adminReport(now = new Date()) {
           },
         },
         { $sort: { "_id.day": -1 } },
-      ])
+      ], deadline)
       .toArray(),
   ]);
-  const names = await sellers.find({ _id: { $in: metrics?.shops.map((s) => s._id) ?? [] } }).toArray();
+  const names = await sellers.find(
+    { _id: { $in: metrics?.shops.map((s) => s._id) ?? [] } }, deadline,
+  ).toArray();
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = new Date(start.getTime() + 7 * 3600000 + i * 86400000)
       .toISOString()

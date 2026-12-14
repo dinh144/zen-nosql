@@ -1,6 +1,5 @@
 import { products } from "./db.ts";
-import type { Product, Variant } from "./model.ts";
-import { validSku } from "./stock.ts";
+import { validSku, type Product, type Variant } from "./model.ts";
 
 export type OfferFacts = Pick<Product, "name" | "category" | "attributes"> & Variant & {
   image: string;

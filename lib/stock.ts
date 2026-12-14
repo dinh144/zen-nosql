@@ -1,8 +1,5 @@
 import { products, inventory } from "./db.ts";
-
-export function validSku(value: unknown): value is string {
-  return typeof value === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(value);
-}
+import { validSku } from "./model.ts";
 
 export async function changeAvailable(seller: string, form: FormData) {
   const sku = form.get("sku");

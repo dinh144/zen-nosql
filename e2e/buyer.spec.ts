@@ -37,6 +37,10 @@ async function capture(page: Page, path: string, name: string) {
       await expect(page.locator("main.purchases")).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      const links = page.locator(".zen-links");
+      expect(await links.evaluate((nav) => nav.scrollWidth <= nav.clientWidth &&
+        new Set(Array.from(nav.children, (a) => a.getBoundingClientRect().top)).size === 1)).toBe(true);
+      await expect(page.getByRole("link", { name: "Giỏ hàng", exact: true })).toBeInViewport();
       const violations = (await new AxeBuilder({ page }).analyze()).violations;
       expect(violations.map((v) => [v.id, v.nodes[0]?.target])).toEqual([]);
       if (process.env.ZEN_BUYER_SHOTS) {
@@ -55,9 +59,21 @@ test("buyer cart is private, priced by shop and stable on refresh", async ({ pag
   const products = await db.collection<Product>("products").find({ _id: { $in: ["P0", "P1", "P2", "P3"] } }).toArray();
   const lines = products.map((p) => ({ ...p.variants[0], qty: 1, name: p.name, category: p.category, seller: p.seller, image: p.images[0] }));
   const revision = crypto.randomUUID();
-  await carts.insertOne({ _id: buyer, revision, lines });
+  const unavailable = [1, 2].map(() => ({ ...lines[0], sku: crypto.randomUUID() }));
+  await carts.insertOne({ _id: buyer, revision, lines: [...unavailable, ...lines] });
+  await page.reload();
+  const reserve = page.getByRole("button", { name: "Giữ hàng ngay" });
+  for (const count of [2, 1]) {
+    await expect(reserve).toBeDisabled();
+    const affected = page.locator(".purchase-item").filter({ hasText: "Không còn hàng" });
+    await expect(affected).toHaveCount(count);
+    await affected.first().getByRole("button", { name: "Bỏ món" }).click();
+  }
+  await expect(reserve).toBeEnabled();
+  const recovered = (await carts.findOne({ _id: buyer }))!.revision;
+  expect(recovered).not.toBe(revision);
   await capture(page, "/cart", "cart");
-  expect((await carts.findOne({ _id: buyer }))?.revision).toBe(revision);
+  expect((await carts.findOne({ _id: buyer }))?.revision).toBe(recovered);
   await expect(page.locator(".purchase-line")).toHaveCount(4);
   const first = page.locator(".purchase-item").first();
   await first.getByRole("spinbutton").fill("2");
@@ -146,6 +162,8 @@ test("a buyer can reopen an older photo privately and return to the sample", asy
     })));
     await capture(page, "/scenes", "scenes");
     await expect(page.locator(".scene-card")).toHaveCount(2);
+    await expect(page.locator(".scene-card h2")).toHaveText(["Góc bàn · 1 món", "Góc bàn · 1 món"]);
+    await expect(page.locator(".scene-card li")).toHaveText(["Bàn phím", "Đèn bàn"]);
     await page.locator(".scene-card").last().press("Enter");
     await expect(page.locator(".studio-g-review textarea").first()).toHaveValue("Đèn màu cam");
     await expect(page.locator(".photo img[src^='/photos/']").first()).toHaveAttribute("src", "/photos/" + ids[1]);

@@ -30,7 +30,11 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<P
             href={{ pathname: "/", query: { ...query, scene: row._id } }}>
             <img src={"/photos/" + row._id} alt={t("Ảnh bàn làm việc", "Desk photo")} loading="lazy" />
             <small>{localTime(row.created, en)}</small>
-            <h2>{row.slots.map(({ category }) => labels[category][en ? 1 : 0]).join(" · ")}</h2>
+            <h2>{t("Góc bàn · " + row.slots.length + " món",
+              "Desk · " + row.slots.length + (row.slots.length === 1 ? " item" : " items"))}</h2>
+            {row.slots.length > 0 && <ul>
+              {row.slots.map(({ category }, index) => <li key={index}>{labels[category][en ? 1 : 0]}</li>)}
+            </ul>}
             <span>{t("Kiểm tra nhãn", "Review labels")} <ArrowUpRight /></span>
           </Link>
         ))}

@@ -201,8 +201,14 @@ test("whole-desk targets are batched, preserve pins and reject wrong-finish back
     expect(result?.next.map(item => item.sku)).toEqual(["white", "oak", "pin"]);
     expect(result?.next[0].evidence).toMatchObject({ words: 2, visual: 1 });
     expect(result?.groups[0].offers.map(item => item.sku)).not.toContain("cheap");
-    const revised = await editSetText(input, { targets: [{ slot: 1, finish: null, required: false },
-      { slot: 2, finish: "Gỗ sồi", required: true }], budget: 2500000, otherCommands: [] });
+    const update = { targets: [{ slot: 1, finish: null, required: false },
+      { slot: 2, finish: "Gỗ sồi", required: true }], budget: 2500000, otherCommands: [] };
+    quota.mockResolvedValueOnce(false);
+    expect(await editSetText(input, update)).toBeNull();
+    expect(quota).toHaveBeenLastCalledWith("buyer", "set-edit");
+    expect(retrieve).toHaveBeenCalledTimes(1);
+    const revised = await editSetText(input, update);
+    expect(retrieve.mock.calls.at(-1)?.[2]).toMatchObject({ plannerBuyer: "buyer" });
     expect(revised?.next.map(item => item.sku)).toEqual(["lamp", "oak", "pin"]);
 
     const apply = { ...input, next: result!.next, limit: 2500000 };

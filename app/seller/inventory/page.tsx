@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, ChevronDown, Search } from "lucide-react";
 import { sellerInventory } from "../../../lib/reports";
-import { labels } from "../../../lib/model";
-import { validSku } from "../../../lib/stock";
+import { labels, validSku } from "../../../lib/model";
 import { Shop, shopContext, money, type Params } from "../shop";
 import { Edit } from "./edit";
 
@@ -26,7 +25,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
         <form className="shop-search" role="search" action={pathname}>
           <input name="lang" type="hidden" value={lang} />
           <input name="theme" type="hidden" value={query.theme} />
-          <input name="sku" maxLength={64} defaultValue={sku} aria-label={t("Mã sản phẩm", "SKU")} placeholder={t("Nhập mã sản phẩm", "Enter SKU")} />
+          <input name="sku" maxLength={128} defaultValue={sku} aria-label={t("Mã sản phẩm", "SKU")} placeholder={t("Nhập mã sản phẩm", "Enter SKU")} />
           <button className="shop-action"><Search />{t("Tìm mã", "Find SKU")}</button>
         </form>
       </div>

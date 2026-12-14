@@ -16,7 +16,23 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const theme = dark ? "dark" : "light";
   const t = (vi: string, english: string) => en ? english : vi;
   const number = (value: number) => value.toLocaleString(en ? "en-US" : "vi-VN");
-  const { days, top, shops, costs, now } = await adminReport();
+  const refresh = "/admin?lang=" + lang + "&theme=" + theme;
+  const report = await adminReport().catch(() => null);
+  if (!report) return (
+    <main className="dir-g market" lang={lang} data-theme={theme}>
+      <div className="market-wrap">
+        <Navigation role="admin" path="/admin" params={{ lang, theme }} />
+        <div className="market-row market-title">
+          <div>
+            <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
+            <p role="alert">{t("Chưa tải được báo cáo. Vui lòng thử lại.", "Couldn’t load the report. Please try again.")}</p>
+          </div>
+          <a className="dir-g-button" href={refresh}><RefreshCw />{t("Thử lại", "Retry")}</a>
+        </div>
+      </div>
+    </main>
+  );
+  const { days, top, shops, costs, now } = report;
   const max = Math.max(1, ...days.map((day) => day.count));
   const paid = days.reduce((n, d) => n + d.count, 0);
   const held = days.reduce((n, d) => n + d.held, 0);
@@ -36,7 +52,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
             <p>{short(days[0].date)} – {short(days[6].date)}/{days[6].date.slice(0, 4)} · {t("Cập nhật", "Updated")} {time} (UTC+7)</p>
           </div>
-          <a className="dir-g-button" href={"/admin?lang=" + lang + "&theme=" + theme}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
+          <a className="dir-g-button" href={refresh}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
         </div>
         <div className="market-grid">
           <section className="dir-g-panel market-chart">

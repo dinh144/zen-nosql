@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "vitest";
+import { skuPattern, validSku } from "../lib/model.ts";
 import { client, inventory, products, sellers } from "../lib/db.ts";
 import { offerQuery, productOffers } from "../lib/product.ts";
 
@@ -33,4 +34,17 @@ test("product lookup separates variants, handles missing records and preserves r
     await inventory.deleteOne({ _id: a });
     await products.deleteOne({ _id: id });
   }
+});
+
+test("MongoDB schema and application agree on addressable SKU strings", async () => {
+  const codes = ["LAMP 01", "Đèn 02+", "G-1_L", "木".repeat(64), "木".repeat(65), "", " ", "lamp ", "..", "a/b", "a\nb"];
+  const accepted = codes.slice(0, 4);
+  expect(codes.filter(validSku)).toEqual(accepted);
+  const rows = await products.aggregate<{ code: string }>([
+    { $limit: 1 },
+    { $project: { code: { $literal: codes } } },
+    { $unwind: "$code" },
+    { $match: { $jsonSchema: { properties: { code: { bsonType: "string", pattern: skuPattern.source } } } } },
+  ]).toArray();
+  expect(rows.map((row) => row.code)).toEqual(accepted);
 });

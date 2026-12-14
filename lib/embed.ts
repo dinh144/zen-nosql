@@ -1,3 +1,4 @@
+import { recordAiUsage } from "./ai-usage.ts";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const endpoint =
@@ -14,6 +15,7 @@ export async function embed(
   content: string,
   token: string,
   task_type: "RETRIEVAL_QUERY" | "RETRIEVAL_DOCUMENT",
+  plannerBuyer?: string,
 ) {
   const response = await fetch(endpoint, {
     method: "POST",
@@ -28,7 +30,9 @@ export async function embed(
     }),
   });
   if (!response.ok) throw Error("Vertex HTTP " + response.status);
-  const v: number[] = (await response.json()).predictions[0].embeddings.values;
+  const { values: v, statistics } = (await response.json()).predictions[0].embeddings;
+  if (plannerBuyer && Number.isSafeInteger(statistics?.token_count) && statistics.token_count >= 0)
+    await recordAiUsage(plannerBuyer, "set-edit", "gemini-embedding-001", statistics.token_count, 0);
   if (v.length !== 256 || !v.every(Number.isFinite))
     throw Error("Invalid embedding");
   return v;

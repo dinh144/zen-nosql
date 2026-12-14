@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "vitest";
 import { carts, client, products, inventory, orders } from "../lib/db.ts";
-import { cartFor, linesByShop, requote, recentOrders, receiptFor } from "../lib/purchases.ts";
+import { cartFor, cartStock, linesByShop, requote, recentOrders, receiptFor } from "../lib/purchases.ts";
 import { totalPrice } from "../lib/match.ts";
 
 afterAll(() => client.close());
@@ -68,5 +68,32 @@ test("recent orders use buyer index, project summed units and protect receipt ow
     expect(executionStats.nReturned).toBeLessThanOrEqual(10);
   } finally {
     await orders.deleteOne({ _id: id });
+  }
+});
+
+test("removing two unavailable lines rotates the revision and keeps the remaining quote", async () => {
+  const buyer = crypto.randomUUID();
+  const revision = crypto.randomUUID();
+  const missing = crypto.randomUUID(), soldOut = crypto.randomUUID(), sku = crypto.randomUUID();
+  const lines = [missing, soldOut, sku].map(code => ({ sku: code, seller: buyer, name: "Lamp",
+    category: "lamp" as const, price: 1000, qty: 1, image: "/item-0.webp" }));
+  try {
+    await products.insertOne({ _id: buyer, seller: buyer, name: "Lamp", category: "lamp",
+      attributes: { shade: "cone", finish: "oak" }, description: "Fixture", images: [lines[0].image],
+      variants: [{ sku: soldOut, price: 2000 }, { sku, price: 3000 }] });
+    await inventory.insertMany(lines.map(({ sku }) => ({ _id: sku, available: sku === soldOut ? 0 : 3, held: 0 })));
+    await carts.insertOne({ _id: buyer, revision, lines });
+    const stock = await cartStock(lines);
+    expect(stock.has(missing)).toBe(false);
+    expect(stock.get(soldOut)).toBe(0);
+    expect(await requote(buyer, revision, soldOut, "0")).toBe(true);
+    expect(await requote(buyer, revision, missing, "0")).toBe(false);
+    const updated = (await cartFor(buyer))!;
+    expect(await requote(buyer, updated.revision, missing, "0")).toBe(true);
+    expect((await cartFor(buyer))?.lines).toEqual([{ ...lines[2], price: 3000 }]);
+  } finally {
+    await carts.deleteOne({ _id: buyer });
+    await inventory.deleteMany({ _id: { $in: [missing, soldOut, sku] } });
+    await products.deleteOne({ _id: buyer });
   }
 });

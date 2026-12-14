@@ -5,7 +5,7 @@ import { client, inventory, orders, products, sellers, users } from "../lib/db.t
 
 const id = crypto.randomUUID();
 const token = crypto.randomUUID();
-const sku = "DK-" + id.slice(0, 6).toUpperCase();
+const sku = "ĐÈN 01+" + id.slice(0, 6).toUpperCase();
 const ids = Array.from({ length: 11 }, (_, i) => id + "-" + String(i).padStart(2, "0"));
 const skus = ids.map((_, i) => i ? sku + "-" + i : sku);
 
@@ -21,7 +21,7 @@ test.beforeAll(async () => {
     .sort({ _id: 1 }).project<import("../lib/model").Product>({ embedding: 0 }).toArray();
   expect(originals).toHaveLength(ids.length);
   await products.insertMany(originals.map((p, i) => ({
-    ...p, _id: ids[i], seller: id, variants: [{ sku: skus[i], price: p.variants[0].price }],
+    ...p, _id: ids[i], seller: id, variants: [{ sku: skus[i], price: i ? p.variants[0].price : 1000 }],
   })));
   await inventory.insertMany(skus.map((_id, i) => ({ _id, available: 4 + i, held: i ? 0 : 2 })));
 });
@@ -59,10 +59,37 @@ async function checkViews(page: Page, screen: string) {
   }
 }
 
+test("catalogue and product links preserve a spaced Unicode SKU", async ({ page }) => {
+  test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
+  await page.goto("/catalogue");
+  await page.locator(".browse-card").filter({ hasText: sku }).click();
+  await expect(page.locator("article h2")).toHaveText(sku);
+  await page.getByRole("link", { name: "EN", exact: true }).click();
+  await expect(page.locator("article h2")).toHaveText(sku);
+  await expect(page.getByText("4 in stock")).toBeVisible();
+});
+
 test("shop owner can find a SKU and change only its available count", async ({ page }) => {
   await visit(page, "/seller/inventory");
   await page.setViewportSize({ width: 390, height: 844 });
+  const header = page.locator(".zen-header");
+  const stops = [
+    header.locator(".dir-g-brand"), header.getByRole("link", { name: "EN", exact: true }),
+    header.getByRole("link", { name: "Giao diện sáng" }), header.getByRole("button", { name: "Đăng xuất" }),
+    header.getByRole("link", { name: "Kho hàng" }), header.getByRole("link", { name: "Đơn hàng" }),
+  ];
+  await page.evaluate(() => document.fonts.ready);
   await expect(page.locator(".shop-pages svg").first()).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(stops[0]).toBeFocused();
+  for (const stop of stops.slice(1)) {
+    await page.keyboard.press("Tab");
+    await expect(stop).toBeFocused();
+  }
+  for (const stop of stops.slice(0, -1).reverse()) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(stop).toBeFocused();
+  }
   await page.getByRole("link", { name: "Trang sau" }).click();
   await expect(page.getByText("2 / 2")).toBeVisible();
   await page.getByRole("textbox").fill(sku);

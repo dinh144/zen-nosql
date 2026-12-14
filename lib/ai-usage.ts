@@ -54,7 +54,7 @@ export async function recordAiUsage(buyer: string, operation: AiOperation, model
     model,
     input,
     output,
-    costUSD: (input * 0.1 + output * 0.5) / 1e6,
+    costUSD: (input * (model === "gemini-embedding-001" ? 0.15 : 0.1) + output * 0.5) / 1e6,
     created: new Date(),
   });
 }

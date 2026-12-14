@@ -148,7 +148,7 @@ const sceneVectors = new Map<string, Promise<number[]>>();
 
 export class SearchUnavailable extends Error {}
 
-export async function retrieve(slots: Slot[], sceneId?: string, options?: { finishes: (string | undefined)[]; token?: Promise<string | null> }) {
+export async function retrieve(slots: Slot[], sceneId?: string, options?: { finishes: (string | undefined)[]; plannerBuyer?: string; token?: Promise<string | null> }) {
   const token = await (options?.token ?? adc().catch(() => null));
   let hybrid = !!token;
   const groups = await Promise.all(
@@ -157,7 +157,7 @@ export async function retrieve(slots: Slot[], sceneId?: string, options?: { fini
       const key = sceneId && JSON.stringify([sceneId, query]);
       let pending = key ? sceneVectors.get(key) : undefined;
       if (!pending && token) {
-        pending = embed(query, token, "RETRIEVAL_QUERY");
+        pending = embed(query, token, "RETRIEVAL_QUERY", options?.plannerBuyer);
         if (key) {
           if (sceneVectors.size >= 256) sceneVectors.delete(sceneVectors.keys().next().value!);
           sceneVectors.set(key, pending);

@@ -4,3 +4,5 @@
 .scene-card:hover { border-color: var(--g-focus); }
 .scene-card img { width: 100%; aspect-ratio: 1.6; object-fit: contain; border-radius: 14px; background: var(--g-raised); }
 .scene-card span { display: flex; gap: 6px; align-items: center; font-weight: 650; color: var(--g-accent); align-self: end; }
+.scene-card ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.scene-card li { padding: 5px 10px; border-radius: 99px; background: var(--g-raised); font-size: 13px; }

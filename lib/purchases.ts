@@ -1,5 +1,5 @@
 import { carts, orders, sellers, inventory, products } from "./db.ts";
-import type { Line, Order } from "./model.ts";
+import { validSku, type Line, type Order } from "./model.ts";
 
 export async function cartFor(buyer: string) {
   return carts.findOne({ _id: buyer }, { projection: { revision: 1, lines: 1, _id: 0 } });
@@ -28,9 +28,20 @@ export async function availability(lines: Line[]) {
   return new Map(rows.map(({ _id, available }) => [_id, available]));
 }
 
+export async function cartStock(lines: Line[]) {
+  const [stock, catalogue] = await Promise.all([
+    availability(lines),
+    products.find({ "variants.sku": { $in: lines.map((line) => line.sku) } },
+      { projection: { variants: 1 } }).toArray(),
+  ]);
+  const offered = new Set(catalogue.flatMap((product) => product.variants.map((v) => v.sku)));
+  for (const sku of stock.keys()) if (!offered.has(sku)) stock.delete(sku);
+  return stock;
+}
+
 // A Studio replacement or checkout invalidates every outstanding line edit.
 export async function requote(buyer: string, revision: string, sku: string, quantity: string) {
-  if (typeof revision !== "string" || typeof sku !== "string" || typeof quantity !== "string" ||
+  if (typeof revision !== "string" || !validSku(sku) || typeof quantity !== "string" ||
       !/^(0|[1-9]\d{0,9})$/.test(quantity) || Number(quantity) > 2147483647) return false;
   const filter = { _id: buyer, revision };
   const cart = await carts.findOne(filter);
@@ -46,10 +57,13 @@ export async function requote(buyer: string, revision: string, sku: string, quan
   for (const line of lines) {
     const product = catalogue.find((p) => p.variants.some((v) => v.sku === line.sku));
     const offer = product?.variants.find((v) => v.sku === line.sku);
-    if (!product || !offer) return false;
+    if (!product || !offer) {
+      if (quantity === "0") continue;
+      return false;
+    }
     const qty = line.sku === sku ? Number(quantity) : line.qty;
     total += qty * offer.price;
-    if (!Number.isSafeInteger(total) || qty > (stock.get(line.sku) ?? 0)) return false;
+    if (!Number.isSafeInteger(total) || (quantity !== "0" && qty > (stock.get(line.sku) ?? 0))) return false;
     Object.assign(line, { qty, price: offer.price, seller: product.seller,
       name: product.name, category: product.category, image: product.images[0] });
   }
