@@ -45,3 +45,20 @@ ZEN_CATALOGUE_QA=1 ZEN_INLINE_EDITS=1 ZEN_TEXT_EDITS=1 \
 ```
 
 Vitest uses `goc_unit`. Playwright fixtures and both application servers use `goc_e2e`. The setup reads `goc` and uses MongoDB's `$out` to copy BSON documents, including stored embeddings. It copies validators and regular indexes, applies this checkout's schema to the test database, and waits for both Search indexes before starting Playwright's server. Both runners abort if their isolated database cannot be selected. An unchanged source and intact test snapshot skip the copy. A stale or interrupted snapshot replaces only the corresponding disposable test database. Run at most one invocation of each test runner at a time per replica. Live AI and Stripe tests require their usual credentials.
+
+### Seed the test databases without goc
+
+With the same roles on the two test databases, use the database name setting for each setup command. Set distinct demo passwords in `.env` before seeding if you want to run the demo sign-in cases. The first `pnpm index` on a fresh catalogue needs Google ADC for generating embeddings.
+
+```sh
+MONGODB_DB=goc_e2e pnpm schema
+MONGODB_DB=goc_e2e pnpm seed
+MONGODB_DB=goc_e2e pnpm index
+MONGODB_DB=goc_unit pnpm schema
+MONGODB_DB=goc_unit pnpm seed
+ZEN_TEST_USE_SEEDED_DB=1 nice -n 10 pnpm test
+ZEN_TEST_USE_SEEDED_DB=1 ZEN_CATALOGUE_QA=1 ZEN_INLINE_EDITS=1 ZEN_TEXT_EDITS=1 \
+  flock /tmp/zen-heavy.lock nice -n 10 pnpm e2e
+```
+
+`MONGODB_DB` selects the database for the app, schema, seed and index commands and defaults to `goc`. Test runners select their own fixed names. With `ZEN_TEST_USE_SEEDED_DB=1`, setup uses the data in those databases directly. A production build can run before MongoDB is configured.

@@ -9,7 +9,7 @@ test.each([
 ])("database initialization rejects an unsafe test target", ({ runner, name }) => {
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", 'await import("./lib/db.ts")'], {
     // An invalid URI proves the selection guard runs before client construction.
-    env: { MONGODB_URI: "invalid", ...runner, ...(name ? { MONGODB_DB: name } : {}) },
+    env: { NODE_ENV: "production", MONGODB_URI: "invalid", ...runner, ...(name ? { MONGODB_DB: name } : {}) },
     encoding: "utf8",
   });
   expect(result.status).toBe(1);

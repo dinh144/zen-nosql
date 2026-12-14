@@ -17,15 +17,28 @@ if ((testDatabase !== undefined || process.env.NODE_ENV === "test") &&
   throw Error("Test database must be selected explicitly before opening a MongoDB client");
 }
 
-export const client = new MongoClient(process.env.MONGODB_URI!, {
-  serverSelectionTimeoutMS: 5000,
+function lazy<T extends object>(create: () => T): T {
+  let instance: T | undefined;
+  return new Proxy({} as T, {
+    get(_target, key) {
+      const value = instance ??= create();
+      const member = Reflect.get(value, key);
+      return typeof member === "function" ? member.bind(value) : member;
+    },
+  });
+}
+
+export const client = lazy(() => {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) throw Error("MONGODB_URI is required for database access");
+  return new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
 });
-export const db = client.db(name ?? "goc");
-export const users = db.collection<User>("users");
-export const sellers = db.collection<{ _id: string; name: string }>("sellers");
-export const products = db.collection<Product>("products");
-export const inventory = db.collection<Stock>("inventory");
-export const carts = db.collection<Cart>("carts");
-export const orders = db.collection<Order>("orders");
-export const scenes = db.collection<Scene>("scenes");
-export const usage = db.collection<Usage>("aiUsage");
+export const db = lazy(() => client.db(name ?? "goc"));
+export const users = lazy(() => db.collection<User>("users"));
+export const sellers = lazy(() => db.collection<{ _id: string; name: string }>("sellers"));
+export const products = lazy(() => db.collection<Product>("products"));
+export const inventory = lazy(() => db.collection<Stock>("inventory"));
+export const carts = lazy(() => db.collection<Cart>("carts"));
+export const orders = lazy(() => db.collection<Order>("orders"));
+export const scenes = lazy(() => db.collection<Scene>("scenes"));
+export const usage = lazy(() => db.collection<Usage>("aiUsage"));
