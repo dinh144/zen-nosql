@@ -93,6 +93,21 @@ test("buyer cart is private, priced by shop and stable on refresh", async ({ pag
   await capture(page, "/cart", "cart");
   expect((await carts.findOne({ _id: buyer }))?.revision).toBe(recovered);
   await expect(page.locator(".purchase-line")).toHaveCount(4);
+  for (const viewport of [{ width: 360, height: 740 }, { width: 640, height: 406 }]) {
+    await page.setViewportSize(viewport);
+    const reserveBar = page.locator(".purchase-reserve");
+    await expect(reserveBar).toBeInViewport();
+    const studio = page.locator(".purchase-cart-summary .purchase-link");
+    expect((await studio.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    for (const control of await page.locator(".purchase-stock").locator('input[name="qty"], button').all()) {
+      await control.scrollIntoViewIfNeeded();
+      await control.focus();
+      const [target, bar] = await Promise.all([control.boundingBox(), reserveBar.boundingBox()]);
+      expect(target!.y + target!.height).toBeLessThanOrEqual(bar!.y);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   const first = page.locator(".purchase-item").first();
   await first.getByRole("spinbutton").fill("2");
   const update = first.getByRole("button", { name: "Cập nhật" });
