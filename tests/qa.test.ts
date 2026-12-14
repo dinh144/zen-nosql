@@ -12,6 +12,19 @@ const answerFor = (selection: unknown, records = evidence) =>
 
 afterEach(() => vi.unstubAllEnvs());
 
+test("English and Vietnamese mouse questions require the same variant evidence", () => {
+  const mouse: Citation = { ...evidence[0], category: "mouse", attributes: { finish: "Than graphite", grip: "claw" } };
+  const ask = (question: string) => groundedAnswer({ indices: [0] }, [mouse], "mouse", question).citations;
+  expect(ask("Cho tôi xem giá và mã SKU của chuột trong kết quả tìm kiếm.")).toEqual([mouse]);
+  expect(ask("Show the prices and SKUs of mice in these results.")).toEqual([mouse]);
+  expect(ask("Which mice are in stock?")).toEqual([mouse]);
+  expect(ask("Which mice in these results support 300 kg?")).toEqual([]);
+  expect(ask("Show prices and SKUs of mice under 200000 VND")).toEqual([]);
+  expect(ask("Show mice SKU G43 in these results")).toEqual([]);
+  mouse.variants = [{ ...mouse.variants[0], available: 0 }];
+  expect(ask("Which mice are in stock?")).toEqual([]);
+});
+
 test("a desk depth cannot substantiate a width claim", () => {
   const desk: Citation = { ...evidence[0], category: "desk", attributes: { finish: "oak", depth: "80 cm" } };
   const ask = (question: string) => groundedAnswer({ indices: [0] }, [desk], "desk", question);

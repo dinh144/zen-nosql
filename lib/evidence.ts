@@ -2,7 +2,8 @@ import { client, inventory, products } from "./db.ts";
 import { holdUnits } from "./checkout.ts";
 import { sellerOrders } from "./reports.ts";
 import { ranking } from "./search.ts";
-import type { Slot } from "./model.ts";
+import { adc, embed } from "./embed.ts";
+import { labels, type Slot } from "./model.ts";
 
 export async function previewHold(sku: string) {
   return client.withSession(async (session) => {
@@ -21,7 +22,33 @@ export async function previewHold(sku: string) {
   });
 }
 
-type Hit = { sku: string; seller: string; details?: { details: { inputPipelineName: string; rank?: number }[] } };
+type Hit = { sku: string; details?: { details: { inputPipelineName: string; rank?: number }[] } };
+
+function rank(hit: Hit, name: string) {
+  const value = hit.details?.details?.find(d => d.inputPipelineName === name)?.rank;
+  return typeof value === "number" ? value : null;
+}
+
+export async function compareSearch() {
+  const slot: Slot = { category: "mouse", attributes: "graphite claw grip", uncertain: false, box: [0, 0, 1, 1] };
+  const query = slot.attributes + " " + labels[slot.category][1];
+  const run = async (vector?: number[]) => {
+    const rows = await products.aggregate<Hit & { name: string }>([
+      ...ranking(slot, vector, !!vector),
+      { $limit: 3 },
+      { $project: { _id: 0, name: 1, sku: { $first: "$variants.sku" },
+        ...(vector && { details: { $meta: "scoreDetails" } }) } },
+    ], { maxTimeMS: 6000 }).toArray();
+    return rows.map((hit, i) => ({
+      sku: hit.sku, name: hit.name, words: vector ? rank(hit, "words") : i + 1, visual: rank(hit, "visual"),
+    }));
+  };
+  const [keywords, hybrid] = await Promise.all([
+    run().catch(() => null),
+    adc().then(token => embed(query, token, "RETRIEVAL_QUERY")).then(run).catch(() => null),
+  ]);
+  return { query, keywords, hybrid, observedAt: new Date() };
+}
 
 async function retrieveEvidence() {
   const sample = await products.findOne({ "variants.sku": "G4" },
@@ -33,21 +60,14 @@ async function retrieveEvidence() {
   };
   const project = { _id: 0, sku: { $first: "$variants.sku" }, seller: 1 };
   if (sample.embedding) {
-    const pipeline = ranking(slot, sample.embedding);
-    const first = pipeline[0];
-    if ("$rankFusion" in first) {
-      const hit = await products.aggregate<Hit>([
-        { $rankFusion: { ...first.$rankFusion, scoreDetails: true } },
-        { $limit: 1 },
-        { $project: { ...project, details: { $meta: "scoreDetails" } } },
-      ], { maxTimeMS: 4000 }).next().catch(() => null);
-      if (hit) {
-        const rank = (name: string) => hit.details?.details?.find((d) => d.inputPipelineName === name)?.rank ?? null;
-        return { sku: hit.sku, seller: hit.seller, hybrid: true, words: rank("words"), visual: rank("visual") };
-      }
-    }
+    const hit = await products.aggregate<Hit & { seller: string }>([
+      ...ranking(slot, sample.embedding, true),
+      { $limit: 1 },
+      { $project: { ...project, details: { $meta: "scoreDetails" } } },
+    ], { maxTimeMS: 4000 }).next().catch(() => null);
+    if (hit) return { sku: hit.sku, seller: hit.seller, hybrid: true, words: rank(hit, "words"), visual: rank(hit, "visual") };
   }
-  const hit = await products.aggregate<Hit>([
+  const hit = await products.aggregate<Hit & { seller: string }>([
     ...ranking(slot), { $limit: 1 }, { $project: project },
   ], { maxTimeMS: 4000 }).next().catch(() => null);
   return hit && { sku: hit.sku, seller: hit.seller, hybrid: false, words: 1, visual: null };
