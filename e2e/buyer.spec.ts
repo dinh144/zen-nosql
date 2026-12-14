@@ -37,6 +37,10 @@ async function capture(page: Page, path: string, name: string) {
       await expect(page.locator("main.purchases")).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      const links = page.locator(".zen-links");
+      expect(await links.evaluate((nav) => nav.scrollWidth <= nav.clientWidth &&
+        new Set(Array.from(nav.children, (a) => a.getBoundingClientRect().top)).size === 1)).toBe(true);
+      await expect(page.getByRole("link", { name: "Giỏ hàng", exact: true })).toBeInViewport();
       const violations = (await new AxeBuilder({ page }).analyze()).violations;
       expect(violations.map((v) => [v.id, v.nodes[0]?.target])).toEqual([]);
       if (process.env.ZEN_BUYER_SHOTS) {
@@ -146,6 +150,8 @@ test("a buyer can reopen an older photo privately and return to the sample", asy
     })));
     await capture(page, "/scenes", "scenes");
     await expect(page.locator(".scene-card")).toHaveCount(2);
+    await expect(page.locator(".scene-card h2")).toHaveText(["Góc bàn · 1 món", "Góc bàn · 1 món"]);
+    await expect(page.locator(".scene-card li")).toHaveText(["Bàn phím", "Đèn bàn"]);
     await page.locator(".scene-card").last().press("Enter");
     await expect(page.locator(".studio-g-review textarea").first()).toHaveValue("Đèn màu cam");
     await expect(page.locator(".photo img[src^='/photos/']").first()).toHaveAttribute("src", "/photos/" + ids[1]);
