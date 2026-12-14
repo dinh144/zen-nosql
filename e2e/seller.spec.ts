@@ -71,6 +71,15 @@ test("catalogue and product links preserve a spaced Unicode SKU", async ({ page 
   await expect(page.getByText("4 in stock")).toBeVisible();
 });
 
+test("an empty inventory page links back to the first page", async ({ page }) => {
+  await visit(page, "/seller/inventory?page=3&lang=en&theme=light");
+  await expect(page.getByRole("heading", { name: "No products found." })).toBeVisible();
+  await page.getByRole("link", { name: "All products" }).press("Enter", { timeout: 5000 });
+  await expect(page.getByText("1 / 2")).toBeVisible();
+  await expect(page.locator("main.shop")).toHaveAttribute("data-theme", "light");
+  await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
+});
+
 test("shop owner can find a SKU and change only its available count", async ({ page }) => {
   await visit(page, "/seller/inventory");
   await page.setViewportSize({ width: 390, height: 844 });
