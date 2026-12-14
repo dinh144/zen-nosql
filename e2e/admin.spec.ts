@@ -35,6 +35,13 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await expect(page.locator(".market-days small").first()).toHaveText("24/02");
     await expect(page.getByRole("link", { name: "Refresh" })).toHaveAttribute("href", /end=2000-03-01/);
     await expect(page.getByText(/Index execution check only/)).toBeVisible();
+    await page.getByRole("button", { name: "Run last-unit race" }).click();
+    const race = page.locator(".market-race");
+    await expect(race).toContainText("Successful 1 · Conflicts 1");
+    await expect(race).toContainText("Available 1 → 0 · Reserved 0 → 1");
+    const sku = (await race.innerText()).match(/race-[a-f0-9-]{36}/)?.[0];
+    expect(sku).toBeTruthy();
+    expect(await client.db("goc").collection<{ _id: string }>("inventory").findOne({ _id: sku })).toBeNull();
     await page.getByRole("button", { name: "Compare live" }).click();
     await expect(page.locator(".market-rankings li")).toHaveCount(6, { timeout: 30000 });
     await expect(page.locator(".market-rankings")).toContainText(/Vector \d+/);
@@ -51,6 +58,9 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await expect(page.getByRole("button", { name: "Chạy lại" })).toBeFocused();
       await expect(evidence).toContainText("Trước → trong giao dịch → sau hoàn tác");
       await expect(page.getByText(/Quan sát lúc/)).toBeVisible();
+      await page.getByRole("button", { name: "Thử giữ đồng thời" }).click();
+      await expect(race).toContainText("Thành công 1 · Xung đột 1");
+      await expect(race).toContainText("Đã xóa mã thử");
       await page.getByRole("button", { name: "So sánh trực tiếp" }).click();
       await expect(page.locator(".market-rankings li")).toHaveCount(6, { timeout: 30000 });
       await expect(page.locator(".market-rankings")).toContainText(/Véc-tơ \d+/);

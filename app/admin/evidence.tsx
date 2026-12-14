@@ -2,13 +2,14 @@
 
 import { useActionState } from "react";
 import { Database } from "lucide-react";
-import { compare, inspect } from "./actions";
+import { compare, inspect, race } from "./actions";
 import { localTime } from "../order-states";
 
 export default function Evidence({ en }: { en: boolean }) {
   const t = (vi: string, english: string) => en ? english : vi;
   const [result, run, pending] = useActionState(inspect, undefined);
   const [comparison, search, searching] = useActionState(compare, undefined);
+  const [stock, compete, racing] = useActionState(race, undefined);
   const fallback = t("Chưa có dữ liệu", "Unavailable");
   return (
     <section className="market-proof dir-g-panel" id="mongodb-evidence" aria-labelledby="mongodb-evidence-title" tabIndex={-1}>
@@ -55,6 +56,26 @@ export default function Evidence({ en }: { en: boolean }) {
             </> : <p>{t("Không thể thử giữ hàng.", "Could not test the hold.")}</p>}
           </div>
         </div></>}
+      </div>
+      <div className="market-row market-compare">
+        <div>
+          <h3>{t("Hai lượt giữ, một sản phẩm", "Two reservations, one unit")}</h3>
+          <p>{t("Hai giao dịch đồng thời dùng cùng điều kiện kiểm tra kho như khi đặt hàng. Mã thử sẽ được xóa.",
+            "Two concurrent transactions use checkout’s stock check on a disposable SKU.")}</p>
+        </div>
+        <form action={compete} onSubmit={event => { if (racing) event.preventDefault(); }}>
+          <button className="dir-g-button" aria-disabled={racing}>
+            {racing ? t("Đang thử…", "Testing…") : t("Thử giữ đồng thời", "Run last-unit race")}
+          </button>
+        </form>
+      </div>
+      <div className="market-race" aria-live="polite">
+        {stock === null && <p>{t("Chưa xác minh được kết quả hoặc việc dọn kho thử.", "Could not verify the race or cleanup.")}</p>}
+        {stock && !racing && <>
+          <p><strong>{t(`Thành công ${stock.wins} · Xung đột ${stock.conflicts}`, `Successful ${stock.wins} · Conflicts ${stock.conflicts}`)}</strong></p>
+          <p>{t("Có thể bán", "Available")} 1 → {stock.available} · {t("Đang giữ", "Reserved")} 0 → {stock.held}</p>
+          <p>{t("Đã xóa mã thử", "Test SKU removed")} · {stock.sku}</p>
+        </>}
       </div>
       <div className="market-row market-compare">
         <div>

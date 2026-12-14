@@ -1,9 +1,31 @@
 import { client, inventory, products } from "./db.ts";
-import { holdUnits } from "./checkout.ts";
+import { Conflict, holdUnits } from "./checkout.ts";
 import { sellerOrders } from "./reports.ts";
 import { ranking } from "./search.ts";
 import { adc, embed } from "./embed.ts";
 import { labels, type Slot } from "./model.ts";
+
+// Exercise checkout's guarded write in independent transactions without publishing
+// a temporary product or adding artificial orders to the sales report.
+export async function lastUnitRace() {
+  const sku = "race-" + crypto.randomUUID();
+  await inventory.insertOne({ _id: sku, available: 1, held: 0 });
+  try {
+    const attempt = () => client.withSession(session =>
+      session.withTransaction(() => holdUnits(sku, 1, session)));
+    const results = await Promise.allSettled([attempt(), attempt()]);
+    for (const result of results) {
+      if (result.status === "rejected" && !(result.reason instanceof Conflict)) throw result.reason;
+    }
+    const stock = await inventory.findOne({ _id: sku });
+    if (!stock) throw Error("Missing race inventory");
+    const wins = results.filter(result => result.status === "fulfilled").length;
+    return { sku, wins, conflicts: results.length - wins, available: stock.available, held: stock.held };
+  } finally {
+    const cleanup = await inventory.deleteOne({ _id: sku });
+    if (cleanup.deletedCount !== 1) throw Error("Race inventory cleanup failed");
+  }
+}
 
 export async function previewHold(sku: string) {
   return client.withSession(async (session) => {
