@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import RouteFocus from "./route-focus";
 import "@fontsource-variable/lora";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
@@ -25,7 +27,7 @@ export const metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="vi">
-      <body>{children}</body>
+      <body>{children}<Suspense><RouteFocus /></Suspense></body>
     </html>
   );
 }

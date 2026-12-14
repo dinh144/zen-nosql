@@ -1,3 +1,4 @@
+import { pageTitle } from "../page-title";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { recentOrders } from "../../lib/purchases";
@@ -5,6 +6,10 @@ import { BuyerPage, StudioLink } from "../purchase";
 import { requireRole, preferences, type Preferences } from "../navigation";
 import { priceFormatter } from "../catalogue/display";
 import { localTime, stateNames } from "../order-states";
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+  return pageTitle(await searchParams, "Đơn hàng của tôi", "My orders");
+}
 
 export default async function Orders({ searchParams }: { searchParams: Promise<Preferences> }) {
   const params = await searchParams;

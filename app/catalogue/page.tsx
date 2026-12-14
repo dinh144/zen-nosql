@@ -1,3 +1,4 @@
+import { pageTitle } from "../page-title";
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,6 +13,10 @@ import { CatalogueHeader, type Filters } from "./header";
 import { attribute, priceFormatter } from "./display";
 import "../dir-g.css";
 import "./browse.css";
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+  return pageTitle(await searchParams, "Danh mục sản phẩm", "Product catalogue");
+}
 
 export default async function Catalogue({ searchParams }: { searchParams: Promise<Partial<Filters>> }) {
   await connection();

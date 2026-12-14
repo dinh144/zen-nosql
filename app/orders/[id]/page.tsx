@@ -1,3 +1,4 @@
+import { pageTitle } from "../../page-title";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { availability, receiptFor } from "../../../lib/purchases";
@@ -8,6 +9,13 @@ import { priceFormatter } from "../../catalogue/display";
 import { preferences, requireRole, type Preferences } from "../../navigation";
 import { BuyerPage, PurchaseLines } from "../../purchase";
 import { localTime, stateNames } from "../../order-states";
+
+export async function generateMetadata({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string }>;
+}) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  return pageTitle(query, "Đơn hàng #" + id.slice(0, 8), "Order #" + id.slice(0, 8));
+}
 
 export default async function Receipt({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<Preferences & { retry?: string }>;

@@ -72,10 +72,15 @@ test("product details compare exact SKUs and distinguish a price change from a s
   const sku = await card.locator(".browse-price small").innerText();
   await expect(card.locator(".browse-shop")).toContainText("Shop · ");
   await card.click();
+  await expect(page).toHaveURL(/\/products\//);
+  await expect(page.locator("main h1")).toBeFocused();
+  await expect(page).toHaveTitle("Product " + sku + " · zen");
   await expect(page.locator("article h2")).toContainText(sku);
   await expect(page.locator("main.dir-g")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Compare" }).press("Enter");
   await expect(page.locator(".offer-grid article")).toHaveCount(2);
+  await expect(page.getByRole("heading", { name: "Compare offers" })).toBeFocused();
+  await expect(page).toHaveTitle("Compare offers " + sku + " · zen");
   await page.getByRole("link", { name: "Light theme" }).click();
   await expect(page.locator(".offer-grid article")).toHaveCount(2);
   await page.goto("/products/G0?lang=en&theme=dark");
@@ -83,6 +88,8 @@ test("product details compare exact SKUs and distinguish a price change from a s
   await page.getByRole("combobox", { name: /SKU from this category/ }).fill("G100");
   await page.getByRole("button", { name: "Compare" }).click();
   await expect(page.locator(".offer-grid h2")).toHaveText([/ · G0$/, / · G100$/]);
+  await expect(page.getByRole("link", { name: "Use this item in Studio · G0", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Use this item in Studio · G100", exact: true })).toBeVisible();
   await expect(page.locator("main")).toHaveAttribute("lang", "en");
   await expect(page.locator("main")).toHaveAttribute("data-theme", "dark");
   await page.goto("/products/G50?with=G50-L&lang=en");
@@ -100,7 +107,7 @@ test("product details compare exact SKUs and distinguish a price change from a s
   }
   await page.goto("/products/G100?lang=en");
   const offerName = await page.getByRole("heading", { level: 1 }).innerText();
-  await page.getByRole("link", { name: "Use this item in Studio" }).click();
+  await page.getByRole("link", { name: "Use this item in Studio · G100" }).click();
   await expect(page).toHaveURL(/offer=G100/);
   await expect(page.locator(".product[data-pinned=true]")).toHaveCount(1);
   await expect(page.locator(".product[data-pinned=true] .name")).toContainText(offerName);

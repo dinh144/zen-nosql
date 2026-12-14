@@ -1,3 +1,4 @@
+import { pageTitle } from "../../page-title";
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,6 +14,15 @@ import { attribute, attributeLabels, priceFormatter } from "../../catalogue/disp
 import "../../dir-g.css";
 import "../../catalogue/browse.css";
 import "./product.css";
+
+export async function generateMetadata({ params, searchParams }: {
+  params: Promise<{ sku: string }>; searchParams: Promise<{ lang?: string; with?: string }>;
+}) {
+  const [{ sku }, query] = await Promise.all([params, searchParams]);
+  const code = typeof sku === "string" ? sku.slice(0, 64) : "";
+  const title = query.with ? ["So sánh sản phẩm", "Compare offers"] : ["Sản phẩm", "Product"];
+  return pageTitle(query, title[0] + " " + code, title[1] + " " + code);
+}
 
 export default async function ProductPage({ params, searchParams }: {
   params: Promise<{ sku: string }>;
@@ -89,6 +99,7 @@ export default async function ProductPage({ params, searchParams }: {
                   ))}
                 </dl>
                 {!!offer.available && categories.slice(0, 4).includes(category) && <Link className="offer-studio-link"
+                  aria-label={t("Phối món này trong Studio", "Use this item in Studio") + " · " + offer.sku}
                   href={{ pathname: "/", query: { lang: query.lang, theme: query.theme, offer: offer.sku } }}>
                   {t("Phối món này trong Studio", "Use this item in Studio")}
                 </Link>}

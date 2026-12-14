@@ -1,3 +1,4 @@
+import { pageTitle } from "../page-title";
 import { Navigation, requireRole } from "../navigation";
 import { RefreshCw } from "lucide-react";
 import { adminReport } from "../../lib/reports";
@@ -6,6 +7,10 @@ import { priceFormatter } from "../catalogue/display";
 import Evidence from "./evidence";
 import "../dir-g.css";
 import "./market.css";
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+  return pageTitle(await searchParams, "Tổng quan quản trị", "Marketplace overview");
+}
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ lang?: string; theme?: string }> }) {
   const params = await searchParams;

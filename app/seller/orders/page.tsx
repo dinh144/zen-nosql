@@ -1,3 +1,4 @@
+import { pageTitle } from "../../page-title";
 import { stateNames } from "../../order-states";
 import { ChevronDown } from "lucide-react";
 import { sellers } from "../../../lib/db";
@@ -5,6 +6,10 @@ import { totalPrice } from "../../../lib/match";
 import { labels } from "../../../lib/model";
 import { sellerOrders } from "../../../lib/reports";
 import { Shop, shopContext, type Params } from "../shop";
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+  return pageTitle(await searchParams, "Đơn của cửa hàng", "Shop orders");
+}
 
 export default async function Orders({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;

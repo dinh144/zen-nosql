@@ -1,3 +1,4 @@
+import { pageTitle } from "../../page-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, ChevronDown, Search } from "lucide-react";
@@ -5,6 +6,10 @@ import { sellerInventory } from "../../../lib/reports";
 import { labels, validSku } from "../../../lib/model";
 import { Shop, shopContext, type Params } from "../shop";
 import { Edit } from "./edit";
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+  return pageTitle(await searchParams, "Kho hàng", "Inventory");
+}
 
 export default async function Inventory({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
