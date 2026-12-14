@@ -32,7 +32,7 @@ import type { Account, Variant } from "../lib/model";
 const samplePins = [[15, 54], [49, 62], [85, 59], [48, 75]];
 
 const money = (value: number) =>
-  new Intl.NumberFormat("vi-VN").format(value) + " ₫";
+  new Intl.NumberFormat("vi-VN").format(value) + "\u00a0₫";
 export default function Workspace({
   account,
   report,
@@ -403,44 +403,42 @@ export default function Workspace({
       )}
     </Slider.Root>
   );
-  const products = items.map((item, i) => (
-    <div key={i} data-proposed={Boolean(preview && preview.next[i]?.sku !== preview.previous[i]?.sku)} className={"product product" + i} data-pinned={!!pins[i]} id={"offer-" + i} tabIndex={scene ? -1 : undefined}>
-      <motion.div
-        className="offer"
-        key={item.sku}
-        initial={{ opacity: 0, x: 18, scale: 0.95 }}
-        animate={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0 }}
-        transition={{ duration: 0.2 }}
-      >
-        <img src={item.image} alt="" />
-        <div className="name">
-          {scene && <span className="match-number">{i + 1}</span>}
-          {names[slots[i].category][lang]} {item.name}
-          {scene && <small>{t("Gợi ý thay thế", "Suggested replacement")}</small>}
+  const products = items.map((item, i) => {
+    const recentlyChanged = Boolean(appliedFrom && appliedFrom[i]?.sku !== item.sku);
+    return (
+      <div key={i} data-recently-changed={recentlyChanged} data-proposed={Boolean(preview && preview.next[i]?.sku !== preview.previous[i]?.sku)} className={"product product" + i} data-pinned={!!pins[i]} id={"offer-" + i} tabIndex={scene ? -1 : undefined}>
+        <div className="offer">
+          <img src={item.image} alt="" />
+          <div className="name">
+            {scene && <span className="match-number">{i + 1}</span>}
+            {names[slots[i].category][lang]} {item.name}
+            {scene && <small>{t("Gợi ý thay thế", "Suggested replacement")}</small>}
+          </div>
+          <b>{money(item.price)}</b>
+          {recentlyChanged && <span className="studio-g-recent">{t("Vừa đổi", "Just changed")}</span>}
         </div>
-        <b>{money(item.price)}</b>
-      </motion.div>
-      {inlineEdits && !pins[i] && (
-        <div className="set-edit-controls">
-          <button className="link" disabled={editBusy} onClick={() => requestSwap(i, "cheaper")}>
-            {t("Tìm món rẻ hơn", "Find a cheaper item")}
-          </button>
-          <button className="link" disabled={editBusy} onClick={() => requestSwap(i, "replace")} data-secondary>
-            {t("Chọn món khác", "Choose a different item")}
-          </button>
-        </div>
-      )}
-      <button
-        className="icon pin"
-        aria-pressed={!!pins[i]}
-        aria-label={pinText(i)}
-        disabled={!items.length && !pins[i]}
-        onClick={() => toggle(i)}
-      >
-        <Pin size={17} fill={pins[i] ? "currentColor" : "none"} />
-      </button>
-    </div>
-  ));
+        {inlineEdits && !pins[i] && (
+          <div className="set-edit-controls">
+            <button className="link" disabled={editBusy} onClick={() => requestSwap(i, "cheaper")}>
+              {t("Tìm món rẻ hơn", "Find a cheaper item")}
+            </button>
+            <button className="link" disabled={editBusy} onClick={() => requestSwap(i, "replace")} data-secondary>
+              {t("Chọn món khác", "Choose a different item")}
+            </button>
+          </div>
+        )}
+        <button
+          className="icon pin"
+          aria-pressed={!!pins[i]}
+          aria-label={pinText(i)}
+          disabled={!items.length && !pins[i]}
+          onClick={() => toggle(i)}
+        >
+          <Pin size={17} fill={pins[i] ? "currentColor" : "none"} />
+        </button>
+      </div>
+    );
+  });
   const checkout = (
     <div className="checkout dir-g-purchase">
       <div className="total" aria-live="polite">
@@ -594,7 +592,7 @@ export default function Workspace({
                 {busy ? t("Đang đọc…", "Reading…") : t("Tải ảnh", "Upload")}
               </button>
               </div>
-              <p aria-live="polite">
+              <p className="studio-g-photo-note" aria-live="polite">
                 {failed
                   ? t(
                       "Không đọc được ảnh. Thử ảnh bàn JPG, PNG hoặc WebP dưới 5 MB.",
@@ -605,7 +603,7 @@ export default function Workspace({
                         "Kiểm tra nhãn trước khi phối.",
                         "Review the labels before matching.",
                       )
-                    : hint}
+                    : null}
               </p>
               {scene && (
                 <button
@@ -651,17 +649,20 @@ export default function Workspace({
                 <>
                   <section className="studio-g-set dir-g-dock" aria-labelledby="studio-set-title">
                     <div className="dir-g-dock-top">
-                      <div className="boardTitle dir-g-panel-head">
-                        <h2 id="studio-set-title">{t("Bộ sản phẩm", "Your set")}</h2>
-                        {scene && (
-                          <button className="link" onClick={() => { invalidatePreview(); setEditing(true); }}>
-                            {t("Sửa nhãn", "Edit labels")}
-                          </button>
-                        )}
-                        <span>
-                          <Pin size={14} />
-                          {pins.filter(Boolean).length} {t("đã ghim", "pinned")}
-                        </span>
+                      <div className="studio-g-set-heading">
+                        <div className="boardTitle dir-g-panel-head">
+                          <h2 id="studio-set-title">{t("Bộ sản phẩm", "Your set")}</h2>
+                          {scene && (
+                            <button className="link" onClick={() => { invalidatePreview(); setEditing(true); }}>
+                              {t("Sửa nhãn", "Edit labels")}
+                            </button>
+                          )}
+                          <span>
+                            <Pin size={14} />
+                            {pins.filter(Boolean).length} {t("đã ghim", "pinned")}
+                          </span>
+                        </div>
+                        <p className="studio-g-hint">{hint}</p>
                       </div>
                       {slider}
                     </div>
@@ -758,7 +759,7 @@ export default function Workspace({
                         </motion.div>
                       )}
                       {edited?.slots === slots && edited.pins === pins && edited.budget === budget && edited.undo && (
-                        <button className="link" onClick={() => {
+                        <button type="button" className="studio-g-undo" onClick={() => {
                           const previous = edited.undo;
                           if (!previous) return;
                           setSlots(previous.slots);

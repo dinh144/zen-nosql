@@ -310,3 +310,81 @@
   .studio-g > header .tools button { width: 32px; min-width: 32px; }
   .studio-g > header .brand { font-size: 22px; }
 }
+
+.studio-g .studio-g-photo-note:empty { display: none; }
+.studio-g .studio-g-set-heading { min-width: 0; }
+.studio-g .studio-g-hint { margin-top: 5px; font-size: 12px; }
+.app.studio-g .board .product[data-recently-changed=true] { border-color: var(--g-accent); }
+.studio-g .studio-g-recent {
+  grid-column: 2;
+  justify-self: start;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--g-accent);
+  color: var(--g-on-accent);
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.studio-g .studio-g-assistant .zen-status { overflow-wrap: normal; }
+.studio-g .studio-g-undo {
+  margin-top: 8px;
+  padding: 7px 15px;
+  border: 1px solid var(--g-line);
+  border-radius: 99px;
+  color: var(--g-ink);
+  background: var(--g-surface);
+  font-weight: 750;
+}
+.studio-g .studio-g-undo:hover { background: var(--g-raised); }
+
+@media (min-width: 901px) {
+  .app.studio-g .photo:not(.uploaded) .tag2 { top: 64%; }
+  .app.studio-g .photo:not(.uploaded) .tag3 { top: 66%; }
+  .app.studio-g .board .studio-g-assistant { max-height: 44svh; }
+  .studio-g .studio-g-assistant .set-edit-request {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  .studio-g .studio-g-assistant .set-edit-request label { grid-column: 1 / -1; }
+}
+
+@media (max-width: 900px) {
+  .app.studio-g .studio .photo:not(.uploaded) {
+    --photo-actions-height: 56px;
+    min-height: calc(clamp(320px, 85vw, 480px) + var(--photo-actions-height));
+  }
+  .studio-g .photo:not(.uploaded) .desk { height: calc(100% - var(--photo-actions-height)); }
+  .studio-g .photo:not(.uploaded)::after { bottom: var(--photo-actions-height); }
+  .app.studio-g .studio:not(:has(.source)) .intro { position: relative; align-self: stretch; }
+  .studio-g .studio:not(:has(.source)) .studio-g-photo-actions {
+    position: absolute;
+    left: var(--g-edge);
+    bottom: 7px;
+    margin: 0;
+  }
+  .studio-g .studio:not(:has(.source)) .studio-g-photo-actions button { font-size: 12px; }
+  .app.studio-g .photo:not(.uploaded) .photoTools { inset: auto var(--g-edge) 7px auto; }
+  .app.studio-g .photo:not(.uploaded) .dir-g-marker {
+    left: clamp(22px, calc(50% + 115% * var(--marker-x)), calc(100% - 22px));
+    top: calc((100% - var(--photo-actions-height)) * (1 - var(--marker-bottom)));
+    margin: 0;
+  }
+  .studio-g .photoTools span { gap: 5px; padding-inline: 9px; font-size: 11px; }
+  .studio-g .photoTools span > svg { display: none; }
+  .app.studio-g .uploaded .photoTools { position: static; justify-self: end; margin: 6px var(--g-edge); }
+  .studio-g .studio-g-set { margin-top: 0; }
+  .app.studio-g .board .products {
+    grid-auto-columns: calc((100% - 8px) / 2);
+    gap: 8px;
+    padding-inline: 0;
+    scroll-snap-type: x mandatory;
+  }
+  .app.studio-g .board .offer {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-end: 0;
+  }
+  .app.studio-g .board .offer img { grid-row: auto; }
+  .studio-g .studio-g-recent { grid-column: 1; }
+}
