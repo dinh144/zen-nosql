@@ -49,3 +49,25 @@
 .offer-studio-link { display: inline-grid; align-content: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .offer-grid:has(article + article) { align-items: stretch; }
 .offer-grid:has(article + article) article { display: grid; grid-template-rows: auto 1fr; }
+
+.dir-g .browse-secondary-signin {
+  min-height: 44px; padding-inline: 12px; color: var(--g-muted);
+  text-decoration: underline; text-underline-offset: 4px;
+}
+.offer-actions:empty { display: none; }
+.dir-g .offer-studio-link {
+  min-height: 44px; color: var(--g-on-accent); text-align: center; white-space: normal;
+  padding-inline: 10px; text-decoration: none;
+}
+.offer-grid article:only-child > .offer-actions { grid-column: 2; }
+.offer-grid:has(article + article) article {
+  grid-row: span 8; grid-template-rows: subgrid; row-gap: 0;
+}
+.offer-grid:has(article + article) article > div:not(.offer-actions) { display: contents; }
+.offer-grid:has(article + article) dl {
+  display: grid; grid-row: span 4; grid-template-rows: subgrid; margin-block: 10px 12px;
+}
+.offer-grid:has(article + article) .offer-studio-link { width: 100%; }
+@media (max-width: 720px) {
+  .offer-grid article:only-child > .offer-actions { grid-column: 1; }
+}
