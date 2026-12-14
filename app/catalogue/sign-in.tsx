@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "../../components/ui/button";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { signIn } from "../actions";
 import type { Filters } from "./header";
 
@@ -18,14 +18,20 @@ export default function CatalogueSignIn({ lang, theme, secondary = false }: Filt
     }
     // Setting the session cookie refreshes the current catalogue or comparison.
     if (account.role !== "buyer") location.assign("/?" + new URLSearchParams({ lang, theme }));
-    else requestAnimationFrame(() => {
+  }, undefined);
+
+  useEffect(() => {
+    const popup = dialog.current;
+    return () => {
+      // A buyer session removes both the dialog and its trigger during refresh.
+      if (!popup?.open) return;
       const heading = document.querySelector<HTMLElement>("main h1");
       if (heading && !document.querySelector("dialog[open]")) {
         heading.tabIndex = -1;
         heading.focus();
       }
-    });
-  }, undefined);
+    };
+  }, []);
   return (
     <>
       <Button variant="zen" type="button" className={secondary ? "browse-secondary-signin" : "dir-g-button"} onClick={(event) => {
