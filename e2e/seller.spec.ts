@@ -10,6 +10,7 @@ const ids = Array.from({ length: 11 }, (_, i) => id + "-" + String(i).padStart(2
 const skus = ids.map((_, i) => i ? sku + "-" + i : sku);
 
 test.beforeAll(async () => {
+  await client.connect();
   await users.insertOne({
     _id: id, email: id + "@example.test", role: "seller",
     session: createHash("sha256").update(token).digest("hex"),
@@ -60,6 +61,8 @@ async function checkViews(page: Page, screen: string) {
 
 test("shop owner can find a SKU and change only its available count", async ({ page }) => {
   await visit(page, "/seller/inventory");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".shop-pages svg").first()).toBeVisible();
   await page.getByRole("link", { name: "Trang sau" }).click();
   await expect(page.getByText("2 / 2")).toBeVisible();
   await page.getByRole("textbox").fill(sku);
