@@ -51,6 +51,22 @@ async function capture(page: Page, path: string, name: string) {
   }
 }
 
+test("Studio shows the portrait for a legacy cart without rewriting the quote", async ({ page }) => {
+  const lamp = (await db.collection<Product>("products").findOne({ _id: "P0" }))!;
+  const line = { ...lamp.variants[0], qty: 1, name: lamp.name, category: lamp.category, seller: lamp.seller, image: "/item-0.webp" };
+  const cart = { _id: buyer, revision: crypto.randomUUID(), lines: [line] };
+  await carts.insertOne(cart);
+  try {
+    await login(page);
+    await page.reload();
+    await page.getByRole("button", { name: "Giỏ hàng", exact: true }).click();
+    await expect(page.locator(".cart-dialog .line img")).toHaveAttribute("src", "/portraits/v1/lamp-tangerine-dome.webp");
+    expect(await carts.findOne({ _id: buyer })).toEqual(cart);
+  } finally {
+    await carts.deleteOne({ _id: buyer });
+  }
+});
+
 test("buyer cart is private, priced by shop and stable on refresh", async ({ page }) => {
   await page.goto("/cart");
   await expect(page).toHaveURL(/\/$/);
