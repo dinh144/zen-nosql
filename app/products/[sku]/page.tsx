@@ -1,10 +1,11 @@
-import { Button } from "../../../components/ui/button";
+import { ProductDetailOne } from "@/components/commercn/product-details/product-detail-01";
+import { Alert } from "@/components/ui/alert";
+import { Compare } from "./compare";
 import { preferences } from "../../navigation";
 import { Scene } from "../../theme";
 import { pageTitle } from "../../page-title";
 import { connection } from "next/server";
 import Link from "next/link";
-import Form from "next/form";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { qaEnabled } from "../../../lib/assistant/qa-contract";
@@ -75,20 +76,22 @@ export default async function ProductPage({ params, searchParams }: {
         <div className="offer-heading">
           <h1>{second ? t("So sánh sản phẩm", "Compare offers") : first.name}</h1>
         </div>
-        {second && <div className="offer-delta">
+        {second && <Alert role="status" className="offer-delta border-0 text-[inherit]">
           <strong>{delta === 0 ? t("Cùng giá", "Same price") : t(second.sku + (delta > 0 ? " đắt hơn " : " rẻ hơn ") + money(Math.abs(delta)),
             second.sku + " costs " + money(Math.abs(delta)) + (delta > 0 ? " more" : " less"))}</strong>
           {sameSpecs && <span>{t("Không có khác biệt về thông số được ghi nhận.", "The listed specifications are identical.")}</span>}
           <Link href={{ pathname: path, query }}>{t("Dừng so sánh", "Stop comparing")}</Link>
-        </div>}
+        </Alert>}
         <p className="browse-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
         <div className="offer-grid">
           {offers.map((offer) => (
-            <article key={offer.sku} className="dir-g-panel">
-              <img src={offer.image} alt="" />
-              <div>
-                <h2>{second ? offer.name + " · " : ""}{offer.sku}</h2>
-                <strong>{money(offer.price)}</strong>
+            <ProductDetailOne key={offer.sku}
+              productData={{ image: offer.image, name: (second ? offer.name + " · " : "") + offer.sku, price: money(offer.price) }}
+              studio={offer.available && categories.slice(0, 4).includes(category) ? {
+                label: t("Phối trong Studio · ", "Use this item in Studio · ") + offer.sku,
+                href: { pathname: "/", query: { lang: query.lang, theme: query.theme, offer: offer.sku } },
+                title: t("Phối trong Studio", "Use in Studio"),
+              } : undefined}>
                 <dl>
                   <div><dt>{t("Cửa hàng", "Shop")}</dt><dd>{offer.shop ?? t("Chưa rõ", "Unknown")}</dd></div>
                   <div data-different={second && first.available !== second.available}><dt>{t("Có thể mua", "Available")}</dt>
@@ -102,29 +105,14 @@ export default async function ProductPage({ params, searchParams }: {
                     </div>
                   ))}
                 </dl>
-              </div>
-              <div className="offer-actions">
-                {!!offer.available && categories.slice(0, 4).includes(category) && <Link className="dir-g-button offer-studio-link"
-                  aria-label={t("Phối trong Studio · ", "Use this item in Studio · ") + offer.sku}
-                  href={{ pathname: "/", query: { lang: query.lang, theme: query.theme, offer: offer.sku } }}>
-                  {t("Phối trong Studio", "Use in Studio")}
-                </Link>}
-              </div>
-            </article>
+            </ProductDetailOne>
           ))}
         </div>
         <div className="offer-heading offer-comparison-form">
-          {choices.size > 0 && <Form action={path}>
-            <input type="hidden" name="lang" value={query.lang} />
-            <input type="hidden" name="theme" value={query.theme} />
-            <label htmlFor="peer">{t("Chọn hoặc nhập mã cùng loại", "Choose or enter a SKU from this category")}</label>
-            <input type="text" name="with" id="peer" list="peers" required maxLength={128}
-              defaultValue={peer ?? choices.keys().next().value} />
-            <datalist id="peers">
-              {[...choices].map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-            </datalist>
-            <Button variant="zen" type="submit" className="dir-g-button">{t("So sánh", "Compare")}</Button>
-          </Form>}
+          {choices.size > 0 && <Compare path={path} sku={sku} lang={query.lang} theme={query.theme}
+            peer={peer ?? choices.keys().next().value!}>
+            {[...choices].map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+          </Compare>}
         </div>
         {second && first.image === second.image && <p className="browse-note">{t("Hai mã dùng chung ảnh minh họa.", "Both offers use the same sample image.")}</p>}
         <p className="browse-note">{t(

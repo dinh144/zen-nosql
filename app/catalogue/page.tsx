@@ -3,9 +3,9 @@ import { preferences } from "../navigation";
 import { Scene } from "../theme";
 import { pageTitle } from "../page-title";
 import { connection } from "next/server";
-import Link from "next/link";
+import { ProductCardOne } from "@/components/commercn/product-cards/product-card-01";
 import { notFound } from "next/navigation";
-import { ArrowUpRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { qaEnabled } from "../../lib/assistant/qa-contract";
 import { current } from "../../lib/auth";
 import { shopCards, validCategory } from "../../lib/catalogue";
@@ -64,30 +64,36 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
           </div>
           <CategoryTabs label={t("Loại sản phẩm", "Product categories")}>
             {categories.map((item) => (
-              <a key={item} aria-current={item === category ? "page" : undefined}
-                href={"/catalogue?" + new URLSearchParams({ ...query, category: item }) + "#browse"}>
+              <Button key={item} variant="zen" nativeButton={false} render={
+                <a role="link" aria-current={item === category ? "page" : undefined}
+                  href={"/catalogue?" + new URLSearchParams({ ...query, category: item }) + "#browse"} />
+              }>
                 {labels[item][vi ? 0 : 1]}
-              </a>
+              </Button>
             ))}
           </CategoryTabs>
-          {account?.role === "buyer" && <a className="dir-g-button browse-question-link" href="#catalogue-question">
+          {account?.role === "buyer" && <Button variant="zen" nativeButton={false} render={<a role="link" className="dir-g-button browse-question-link" href="#catalogue-question" />}>
             {t("Hỏi về loại sản phẩm này", "Ask about this category")}
-          </a>}
+          </Button>}
           {!products.length && <p>{t("Chưa có sản phẩm. Hãy chọn loại khác.", "No products yet. Try a different category.")}</p>}
           <div className="browse-grid">
             {cards.map((product) => {
               const { offer } = product;
               return (
-                <Link className="dir-g-panel browse-card" key={offer.sku} prefetch={false}
-                  href={{ pathname: "/products/" + encodeURIComponent(offer.sku), query }}>
-                  <img src={product.images[0]} alt="" />
-                  <span className="browse-heading"><strong>{product.title}</strong><ArrowUpRight aria-hidden="true" /></span>
-                  <small className="browse-shop">{t("Cửa hàng", "Shop")} · {product.shop ?? t("Chưa rõ", "Unknown")}</small>
-                  <span className="browse-spec">{product.finish} · {product.specification}</span>
-                  <span className="browse-price"><b>{product.fromPrice && t("Từ ", "From ")}{money(offer.price)}</b><small>{offer.sku}</small></span>
-                  {product.availability === "out-of-stock" && <Badge variant="inline" className="browse-stock">{t("Hết hàng", "Out of stock")}</Badge>}
-                  {product.availability === "unknown" && <Badge variant="inline" className="browse-stock" data-unknown>{t("Chưa rõ tồn kho", "Stock unknown")}</Badge>}
-                </Link>
+                <ProductCardOne key={offer.sku}
+                  href={{ pathname: "/products/" + encodeURIComponent(offer.sku), query }}
+                  productData={{
+                    name: product.title, image: product.images[0], sku: offer.sku,
+                    shop: t("Cửa hàng", "Shop") + " · " + (product.shop ?? t("Chưa rõ", "Unknown")),
+                    description: product.finish + " · " + product.specification,
+                    price: (product.fromPrice ? t("Từ ", "From ") : "") + money(offer.price),
+                  }}
+                  stock={product.availability === "out-of-stock"
+                    ? <Badge variant="inline" className="browse-stock">{t("Hết hàng", "Out of stock")}</Badge>
+                    : product.availability === "unknown"
+                      ? <Badge variant="inline" className="browse-stock" data-unknown>{t("Chưa rõ tồn kho", "Stock unknown")}</Badge>
+                      : null}
+                />
               );
             })}
           </div>
