@@ -208,13 +208,17 @@ for (const role of ["seller", "admin"] as const) {
         }
         await page.context().clearCookies({ name: "sidebar_state" });
         await page.setViewportSize({ width: 1440, height: 900 });
+        if (theme === "dark") {
+          await page.emulateMedia({ forcedColors: "active", colorScheme: "light", reducedMotion: "reduce" });
+          await page.goto(route);
+          await expect(page.getByRole("group", { name: "Preferences", exact: true })).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+          const { violations } = await new AxeBuilder({ page }).analyze();
+          expect(violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
+          await page.emulateMedia({ forcedColors: "none", colorScheme: "light", reducedMotion: "no-preference" });
+        }
         await page.goto(route);
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
-        if (theme === "dark") {
-          await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
-          expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
-          await page.emulateMedia({ forcedColors: "none", colorScheme: "light" });
-        }
         if (role === "seller") {
           await page.getByRole("textbox", { name: "SKU" }).press("Control+b");
           await expect(toggle).toHaveAttribute("aria-expanded", "true");
