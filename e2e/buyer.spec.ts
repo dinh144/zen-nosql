@@ -182,3 +182,56 @@ test("a buyer can reopen an older photo privately and return to the sample", asy
     await Promise.all(ids.map((id) => unlink(".photos/" + id).catch(() => undefined)));
   }
 });
+
+test("a buyer can remove a mistaken label and rematch with one keyboard action", async ({ page }) => {
+  test.setTimeout(60000);
+  const { mkdir, writeFile, unlink } = await import("node:fs/promises");
+  const sharp = (await import("sharp")).default;
+  const scenes = db.collection<import("../lib/model").Scene>("scenes");
+  const id = crypto.randomUUID();
+  const slots = [
+    { category: "lamp" as const, attributes: "Đèn màu cam", box: [0, 0.2, 0.18, 0.6], uncertain: false },
+    { category: "stand" as const, attributes: "Giá đỡ điện thoại", box: [0.35, 0.45, 0.5, 0.6], uncertain: true },
+    { category: "keyboard" as const, attributes: "Bàn phím trắng", box: [0.33, 0.7, 0.63, 0.9], uncertain: false },
+  ];
+  await mkdir(".photos", { recursive: true });
+  await writeFile(".photos/" + id, await sharp("public/desk.webp").resize(1000).jpeg().toBuffer(), { flag: "wx" });
+  try {
+    await scenes.insertOne({ _id: id, buyer, created: new Date(), slots });
+    await login(page);
+    await page.goto("/?scene=" + id + "&theme=light");
+    const editor = page.locator(".studio-g-review");
+    const remove = editor.getByRole("button", { name: "Bỏ món 2 · Kệ màn hình" });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await expect(remove).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+      if (process.env.ZEN_LABEL_SHOTS) await page.screenshot({
+        path: process.env.ZEN_LABEL_SHOTS + "/remove-" + width + ".png", fullPage: true, animations: "disabled",
+      });
+    }
+    await editor.getByRole("textbox").fill("Đèn cam");
+    await remove.press("Enter");
+    await expect(page.locator(".products .product")).toHaveCount(2, { timeout: 20000 });
+    await expect(page.locator(".photo .tag")).toHaveCount(2);
+    await expect(page.locator("#offer-0")).toBeFocused();
+    await expect(page.locator(".products")).not.toContainText("Kệ màn hình");
+    expect((await scenes.findOne({ _id: id }))?.slots).toEqual([{ ...slots[0], attributes: "Đèn cam" }, slots[2]]);
+    await page.goto("/?scene=" + id + "&lang=en");
+    await editor.getByRole("button", { name: "Remove item 1 · Lamp" }).click();
+    await expect(page.locator(".products .product")).toHaveCount(1, { timeout: 20000 });
+    await page.getByRole("button", { name: "Edit labels" }).click();
+    await editor.getByRole("button", { name: "Remove item 1 · Keyboard" }).press("Space");
+    await expect(page.locator(".photo .tag")).toHaveCount(0);
+    await expect(page.locator("[data-zen-buy-set]")).toBeDisabled();
+    expect((await scenes.findOne({ _id: id }))?.slots).toEqual([]);
+    await page.reload();
+    await expect(editor.getByText("No labels left on this photo")).toBeVisible();
+  } finally {
+    await scenes.deleteOne({ _id: id, buyer });
+    await unlink(".photos/" + id);
+    await db.collection("aiUsage").deleteMany({ buyer, operation: "correction" });
+  }
+});
