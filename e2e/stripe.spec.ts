@@ -89,6 +89,7 @@ for (const [title, number] of [
 
     if (number.startsWith("4242")) {
       await expect(page.getByRole("status").filter({ hasText: "Đã thanh toán đơn hàng" })).toBeVisible({ timeout: 35_000 });
+      expect(new URL(page.url()).pathname).toBe("/orders/" + order!._id);
       expect((await orders.findOne({ _id: order!._id }))?.state).toBe("paid");
       if (!forwarded) await deliver(page.request, "checkout.session.completed", order!.stripeSession!);
     } else {

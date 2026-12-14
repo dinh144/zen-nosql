@@ -7,15 +7,12 @@ import { labels, type Cart, type Variant, type Order } from "../lib/model";
 import { totalPrice } from "../lib/match";
 import { holdDuration } from "../lib/hold-duration";
 const money = (n: number) => n.toLocaleString("vi-VN") + "\u00a0₫";
-export const stateNames = {
-  held: ["Đã giữ hàng", "Reserved"],
-  cancelled: ["Đã hủy", "Cancelled"],
-  expired: ["Hết hạn giữ hàng", "Reservation expired"],
-  paid: ["Đã thanh toán", "Paid"],
-  shipped: ["Đã gửi hàng", "Shipped"],
-};
+import Link from "next/link";
+import { stateNames } from "./order-states";
+export { stateNames };
 export default function Bag({
   lang,
+  dark,
   items,
   currentTotal,
   currentCount,
@@ -27,6 +24,7 @@ export default function Bag({
   onPending,
 }: {
   lang: number;
+  dark?: boolean;
   items: Variant[] | null;
   currentTotal: number;
   currentCount: number;
@@ -38,6 +36,7 @@ export default function Bag({
   onPending: (pending: boolean) => void;
 }) {
   const t = (vi: string, en: string) => (lang ? en : vi);
+  const query = { lang: t("vi", "en"), theme: dark ? "dark" : "light" };
   const [data, setData] = useState<Cart | Order | null>(null);
   const [history, setHistory] = useState<Order[]>([]);
   const [pending, run] = useTransition();
@@ -67,7 +66,7 @@ export default function Bag({
   function checkout(id: string) {
     run(async () => {
       try {
-        const result = await confirm(id);
+        const result = await confirm(id, query);
         if (result?.url) {
           location.assign(result.url);
           return;
@@ -214,6 +213,9 @@ export default function Bag({
           </>}
         </div>
       )}
+      {!pending && <Link className="link" prefetch={false} href={{
+        pathname: data && "state" in data ? "/orders/" + data._id : "/cart", query,
+      }}>{data && "state" in data ? t("Xem chi tiết đơn hàng", "View order details") : t("Mở giỏ hàng", "Open cart")}</Link>}
       {history.length > 0 && (
         <>
           <h3>{t("Đơn gần đây", "Recent orders")}</h3>
