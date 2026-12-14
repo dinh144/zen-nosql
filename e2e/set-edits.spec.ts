@@ -16,7 +16,7 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
   const pinned = page.locator(".product[data-pinned=true] .name");
   const fixedName = await pinned.innerText();
   await cheaper.first().click();
-  await expect(page.getByRole("status").filter({ hasText: "Zen tìm được một món thay thế." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "zen đã tìm được món thay thế." })).toBeVisible();
   await expect(total).toHaveText(before);
   await page.getByRole("button", { name: "Áp dụng thay đổi" }).click();
   await expect(total).not.toHaveText(before);
@@ -46,14 +46,14 @@ test("a round trip on the slider cannot restore a superseded swap", async ({ pag
   await slider.press("ArrowRight");
   await expect(total).toHaveText(original);
   await expect(page.getByRole("button", { name: "Hoàn tác" })).toHaveCount(0);
-  await expect(page.locator(".studio-budget-feedback")).toContainText("Đổi ngân sách, giữ nguyên bộ");
+  await expect(page.locator(".studio-budget-feedback")).toContainText("Đã đổi ngân sách, các món vẫn giữ nguyên");
 });
 
 test("keyboard focus follows the suggested swap through apply and undo", async ({ page }) => {
   test.skip(process.env.ZEN_INLINE_EDITS !== "1", "Inline edits disabled");
   await page.goto("/");
   await page.getByRole("slider").press("End");
-  await page.getByRole("button", { name: "Kiểm tra phương án" }).press("Enter");
+  await page.getByRole("button", { name: "Xem trước thay đổi" }).press("Enter");
   const apply = page.getByRole("button", { name: "Áp dụng thay đổi" });
   await expect(apply).toBeFocused();
   await page.keyboard.press("Enter");
@@ -66,7 +66,7 @@ test("keyboard focus follows the suggested swap through apply and undo", async (
 test("text edits obey the flag and a five-item proposal can be applied, pinned and undone", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const signIn = page.getByRole("button", { name: "Đăng nhập để nhờ Zen chỉnh bộ" });
+  const signIn = page.getByRole("button", { name: "Đăng nhập để nhờ zen chỉnh bộ sản phẩm" });
   if (process.env.ZEN_TEXT_EDITS !== "1") {
     await expect(signIn).toHaveCount(0);
     return;
@@ -75,7 +75,7 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
   await page.locator("[name=email]").fill(crypto.randomUUID() + "@example.test");
   await page.locator("[name=password]").fill(crypto.randomUUID());
   await page.locator("[value=register]").click();
-  const request = page.getByLabel("Nhờ Zen chỉnh bộ sản phẩm");
+  const request = page.getByRole("textbox", { name: "Nhờ zen chỉnh bộ sản phẩm", exact: true });
   await request.fill("Thêm một cây cảnh vào bộ sản phẩm và đặt ngân sách là 5 triệu đồng.");
   const slider = page.getByRole("slider");
   await expect(slider).toHaveAttribute("aria-valuenow", "4000000");

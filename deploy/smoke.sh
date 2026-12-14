@@ -38,7 +38,7 @@ try {
   await page.getByRole('slider').press('End', { timeout: 15000 });
   for (const [flag, control] of [
     ['ZEN_INLINE_EDITS', page.locator('.product .set-edit-controls button').first()],
-    ['ZEN_TEXT_EDITS', page.getByRole('button', { name: /^(Đăng nhập để nhờ Zen chỉnh bộ|Sign in to ask Zen to edit)$/ })],
+    ['ZEN_TEXT_EDITS', page.getByRole('button', { name: /^(Đăng nhập để nhờ zen chỉnh bộ sản phẩm|Sign in to ask zen to adjust your set)$/ })],
     ['ZEN_CATALOGUE_QA', page.locator('a[href^="/catalogue"]')],
   ]) {
     if (process.env[flag] === '1') await expect(control).toBeVisible();

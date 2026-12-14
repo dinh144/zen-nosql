@@ -9,6 +9,12 @@ test("phone shoppers can review the savings and see every item before adding the
   await expect(suggestion).toContainText("Tiết kiệm 540.000");
   await expect(suggestion).toContainText("Tổng mới 3.180.000");
   await expect(page.locator(".checkout .total")).toContainText("3.720.000");
+  const checkout = await page.locator(".checkout").boundingBox();
+  const prices = await page.locator(".products .offer b").all();
+  for (const price of prices.slice(0, 2)) {
+    const box = await price.boundingBox();
+    expect(box!.y + box!.height).toBeLessThan(Math.min(checkout!.y, 844));
+  }
   await expect(page.getByText("1–2 / 4")).toBeVisible();
   await page.getByRole("button", { name: "Món tiếp theo" }).click();
   await expect(page.getByText("3–4 / 4")).toBeVisible();
@@ -63,10 +69,10 @@ test("buy pinned set, reserve and release without Stripe", async ({ page }) => {
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");
   const emptyCart = page.getByRole("dialog", { name: "Giỏ hàng" });
-  await expect(emptyCart).toContainText("Tổng bộ đang phối");
+  await expect(emptyCart).toContainText("Tổng tiền các món đã chọn");
   await emptyCart.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
-  await expect(page.getByText(/Giữ nguyên giá và tồn kho trong 45 phút/)).toBeVisible();
-  await page.getByRole("button", { name: "Đặt giữ hàng" }).click();
+  await expect(page.getByText(/Giữ hàng trong 45 phút với giá này/)).toBeVisible();
+  await page.getByRole("button", { name: "Giữ hàng ngay" }).click();
   await expect(
     page.getByRole("heading", { name: "Đã giữ hàng" }),
   ).toBeVisible();
@@ -121,7 +127,7 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   ).toEqual([]);
   await page.locator("fieldset textarea").first().fill("orange dome");
   await page.getByRole("button", { name: "Lưu và phối" }).click();
-  await expect(page.getByText("Gợi ý dựa trên mô tả và độ tương đồng")).toBeVisible({
+  await expect(page.getByText("Gợi ý dựa trên từ khóa và ý nghĩa của mô tả")).toBeVisible({
     timeout: 30000,
   });
   await page.locator(".pin").first().click();
@@ -138,7 +144,7 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   await page.waitForTimeout(350);
   await page.screenshot({ path: "test-results/core.png", fullPage: true });
   await page.getByText("Thêm cả bộ vào giỏ").click();
-  await page.getByText("Đặt giữ hàng").click();
+  await page.getByText("Giữ hàng ngay").click();
   await expect(page.getByText("Đã giữ hàng")).toBeVisible();
   await page.screenshot({ path: "test-results/reserved.png", fullPage: true });
   await page.getByRole("button", { name: "Hủy đơn" }).click();

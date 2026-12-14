@@ -9,8 +9,8 @@ import { ZenMark } from "../zen-mark";
 
 const attributeLabels: Record<string, [string, string]> = {
   finish: ["Bề mặt", "Finish"], shade: ["Chụp đèn", "Shade"], width: ["Chiều rộng", "Width"], fit: ["Kiểu đeo", "Fit"],
-  layout: ["Bố cục", "Layout"], grip: ["Kiểu cầm", "Grip"], back: ["Tựa lưng", "Backrest"], depth: ["Chiều sâu", "Depth"],
-  tiers: ["Số tầng", "Tiers"], species: ["Loài", "Species"], surface: ["Chất liệu bề mặt", "Surface material"],
+  layout: ["Bố cục phím", "Keyboard layout"], grip: ["Kiểu cầm", "Grip"], back: ["Tựa lưng", "Backrest"], depth: ["Chiều sâu", "Depth"],
+  tiers: ["Số tầng", "Tiers"], species: ["Loại cây", "Species"], surface: ["Chất liệu bề mặt", "Surface material"],
 };
 type Result = { answer: string; citations: Citation[]; hybrid: boolean };
 
@@ -26,12 +26,13 @@ export default function CatalogueQuestion({ locale }: { locale: "vi" | "en" }) {
   const citations = result?.citations ?? [];
   const offers = citations.flatMap((item, index) => item.variants.map((variant) => ({ item, index, variant })));
   if (priceQuestion) offers.sort((a, b) => a.variant.price - b.variant.price);
+  const bySeller = Map.groupBy(offers, ({ item }) => item.seller);
   const sharedImages = new Set(citations.flatMap(({ image }, index) =>
     image && citations.some((other, i) => i !== index && other.image === image) ? [image] : []));
   const sharedGrip = citations[0]?.attributes.grip;
   const sameGrip = citations.length > 1 && sharedGrip && citations.every(({ attributes }) => attributes.grip === sharedGrip);
   function attributeValue(key: string, value: string) {
-    if (key === "grip" && value === "palm") return t("Ôm lòng bàn tay", "Palm grip");
+    if (key === "grip" && value === "palm") return t("Cầm bằng lòng bàn tay", "Palm grip");
     if (key === "grip" && value === "claw") return t("Cầm kiểu móng vuốt", "Claw grip");
     return value;
   }
@@ -61,7 +62,7 @@ export default function CatalogueQuestion({ locale }: { locale: "vi" | "en" }) {
     <div className="dir-g-catalogue-grid">
       <form className="catalogue-query dir-g-panel" onSubmit={ask}>
         <fieldset className="dir-g-question" disabled={pending}>
-          <h2><Search aria-hidden="true" /> {t("Tra sản phẩm", "Find products")}</h2>
+          <h2><Search aria-hidden="true" /> {t("Tra cứu sản phẩm", "Find products")}</h2>
           <label>{t("Danh mục", "Category")} <select name="category">
             {categories.map((category) => <option key={category} value={category}>{labels[category][language]}</option>)}
           </select></label>
@@ -75,8 +76,8 @@ export default function CatalogueQuestion({ locale }: { locale: "vi" | "en" }) {
           <h2><Sparkles aria-hidden="true" /> {t("Câu trả lời", "Answer")}</h2>
           <p role="status" className="zen-status">
             {(pending || result) && <ZenMark state={pending ? "reading" : result?.citations.length ? "success" : "idle"} />}
-            {pending ? t("Đang tra danh mục…", "Searching the catalogue…")
-              : offers.length > 0 ? t(`${offers.length} mã sản phẩm`, `${offers.length} SKUs`) : result?.answer}
+            {pending ? t("Đang tìm sản phẩm…", "Looking up products…")
+              : offers.length > 0 ? t(`${offers.length} mã sản phẩm`, `Matching SKUs: ${offers.length}`) : result?.answer}
           </p>
           {offers.length > 0 && (
             <>
@@ -88,22 +89,36 @@ export default function CatalogueQuestion({ locale }: { locale: "vi" | "en" }) {
                 </figcaption>
               </figure>}
               <ul className="catalogue-offers" aria-label={t("Giá và mã sản phẩm", "Prices and SKUs")}>
-                {offers.map(({ item, index, variant }) => (
-                  <li key={variant.sku}>
-                    <a href={"#nguon-" + index}>
-                      <span><strong>{item.seller}</strong> · {variant.sku}
-                        <small>{sameGrip && sharedImages.size > 0
-                          ? variant.available === null ? t("Chưa rõ tồn kho", "Stock unknown") : t(`Còn ${variant.available} món`, `${variant.available} in stock`)
-                          : attributeValue(features[item.category], item.attributes[features[item.category]] ?? item.name)}</small>
-                      </span>
-                      <b>{vnd.format(variant.price)}</b><ArrowDownRight aria-hidden="true" />
-                    </a>
+                {[...bySeller].map(([seller, group]) => (
+                  <li key={seller} className="catalogue-seller-group">
+                    <h3>{seller}</h3>
+                    <ul>
+                      {group.map(({ item, index, variant }) => {
+                        const feature = features[item.category];
+                        const differs = citations.some(other => other.attributes[feature] !== item.attributes[feature]);
+                        const finish = item.attributes.finish;
+                        const differsInFinish = finish && citations.some(other => other.attributes.finish !== finish);
+                        const describeProduct = item.variants.length === 1 || variant === item.variants[0];
+                        const difference = describeProduct && differs && item.attributes[feature]
+                          ? attributeValue(feature, item.attributes[feature])
+                          : describeProduct && differsInFinish
+                            ? t("Bề mặt ", "Finish ") + finish
+                            : t("Danh mục chưa ghi nhận khác biệt nào khác.", "No further difference is recorded.");
+                        return <li key={variant.sku}>
+                          <a href={"#nguon-" + index}>
+                            <span>{variant.sku}<small>{difference}</small></span>
+                            <small className="catalogue-stock">{variant.available === null ? t("Chưa rõ tồn kho", "Stock unknown") : t(`Còn ${variant.available}`, `${variant.available} in stock`)}</small>
+                            <b>{vnd.format(variant.price)}</b><ArrowDownRight aria-hidden="true" />
+                          </a>
+                        </li>;
+                      })}
+                    </ul>
                   </li>
                 ))}
               </ul>
               <details>
-                <summary>{citations.length} {t("nguồn sản phẩm", citations.length === 1 ? "product source" : "product sources")}</summary>
-                {!result?.hybrid && <p>{t("Kết quả tìm theo từ khóa.", "Keyword search results.")}</p>}
+                <summary>{citations.length} {t("sản phẩm tham khảo", citations.length === 1 ? "catalogue entry" : "catalogue entries")}</summary>
+                {!result?.hybrid && <p>{t("Kết quả tìm kiếm theo từ khóa.", "Keyword search results.")}</p>}
                 <ul aria-label={t("Nguồn trong danh mục", "Catalogue sources")}>
                   {citations.map((item, index) => (
                     <li key={item._id}><a href={"#nguon-" + index}>{item.seller} · {item.name}<ArrowDownRight aria-hidden="true" /></a></li>
@@ -126,7 +141,7 @@ export default function CatalogueQuestion({ locale }: { locale: "vi" | "en" }) {
                 <ul>{item.variants.map((v) => (
                   <li key={v.sku} className="catalogue-variant">
                     <span>SKU {v.sku}</span><strong>{vnd.format(v.price)}</strong>
-                    <small>{v.available === null ? t("Chưa rõ tồn kho", "Stock unknown") : t("Còn " + v.available, v.available + " in stock")}</small>
+                    <small>{v.available === null ? t("Chưa rõ số lượng", "Stock level unknown") : t("Còn " + v.available, v.available + " in stock")}</small>
                   </li>
                 ))}</ul>
                 <details>
