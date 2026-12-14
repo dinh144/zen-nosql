@@ -131,6 +131,7 @@ for (const lang of ["vi", "en"]) {
     await text.fill("fixture timeout");
     await submit.click();
     await expect(page.getByRole("status").filter({ hasText: t("chưa xử lý được", "couldn’t process") })).toBeVisible();
+    await expect(page.getByRole("button", { name: t("Thử lại", "Try again"), exact: true })).toBeVisible();
     await expect(total).toHaveText(initial);
     if (lang === "vi") {
       let release!: () => void;

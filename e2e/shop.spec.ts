@@ -167,3 +167,28 @@ test("live photo to hybrid set and stock reservation", async ({ page }) => {
   await expect(page.locator(".budget strong").first()).toHaveText("5.000.000 ₫");
   await expect(page.locator(".studio-budget-feedback span")).toHaveCount(0);
 });
+
+test("failed photo matching preserves edited labels and offers retry and sample recovery", async ({ page }) => {
+  test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires local photo and search fixtures");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await page.locator("[name=email]").fill(crypto.randomUUID() + "@example.test");
+  await page.locator("[name=password]").fill(crypto.randomUUID());
+  await page.locator("[value=register]").click();
+  await expect(page.getByRole("button", { name: "Tài khoản" })).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Tải ảnh", exact: true }).click();
+  await (await chooser).setFiles({ name: "desk.webp", mimeType: "image/webp",
+    buffer: await import("node:fs/promises").then(fs => fs.readFile("public/desk.webp")) });
+  const editor = page.locator(".studio-g-review");
+  const description = editor.getByRole("textbox", { name: "Mô tả" });
+  await description.fill("fixture search outage");
+  await editor.getByRole("button", { name: "Lưu và phối" }).click();
+  await expect(editor.getByRole("alert")).toContainText("Nhãn đã lưu");
+  await expect(description).toHaveValue("fixture search outage");
+  await expect(editor.getByRole("button", { name: "Thử lại" })).toBeVisible();
+  await editor.getByRole("button", { name: "Phối với ảnh mẫu" }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator(".products .product")).toHaveCount(4);
+});

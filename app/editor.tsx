@@ -8,6 +8,7 @@ export default function Editor({
   scene,
   lang,
   onSave,
+  onSample,
   onLoading,
   onError,
   active,
@@ -20,33 +21,35 @@ export default function Editor({
   active: number;
   onSelect: (index: number) => void;
   onSave: (scene: Scene, groups: SetSlot[], hybrid: boolean) => void;
+  onSample: () => void;
 }) {
   const t = (vi: string, en: string) => (lang ? en : vi);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"search" | "save" | null>(null);
   return (
     <form
-      onSubmit={() => {
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (loading) return;
+        const data = new FormData(event.currentTarget);
         setLoading(true);
         onLoading(true);
-      }}
-      action={async (data) => {
         const slots = scene.slots.map((slot, i) => ({
           ...slot,
           category: categories[Number(data.get("c" + i))],
           attributes: String(data.get("a" + i)),
           uncertain: false,
         }));
-        setError(false);
+        setError(null);
         try {
           const updated = await correct(scene._id, slots);
-          if (updated) onSave(updated.scene, updated.groups, updated.hybrid);
+          if (updated && "groups" in updated) onSave(updated.scene, updated.groups, updated.hybrid);
           else {
-            setError(true);
+            setError(updated?.searchUnavailable ? "search" : "save");
             onError();
           }
         } catch {
-          setError(true);
+          setError("save");
           onError();
         } finally {
           onLoading(false);
@@ -87,15 +90,21 @@ export default function Editor({
       ))}
       {error && (
         <p role="alert">
-          {t("Chưa thể cập nhật bộ sản phẩm. Vui lòng thử lại.", "We couldn’t update your set. Please try again.")}
+          {error === "search"
+            ? t("Tìm kiếm sản phẩm đang gián đoạn. Nhãn đã lưu. Bạn có thể thử lại hoặc phối với ảnh mẫu.",
+                "Product search is unavailable. Your labels are saved. Try again or build with the sample photo.")
+            : t("Chưa thể cập nhật bộ sản phẩm. Vui lòng thử lại.", "We couldn’t update your set. Please try again.")}
         </p>
       )}
       <button disabled={loading} className="buy">
         {loading && <ZenMark state="loading" />}
         {loading
           ? t("Đang tìm…", "Searching…")
-          : t("Lưu và phối", "Save and match")}
+          : error ? t("Thử lại", "Try again") : t("Lưu và phối", "Save and match")}
       </button>
+      {error && <button type="button" className="link studio-g-retry-sample" onClick={onSample}>
+        {t("Phối với ảnh mẫu", "Build with the sample photo")}
+      </button>}
     </form>
   );
 }

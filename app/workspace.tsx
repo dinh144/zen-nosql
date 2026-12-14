@@ -195,6 +195,7 @@ export default function Workspace({
   const [editRequest, setEditRequest] = useState("");
   const [editBusy, setEditBusy] = useState(false);
   const [editStatus, setEditStatus] = useState("");
+  const [planFailed, setPlanFailed] = useState(false);
   const [budgetStatus, setBudgetStatus] = useState<"same" | "updated" | null>(null);
   const editVersion = useRef(0);
   const proposalHeading = useRef<HTMLHeadingElement>(null);
@@ -250,6 +251,7 @@ export default function Workspace({
     setBrief([]);
     setTrayHeight(undefined);
     setEditStatus("");
+    setPlanFailed(false);
   }
 
   async function requestSwap(slot: number, mode: "cheaper" | "replace", trigger?: HTMLButtonElement) {
@@ -301,6 +303,7 @@ export default function Workspace({
     }
     const version = ++editVersion.current;
     setEditBusy(true);
+    setPlanFailed(false);
     setEditStatus(t("zen đang tìm các món hợp với yêu cầu của bạn…", "zen is finding items that fit your request…"));
     try {
       const result = await editSetText({
@@ -325,10 +328,24 @@ export default function Workspace({
         if (revised && preview) setPreview({ ...preview, version });
         else setTrayHeight(undefined);
         setEditStatus(t("zen chưa xử lý được yêu cầu này. Vui lòng thử lại.", "zen couldn’t process this request. Please try again."));
+        setPlanFailed(true);
       }
     } finally {
       setEditBusy(false);
     }
+  }
+
+  function useSample() {
+    invalidatePreview();
+    setEdited(null);
+    setBudget(value => Math.min(value, 5000000));
+    setBudgetStatus(null);
+    window.history.replaceState(null, "", "/?lang=" + t("vi", "en") + "&theme=" + (dark ? "dark" : "light"));
+    setScene(null);
+    setSlots(sample);
+    setPins(sample.map(() => null));
+    setLabels(true);
+    setEditing(false);
   }
 
   const briefDirty = !!preview?.targets?.some((target, index) => target.finish !== brief[index]?.finish ||
@@ -516,6 +533,10 @@ export default function Workspace({
             className="desk"
             fetchPriority="high"
             src="/desk.webp"
+            srcSet="/desk-mobile.webp 840w, /desk.webp 1536w"
+            sizes="100vw"
+            width={1536}
+            height={1024}
             alt={t(
               "Bàn gỗ bên cửa sổ với đèn màu cam, kệ màn hình, tai nghe và bàn phím.",
               "Wooden desk by a window with an orange lamp, monitor shelf, headphones and keyboard.",
@@ -796,17 +817,7 @@ export default function Workspace({
               {scene && (
                 <button
                   className="link"
-                  onClick={() => {
-                    invalidatePreview();
-                    setEdited(null);
-                    setBudget((value) => Math.min(value, 5000000));
-                    setBudgetStatus(null);
-                    window.history.replaceState(null, "", "/?lang=" + t("vi", "en") + "&theme=" + (dark ? "dark" : "light"));
-                    setScene(null);
-                    setSlots(sample);
-                    setPins(sample.map(() => null));
-                    setEditing(false);
-                  }}
+                  onClick={useSample}
                 >
                   {t("Xem ảnh mẫu", "Use sample photo")}
                 </button>
@@ -822,6 +833,7 @@ export default function Workspace({
                     active={activeSlot}
                     onSelect={setActiveSlot}
                     onLoading={setMatching}
+                    onSample={useSample}
                     onError={() => react("error")}
                     onSave={(s, groups, fused) => {
                       invalidatePreview();
@@ -943,6 +955,15 @@ export default function Workspace({
                       <p className="zen-status" role="status">
                         {editStatus && <><ZenMark state={preview ? "hop" : pulse === "success" ? "success" : "idle"} />{editStatus}</>}
                       </p>
+                      {planFailed && <div className="set-edit-controls">
+                        <button type="button" className="link" disabled={editBusy} onClick={() => void requestTextEdit(!!preview)}>
+                          {t("Thử lại", "Try again")}
+                        </button>
+                        {scene && <button type="button" className="link" onClick={useSample}>
+                          {t("Phối với ảnh mẫu", "Build with the sample photo")}
+                        </button>}
+                        {!scene && <small>{t("Bạn vẫn có thể phối các món trong ảnh mẫu ở đây.", "You can still build with the sample photo here.")}</small>}
+                      </div>}
                       {preview?.planningSlots && brief.length > 0 && (
                         <section className="desk-plan" aria-labelledby="desk-plan-title">
                           <h3 id="desk-plan-title" ref={briefHeading} tabIndex={-1}>{t("Phối lại góc làm việc", "Desk style plan")}</h3>

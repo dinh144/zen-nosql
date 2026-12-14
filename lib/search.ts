@@ -146,6 +146,8 @@ export async function example() {
 // Cache only vectors for owned scenes. Prices and inventory are read on every save.
 const sceneVectors = new Map<string, Promise<number[]>>();
 
+export class SearchUnavailable extends Error {}
+
 export async function retrieve(slots: Slot[], sceneId?: string, options?: { finishes: (string | undefined)[]; plannerBuyer?: string; token?: Promise<string | null> }) {
   const token = await (options?.token ?? adc().catch(() => null));
   let hybrid = !!token;
@@ -187,7 +189,9 @@ export async function retrieve(slots: Slot[], sceneId?: string, options?: { fini
             if (fused.length) return options ? fused.map(row => ({ ...row, source: "hybrid" })) : fused;
           }
           hybrid = false;
-          const lexical = await run(ranking(slot));
+          const lexical = await run(ranking(slot)).catch(() => {
+            throw new SearchUnavailable("Keyword search unavailable");
+          });
           return options ? lexical.map((row, i) => ({ ...row, source: "lexical", lexicalRank: i + 1 })) : lexical;
         })(),
         backfill(), finish ? backfill(finish) : [],

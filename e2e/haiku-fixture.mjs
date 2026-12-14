@@ -1,8 +1,25 @@
+import { Collection } from "mongodb";
+
+const aggregate = Collection.prototype.aggregate;
+Collection.prototype.aggregate = function (pipeline, options) {
+  if (this.collectionName === "products" && JSON.stringify(pipeline).includes("fixture search outage"))
+    return { toArray: async () => { throw new Error("Fixture search outage"); } };
+  return aggregate.call(this, pipeline, options);
+};
+
 const fetchLive = globalThis.fetch;
 globalThis.fetch = async function (input, options) {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   if (url !== "https://api.anthropic.com/v1/messages") return fetchLive(input, options);
   const { messages, output_config } = JSON.parse(options.body);
+  if (output_config?.format?.schema?.properties?.slots) {
+    return Response.json({
+      content: [{ type: "text", text: JSON.stringify({
+        slots: [{ category: "lamp", box: [0.1, 0.2, 0.3, 0.7], attributes: "orange", uncertain: false }],
+      }) }],
+      usage: { input_tokens: 0, output_tokens: 0 },
+    });
+  }
   if (!output_config?.format?.schema?.properties?.commands) {
     return new Response(null, { status: 503 });
   }

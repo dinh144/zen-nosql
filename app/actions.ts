@@ -8,7 +8,7 @@ export async function signOut() {
   await logout();
 }
 import { mkdir, writeFile, unlink } from "node:fs/promises";
-import { retrieve } from "../lib/search";
+import { retrieve, SearchUnavailable } from "../lib/search";
 import { current } from "../lib/auth";
 import { scenes } from "../lib/db";
 import { aiUsageAllowed } from "../lib/ai-usage";
@@ -56,7 +56,13 @@ export async function correct(id: string, slots: Slot[]) {
       { $set: { slots: parsed } },
       { returnDocument: "after" },
     );
-    return scene ? { scene, ...(await retrieve(scene.slots, scene._id)) } : null;
+    if (!scene) return null;
+    try {
+      return { scene, ...(await retrieve(scene.slots, scene._id)) };
+    } catch (error) {
+      if (error instanceof SearchUnavailable) return { searchUnavailable: true as const };
+      throw error;
+    }
   } catch {
     return null;
   }
