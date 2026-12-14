@@ -1,11 +1,11 @@
 import { afterAll, expect, test, vi } from "vitest";
 import * as database from "../lib/db.ts";
 import type { Product } from "../lib/model.ts";
-import { categoryProducts, shopCards, cheapest, validCategory } from "../lib/catalogue.ts";
+import { categoryProducts, shopCards, validCategory } from "../lib/catalogue.ts";
 
 afterAll(() => database.client.close());
 
-test("category browse is public, bounded and sorted by the lowest variant price", async () => {
+test("category browse is public, bounded and uses the category-price index", async () => {
   for (const bad of ["__proto__", ["lamp"], null, { $ne: "" }]) expect(validCategory(bad)).toBe(false);
   // Other tests insert cheap lamps without sellers. Only the seed owns P<number> IDs.
   const seeded = await database.db.createCollection<Product>(`catalogue_${crypto.randomUUID()}`, {
@@ -22,8 +22,9 @@ test("category browse is public, bounded and sorted by the lowest variant price"
   expect(cards.every((card) => !!card.shop)).toBe(true);
   expect(cards).toHaveLength(12);
   expect(cards.every((card) => card.category === "lamp" && !("embedding" in card) && !("seller" in card))).toBe(true);
-  const prices = cards.map((p) => cheapest(p).price);
-  expect(prices).toEqual(prices.toSorted((a, b) => a - b));
+  const order = { "in-stock": 0, unknown: 1, "out-of-stock": 2 };
+  expect(cards).toEqual(cards.toSorted((a, b) =>
+    order[a.availability] - order[b.availability] || a.offer.price - b.offer.price));
   const { queryPlanner, executionStats } = await categoryProducts("lamp").explain("executionStats");
   expect(JSON.stringify(queryPlanner.winningPlan)).toContain("category_1_variants.price_1");
   expect(executionStats.totalDocsExamined).toBe(12);
