@@ -20,7 +20,7 @@ export default function Evidence({ en }: { en: boolean }) {
         </form>
       </div>
       <p>{t("Tìm từ mô tả của đèn G4 và hiển thị cách tìm đã chạy. Thử giữ một món rồi hoàn tác giao dịch.",
-        "Searches from the G4 lamp description and reports the mode used. A one-unit test hold is rolled back.")}</p>
+        "Search using the G4 lamp description to see which method MongoDB uses. The test reserves one unit, then rolls back the reservation.")}</p>
       <div aria-live="polite">
         {result === null && <p>{t("Chưa kiểm tra được. Hãy thử lại.", "Check unavailable. Try again.")}</p>}
         {result && <>
@@ -50,7 +50,7 @@ export default function Evidence({ en }: { en: boolean }) {
               <p>{t("Có thể bán", "Available")} · {result.stock.available} → {result.stock.nextAvailable} → {result.afterRollback?.available ?? "—"}</p>
               <p>{t("Đang giữ", "Reserved")} · {result.stock.held} → {result.stock.nextHeld} → {result.afterRollback?.held ?? "—"}</p>
               {result.afterRollback && (result.afterRollback.available !== result.stock.available || result.afterRollback.held !== result.stock.held) &&
-                <p>{t("Kho đã thay đổi trong lúc kiểm tra.", "Stock changed during the observation.")}</p>}
+                <p>{t("Kho đã thay đổi trong lúc kiểm tra.", "Stock changed during the check.")}</p>}
             </> : <p>{t("Không thể thử giữ hàng.", "Could not test the hold.")}</p>}
           </div>
         </div></>}

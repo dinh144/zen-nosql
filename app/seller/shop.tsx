@@ -1,4 +1,5 @@
 import { Navigation, requireRole } from "../navigation";
+import { priceFormatter } from "../catalogue/display";
 import "../dir-g.css";
 import "./shop.css";
 
@@ -9,10 +10,8 @@ export async function shopContext(params: Params) {
   const lang = params.lang === "en" ? "en" : "vi";
   const theme = params.theme === "light" ? "light" : "dark";
   const t = (vi: string, en: string) => lang === "vi" ? vi : en;
-  return { id: account._id, t, lang, theme, query: { lang, theme } };
+  return { id: account._id, t, money: priceFormatter(lang === "en"), lang, theme, query: { lang, theme } };
 }
-
-export const money = (value: number) => value.toLocaleString("vi-VN") + "\u00a0₫";
 
 export function Shop({ context, name, section, params, children }: {
   context: Awaited<ReturnType<typeof shopContext>>;

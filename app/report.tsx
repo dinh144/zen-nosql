@@ -11,7 +11,7 @@ import { labels } from "../lib/model";
 import { totalPrice } from "../lib/match";
 import { catalogPage } from "./actions";
 import { stateNames } from "./cart";
-const money = (n: number) => n.toLocaleString("vi-VN") + "\u00a0₫";
+import { priceFormatter } from "./catalogue/display";
 export default function Overview({
   report,
   lang,
@@ -22,6 +22,7 @@ export default function Overview({
   const [data, setData] = useState(report);
   const [loading, run] = useTransition();
   const t = (vi: string, en: string) => (lang ? en : vi);
+  const money = priceFormatter(!!lang);
   function move(page: number) {
     run(async () => {
       const next = await catalogPage(page);

@@ -6,7 +6,7 @@ import { add, confirm, release, historyForBuyer } from "./actions";
 import { labels, type Cart, type Variant, type Order } from "../lib/model";
 import { totalPrice } from "../lib/match";
 import { holdDuration } from "../lib/hold-duration";
-const money = (n: number) => n.toLocaleString("vi-VN") + "\u00a0₫";
+import { priceFormatter } from "./catalogue/display";
 import Link from "next/link";
 import { stateNames } from "./order-states";
 export { stateNames };
@@ -36,6 +36,7 @@ export default function Bag({
   onPending: (pending: boolean) => void;
 }) {
   const t = (vi: string, en: string) => (lang ? en : vi);
+  const money = priceFormatter(!!lang);
   const query = { lang: t("vi", "en"), theme: dark ? "dark" : "light" };
   const [data, setData] = useState<Pick<Cart, "revision" | "lines"> | Order | null>(null);
   const [history, setHistory] = useState<Order[]>([]);
@@ -203,7 +204,7 @@ export default function Bag({
           <p className="zen-status">{t("Giỏ hàng đang trống", "Your cart is empty")}</p>
           {canAdd ? <>
             <div className="cart-current-set"><p>{t("Tổng tiền các món đã chọn", "Current set total")}</p>
-              <p>{t(`${currentCount} món`, `${currentCount} items`)} · <strong>{money(currentTotal)}</strong></p></div>
+              <p>{t(`${currentCount} món`, `${currentCount} ${currentCount === 1 ? "item" : "items"}`)} · <strong>{money(currentTotal)}</strong></p></div>
             <button className="buy" onClick={addSet}>{t("Thêm cả bộ vào giỏ", "Add set to cart")}</button>
           </> : <>
             <p>{t("Chọn các món vừa ngân sách rồi thêm cả bộ vào giỏ.", "Choose a set within your budget, then add it to your cart.")}</p>
