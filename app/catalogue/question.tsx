@@ -93,7 +93,7 @@ export default function CatalogueQuestion({ locale, category, theme }: { theme: 
                         const difference = describeProduct && differs && item.attributes[feature]
                           ? attribute(locale, feature, item.attributes[feature])
                           : describeProduct && differsInFinish
-                            ? t("Bề mặt ", "Finish ") + attribute(locale, "finish", finish)
+                            ? t("Màu ", "Finish ") + attribute(locale, "finish", finish)
                             : t("Danh mục chưa ghi nhận khác biệt nào khác.", "No further difference is recorded.");
                         return <li key={variant.sku}>
                           <a href={"#nguon-" + index}>

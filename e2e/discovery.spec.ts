@@ -43,7 +43,8 @@ test("guest can browse indexed categories and retain language and theme", async 
 test("product details compare exact SKUs and distinguish a price change from a specification change", async ({ page }) => {
   await page.goto("/catalogue?lang=en&theme=dark");
   const card = page.locator(".browse-card").first();
-  const sku = await card.locator("small").innerText();
+  const sku = await card.locator(".browse-price small").innerText();
+  await expect(card.locator(".browse-shop")).toContainText("Shop · ");
   await card.click();
   await expect(page.locator("article h2")).toContainText(sku);
   await expect(page.locator("main.dir-g")).toHaveAttribute("data-theme", "dark");
@@ -53,6 +54,7 @@ test("product details compare exact SKUs and distinguish a price change from a s
   await expect(page.locator(".offer-grid article")).toHaveCount(2);
   await page.goto("/products/G50?with=G50-L");
   await expect(page.getByText("Không có khác biệt về thông số được ghi nhận.")).toBeVisible();
+  await expect(page.getByText("Màu", { exact: true })).toHaveCount(2);
   await expect(page.getByText("Hai mã dùng chung ảnh minh họa.")).toBeVisible();
   await expect(page.locator(".offer-delta")).toContainText("50.000");
   for (const path of ["/products/G0?with=G1", "/products/G0?with=G0", "/products/G0?with=G4&with=G8"]) {

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { qaEnabled } from "../../lib/assistant/qa-contract";
 import { current } from "../../lib/auth";
-import { categoryProducts, cheapest, validCategory } from "../../lib/catalogue";
+import { shopCards, cheapest, validCategory } from "../../lib/catalogue";
 import { categories, features, labels } from "../../lib/model";
 import CatalogueQuestion from "./question";
 import { CatalogueHeader, type Filters } from "./header";
@@ -18,7 +18,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
   const { theme, lang, category = "lamp" } = await searchParams;
   if (!validCategory(category)) notFound();
   const [buyer, products] = await Promise.all([
-    current("buyer"), categoryProducts(category).toArray(),
+    current("buyer"), shopCards(category),
   ]);
   const vi = lang !== "en";
   const t = (viText: string, enText: string) => vi ? viText : enText;
@@ -56,6 +56,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
                   href={{ pathname: "/products/" + encodeURIComponent(offer.sku), query }}>
                   <img src={product.images[0]} alt="" />
                   <span className="browse-heading"><strong>{product.name}</strong><ArrowUpRight aria-hidden="true" /></span>
+                  <small className="browse-shop">{t("Cửa hàng", "Shop")} · {product.shop ?? t("Chưa rõ", "Unknown")}</small>
                   <span>{attribute(query.lang, "finish", product.attributes.finish)} · {attribute(query.lang, feature, product.attributes[feature])}</span>
                   <span className="browse-price"><b>{product.variants.length > 1 && t("Từ ", "From ")}{money(offer.price)}</b><small>{offer.sku}</small></span>
                 </Link>
