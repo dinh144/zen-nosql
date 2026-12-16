@@ -86,6 +86,7 @@ Admin hiện có báo cáo để giám sát. Duyệt sản phẩm, khóa tài kh
 | `orders` | Nhúng snapshot các dòng hàng, giá và số lượng để giữ lịch sử. |
 | `scenes` | Tham chiếu người mua và nhúng danh sách nhãn có tọa độ chuẩn hóa. Ảnh JPEG nằm trong thư mục riêng. |
 | `aiUsage` | Ghi số token và chi phí theo nghiệp vụ; quản lý lượt gọi theo người mua và nghiệp vụ. |
+| `studioIntents` | Lưu tạm đề xuất đã phân tích; `expiresAt` có chỉ mục TTL. |
 
 Các document bên dưới lấy từ dữ liệu demo hoặc bản chiếu demo. Ví dụ `carts` được tạo qua chính hàm tạo giỏ trên database cô lập. Các trường xác thực và embedding đầy đủ được lược bỏ.
 
@@ -99,6 +100,7 @@ Các document bên dưới lấy từ dữ liệu demo hoặc bản chiếu demo
 | `orders` | `_id`, `buyer`, `created`, `state`, `lines`, `total`; metadata Stripe tùy chọn. |
 | `scenes` | `_id`, `buyer`, `created`, `slots` với `category`, `box`, `attributes`, `uncertain`. |
 | `aiUsage` | `_id`, `buyer`, `model`, `input`, `output`, `costUSD`, `created`; tùy chọn `operation`, `admissions`. |
+| `studioIntents` | `_id`, `commands`, `expiresAt`. |
 
 ```json
 {"_id":"U21","email":"u21@zen.example","role":"buyer"}
@@ -113,7 +115,7 @@ Các document bên dưới lấy từ dữ liệu demo hoặc bản chiếu demo
 
 `$jsonSchema` ở mức strict quy định trường bắt buộc, kiểu BSON, số lượng phần tử và thuộc tính theo danh mục. `pnpm schema` dùng `collMod` cho collection hiện có. Trong rehearsal MongoDB 9.0.9, một document cũ không hợp lệ chặn chuyển sang constraint validation. Sau khi sửa document và thực hiện bước prepare, lần chuyển thành công. Thử ghi sai và thử bypass đều bị từ chối. Ứng dụng sử dụng strict validation.
 
-Chỉ mục unique trên email chuẩn hóa và digest phiên hỗ trợ xác thực. Chỉ mục unique multikey trên `variants.sku` tìm sản phẩm theo SKU. `seller + _id` hỗ trợ phân trang danh mục người bán; `category + variants.price` hỗ trợ phương án rẻ hơn. `lines.seller + created` phục vụ đơn gần đây. Chỉ mục theo người mua và ngày phục vụ lịch sử đơn và ảnh. `held_by_age` là partial index cho các đơn đang giữ. Hai chỉ mục tìm kiếm là `words` cho danh mục và mô tả, `visual` cho embedding và bộ lọc danh mục.
+Chỉ mục unique trên email chuẩn hóa và chỉ mục unique dạng sparse trên digest phiên hỗ trợ xác thực. Chỉ mục unique multikey trên `variants.sku` tìm sản phẩm theo SKU. `seller + _id` hỗ trợ phân trang danh mục người bán; `category + variants.price` hỗ trợ phương án rẻ hơn. Chỉ mục `(lines.seller, created, _id)` hỗ trợ phân trang đơn theo con trỏ với thứ tự giảm dần trên `created` và `_id`. Khi hai đơn có cùng thời điểm, `_id` quyết định thứ tự; đọc thêm một kết quả để biết có trang sau. Hai chỉ mục partial chỉ chứa đơn đang giữ. `words` lập chỉ mục danh mục và mô tả; `visual` lập chỉ mục embedding và cho phép lọc theo danh mục.
 
 ## 2.3. Đối chiếu truy vấn
 
@@ -134,13 +136,17 @@ Các ví dụ SQL mô tả nghiệp vụ tương đương. Phần triển khai h
 
 Transaction tiêu thụ revision chính xác của giỏ, kiểm tra giá và giảm `available` nếu còn đủ hàng. Cùng transaction tăng `held` và ghi đơn. Lỗi ở SKU thứ hai rollback các cập nhật trước đó. Gửi lại cùng revision trả về đơn đã có. Khi thanh toán, hệ thống giảm `held`. Khi hủy hoặc hết hạn, lượng giữ quay lại `available`. Điều kiện trạng thái `held` ngăn xử lý hai lần.
 
-Thời hạn giữ là 45 phút. Tiến trình chạy lúc khởi động và mỗi phút, đối soát Stripe trước khi nhả hàng. zen dùng lịch quét và webhook, chưa sử dụng change streams. TTL tự xóa đơn sẽ làm mất lịch sử và không trả lượng giữ về tồn kho.
+Thời hạn giữ là 45 phút. Tiến trình chạy lúc khởi động và mỗi phút, đối soát Stripe trước khi nhả hàng. Ứng dụng dùng lịch quét và webhook, không đăng ký change stream. TTL chỉ áp dụng cho cache lệnh `studioIntents` (hạn bảy ngày); giỏ dùng cập nhật có điều kiện theo revision, còn đơn hết hạn phải đổi trạng thái và hoàn tồn kho trong transaction, không bị TTL xóa.
 
 # Chương 3. Ứng dụng NoSQL trong zen
 
 ## 3.1. Triển khai và giao diện
 
 Khởi động replica set và mongot, cấu hình biến môi trường trên server, chạy `pnpm schema`, `pnpm seed`, `pnpm index`, chờ hai chỉ mục READY rồi chạy `pnpm build` và `pnpm start`. Phương án triển khai dùng máy Linux luôn chạy, HTTPS ở lớp ingress, MongoDB và mongot trong mạng riêng. Sao lưu database cùng thư mục ảnh. Phương án scale-to-zero cần dịch vụ lưu ảnh riêng và lịch gọi tác vụ hết hạn.
+
+**URL demo:** {{ZEN_DEPLOY_URL}}
+
+Hình 3.1a và 3.1b là ảnh mới chụp ở bản `f777ecd`, trên cơ sở dữ liệu mẫu cô lập, giao diện tiếng Việt và chế độ sáng. Hình 3.2–3.10 là ảnh minh họa lưu trong mã nguồn, không phải ảnh mới chụp.
 
 Studio dùng phương án G, đưa ảnh góc làm việc tràn khung với các điểm đánh dấu sản phẩm. Trên máy tính, thẻ đề xuất nổi trên ảnh, cho xem sản phẩm trước và sau khi đổi, chênh lệch giá và tổng mới trước khi áp dụng. Dải sản phẩm cuộn ngang nằm cạnh thanh tổng tiền và nút mở giỏ hàng. Trên điện thoại, dải sản phẩm và đề xuất nằm trong bảng ở ngay dưới ảnh, còn thanh tổng tiền bám đáy màn hình. Giao diện có chế độ tối và sáng. Ảnh mẫu giữ nguyên khi người dùng đổi sản phẩm trong bộ.
 
@@ -158,7 +164,9 @@ Nhóm dựng bảy phương án và chấm ẩn danh qua ảnh chụp trên máy
 | C | 7 | 4 | 6 | 4 | 21 |
 | A | 6 | 4 | 5 | 5 | 20 |
 
-![Hình 3.1. Studio tối với ảnh tràn khung, dải sản phẩm và tổng tiền](img/guest-studio.jpg){width=15cm}
+![Hình 3.1a. Studio máy tính: ảnh mẫu, các món, ngân sách và tổng tiền](img/guest-studio-w3.jpg){width=15cm}
+
+![Hình 3.1b. Studio điện thoại: bảng sản phẩm và thanh tổng tiền](img/guest-studio-mobile-w3.jpg){width=6.4cm}
 
 ![Hình 3.2. Đăng nhập để tiếp tục mua hàng](img/guest-sign-in.jpg){width=15cm}
 
@@ -182,7 +190,7 @@ Nhóm dựng bảy phương án và chấm ẩn danh qua ảnh chụp trên máy
 
 Nhánh từ khóa dùng `$search`. Nhánh vector dùng `$vectorSearch` với 400 ứng viên để lấy tối đa 40 kết quả. `$rankFusion` ghép hai nhánh. Sau đó Studio đọc tồn kho và bổ sung phương án giá thấp. Với bộ ứng viên nhỏ, thuật toán duyệt tối đa 4.096 tổ hợp; bộ lớn dùng heuristic.
 
-RAG truy xuất tối đa ba sản phẩm trong danh mục được chọn và đối chiếu tồn kho. Haiku chọn chỉ số trích dẫn. Server kiểm tra liên quan và hiển thị giá, SKU, số lượng và người bán từ MongoDB. Khi thiếu bằng chứng như tải trọng, trợ lý trả “Không đủ thông tin”. Mỗi nghiệp vụ AI có giới hạn 12 lượt trong một giờ; cập nhật atomic giữ chỗ trước khi gọi dịch vụ. Các tính năng trợ lý có feature flag riêng.
+RAG tìm tối đa ba sản phẩm trong danh mục và đối chiếu tồn kho, hoặc dùng các thẻ đang hiển thị nếu câu hỏi nhắc tới lưới sản phẩm. Haiku chọn chỉ số trích dẫn. Server kiểm tra liên quan và hiển thị giá, SKU, số lượng và người bán từ MongoDB. Khi thiếu bằng chứng như tải trọng, trợ lý trả “Không đủ thông tin”. Mỗi nghiệp vụ AI có giới hạn 12 lượt trong một giờ; cập nhật atomic giữ chỗ trước khi gọi dịch vụ. Các tính năng trợ lý có feature flag riêng.
 
 Stripe dùng API `2026-11-18.endive`. Webhook kiểm tra HMAC và timestamp, đọc Checkout Session trực tiếp từ Stripe, đối chiếu mã đơn, số tiền và loại tiền trước khi chuyển trạng thái. Lặp webhook không trừ kho thêm.
 
@@ -201,7 +209,7 @@ Seed tạo 5.000 sản phẩm, 20 người bán, 20.000 tài khoản và 100.000
 
 Truy vấn “neon blue rubber” là trường hợp trượt của cả bốn. Lexical xếp thảm nỉ màu gỗ sồi đầu tiên, còn hai phương pháp fusion xếp hai mẫu thảm linen màu cam khác nhau. Các mẫu đo có nhiều tổ hợp thuộc tính lặp. Thời gian đo không gồm tạo embedding hoặc đọc tồn kho.
 
-Sau sửa review, Vitest đạt **19/19**. Mỗi lần chạy Playwright với cờ bật hoặc tắt đạt **10 pass, 1 skip theo cờ**. Các lượt chạy kiểm tra ảnh thật, vai trò người bán và quản trị, giữ hàng, Stripe chấp nhận và từ chối thẻ, và RAG khi bật. Test đồng thời gửi 24 lượt và xác nhận đúng 12 lượt được cấp cho một nghiệp vụ.
+Đợt kiểm thử lưu trong `docs/qa/flake-sweep.md` ghi nhận 170 bài kiểm thử đơn vị đạt, bộ Playwright cấu hình live đạt 62 ca (bỏ qua 11 ca theo cấu hình), và tám ca fixture mục tiêu đều đạt tại bản `9e6b5f9`. Đây là kết quả lịch sử, không phải kết quả chạy lại trong đợt lập báo cáo. Các phép đo tìm kiếm ở trên cũng là số liệu diễn tập được lưu trong `docs/mongodb.md`.
 
 # Kết luận và hướng phát triển
 
@@ -226,17 +234,7 @@ Dữ liệu tổng hợp giới hạn khả năng đánh giá chất lượng t�
 
 | MSSV | Họ tên | Email và điện thoại | Đóng góp | Số nhóm chức năng đã thực hiện |
 |---|---|---|---|---|
-| Chờ xác nhận | Nguyễn Hữu Định | Chờ xác nhận | 50% | 3 |
-| Chờ xác nhận | Nguyễn Minh Tuệ | Chờ xác nhận | 50% | 3 |
+| Chờ xác nhận | Nguyễn Hữu Định | Chờ xác nhận | 50% | 6 nhóm cùng thực hiện |
+| Chờ xác nhận | Nguyễn Minh Tuệ | Chờ xác nhận | 50% | 6 nhóm cùng thực hiện |
 
-**Nguyễn Hữu Định**
-
-1. Studio người mua: ảnh, nhãn, ghim, ngân sách và bộ đề xuất.
-2. Danh mục: Search, Vector Search và trợ lý dẫn nguồn.
-3. Hạ tầng và kiểm thử: validation, chỉ mục, replica set, build và kiểm thử tích hợp.
-
-**Nguyễn Minh Tuệ**
-
-1. Giỏ và đơn: giữ hàng, hủy, hết hạn và thanh toán thử.
-2. Người bán: danh mục, tồn kho và dòng hàng của mình.
-3. Quản trị: tổng hợp đơn, doanh thu và chi phí AI.
+Trong mỗi nhóm công việc, Nguyễn Hữu Định và Nguyễn Minh Tuệ cùng đóng góp 50%: Studio; danh mục và tìm kiếm; hạ tầng và kiểm thử; giỏ hàng và đơn; báo cáo người bán; báo cáo quản trị.

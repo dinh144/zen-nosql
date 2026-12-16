@@ -1,81 +1,82 @@
-"""Build the Vietnamese presentation using the supplied PowerPoint template."""
+"""Build the Vietnamese talk and speaker notes using the supplied template."""
 
+import os
 from pathlib import Path
 
+from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.util import Inches, Pt
-from PIL import Image
+
+from build import TOPIC
 
 HERE = Path(__file__).resolve().parent
+location = os.environ.get("ZEN_DEPLOY_URL", "[CHƯA TRIỂN KHAI — điền URL demo HTTPS]")
+
 slides = [
-    ("Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)", ["Cơ sở dữ liệu phi quan hệ · Nhóm 14 · 126CPQH02", "Nguyễn Hữu Định (50%) · Nguyễn Minh Tuệ (50%)"], None),
-    ("Bài toán", ["Phối phụ kiện theo ảnh, sở thích và ngân sách.", "Giữ sản phẩm đã ghim khi thử phương án khác.", "Đối chiếu tồn kho trước khi xác nhận."], "guest-studio.jpg"),
-    ("Tác nhân và chức năng", ["Khách vãng lai: thử bộ mẫu.", "Khách hàng: tải ảnh, phối bộ, hỏi và giữ hàng.", "Người bán: danh mục và dòng bán.", "Admin: doanh thu, đơn và chi phí AI."], None),
-    ("MongoDB trong zen", ["BSON document, strict validation và replica set.", "Search, Vector Search và rank fusion.", "Transaction giữ hàng và aggregation báo cáo."], None),
-    ("Thiết kế tám collections", ["users và sellers: định danh và vai trò.", "products và inventory: biến thể nhúng, tồn kho theo SKU.", "carts và orders: revision và snapshot giá.", "scenes và aiUsage: nhãn ảnh và lịch sử chi phí."], None),
-    ("Validation và chỉ mục", ["Validator yêu cầu thuộc tính theo danh mục.", "Unique multikey trên variants.sku.", "Chỉ mục seller + _id và lines.seller + created.", "Partial index held_by_age phục vụ hết hạn."], None),
-    ("Tìm kiếm kết hợp", ["words: từ khóa theo danh mục.", "visual: embedding 256 chiều, cosine.", "Hai nhánh tối đa 40 kết quả, ghép bằng rank fusion.", "Đối chiếu lại tồn kho và thêm ứng viên giá thấp."], None),
-    ("Demo · Từ ảnh đến bộ sản phẩm", ["Tải ảnh, kiểm tra nhãn, phối bộ.", "Ghim món cần giữ và điều chỉnh ngân sách."], "activity-photo.png"),
-    ("Studio · Phương án G", ["Ảnh tràn khung, dải sản phẩm cuộn ngang và thanh tổng tiền bám đáy.", "Thẻ nổi so sánh trước và sau, chênh lệch giá và tổng mới.", "Điện thoại dùng bảng ở đáy ảnh. Có chế độ sáng và tối."], "buyer-preview.jpg"),
-    ("Chọn phương án G", [], None),
-    ("Demo · Trợ lý có dẫn nguồn", ["MongoDB trả dữ liệu, Haiku chọn trích dẫn.", "Server kiểm tra tính liên quan và hiển thị SKU/giá.", "Thiếu bằng chứng: không đủ thông tin."], "buyer-catalogue.jpg"),
-    ("Demo · Checkout và Stripe", ["Đối chiếu revision, giá và tồn kho.", "Transaction giữ hàng trong 45 phút.", "Webhook xác thực và xử lý lặp an toàn."], "buyer-checkout.jpg"),
-    ("Demo · Người bán", ["Lọc cửa hàng theo vai trò và phiên.", "Xem danh mục, tồn kho và dòng bán gần đây."], "seller-report.jpg"),
-    ("Demo · Quản trị viên", ["Aggregation theo ngày Việt Nam.", "Tổng hợp đơn, sản phẩm, doanh thu và chi phí AI."], "admin-report.jpg"),
-    ("Kết quả đo", ["5.000 sản phẩm · 100.000 đơn lịch sử.", "Seller query: 100.001 → 20 document đọc.", "Bốn phương pháp đạt 11/12 top 3, MRR 0,917.", "Vitest 19/19; Playwright 10 pass mỗi cấu hình."], None),
-    ("Kết luận", ["MongoDB kết hợp lưu trữ document, tìm kiếm và giao dịch tồn kho.", "Kết quả fusion dựa trên 12 truy vấn có đánh giá.", "Tiếp theo: thêm truy vấn khó và diễn tập phục hồi."], None),
-]
-ui_scores = [
-    ("Phương án", "Thiết kế", "Dễ dùng", "Sáng tạo", "Nội dung", "Tổng / 40"),
-    ("G", 9, 8, 9, 7, 33),
-    ("F", 9, 7, 8, 8, 32),
-    ("B", 8, 7, 6, 7, 28),
-    ("E", 7, 7, 6, 7, 27),
-    ("D", 7, 6, 6, 7, 26),
-    ("C", 7, 4, 6, 4, 21),
-    ("A", 6, 4, 5, 5, 20),
+    (TOPIC, ["Cơ sở dữ liệu phi quan hệ · 126CPQH02 · Nhóm 14", "Nguyễn Hữu Định (50%) · Nguyễn Minh Tuệ (50%)"], None,
+     "0:00–0:30 · Giới thiệu nhóm và đề tài. Trọng tâm bài là cách tổ chức, truy vấn và cập nhật dữ liệu trong MongoDB."),
+    ("Bài toán và tác nhân", ["Khách vãng lai thử bộ mẫu; người mua phối bộ theo ảnh và ngân sách.", "Người bán xem dữ liệu của cửa hàng; quản trị viên xem số liệu tổng hợp."], "use-buyer.png",
+     "0:30–1:05 · Đi từ một góc bàn có sẵn tới bộ phụ kiện có thể đặt. Khách có thể thử mà chưa cần đăng nhập; thao tác riêng tư yêu cầu xác thực."),
+    ("MongoDB trong kiến trúc zen", ["Next.js dùng driver MongoDB.", "Replica set cho giao dịch nhiều document; mongot phục vụ truy vấn tìm kiếm.", "Ảnh lưu riêng; MongoDB lưu chủ sở hữu và nhãn."], None,
+     "1:05–1:45 · Phân biệt mongod lưu dữ liệu chính với mongot phục vụ tìm kiếm. Khi chỉ mục tìm kiếm chưa cập nhật, giá và tồn kho vẫn kiểm tra từ nguồn."),
+    ("Mô hình document", ["Nhúng biến thể trong sản phẩm và snapshot dòng hàng trong đơn.", "Tách tồn kho theo SKU và tham chiếu người bán.", "Tách giỏ, ảnh, cache lệnh và nhật ký AI theo vòng đời."], None,
+     "1:45–2:25 · Đọc sản phẩm và biến thể cùng nhau. Snapshot giá giúp xem lại đơn mà không lấy giá hiện tại. Tồn kho cập nhật riêng tránh ghi lên toàn bộ sản phẩm."),
+    ("Validation và chỉ mục", ["Schema strict quy định kiểu và trường bắt buộc.", "Unique multikey trên variants.sku; chỉ mục ghép theo cửa hàng.", "Partial index cho đơn đang giữ; TTL chỉ cho cache đề xuất."], None,
+     "2:25–3:05 · Giải thích unique sparse cho digest phiên. TTL của studioIntents dọn cache bảy ngày nhưng không hủy đơn hay trả tồn kho."),
+    ("Từ khóa và vector", ["words: từ khóa có lọc danh mục.", "visual: vector 256 chiều, cosine.", "$rankFusion kết hợp thứ hạng; đối chiếu tồn kho sau truy xuất."], None,
+     "3:05–3:55 · Khi không có vector, hệ thống có đường lấy kết quả từ khóa. Giới hạn của thử nghiệm: bộ câu hỏi ít, dữ liệu tổng hợp, số liệu đã lưu không phải lần đo mới."),
+    ("Từ ảnh đến bộ phụ kiện", ["Tải ảnh, kiểm tra nhãn rồi tìm ứng viên.", "Ghim món và điều chỉnh ngân sách; xem tổng mới trước khi áp dụng."], "guest-studio-w3.jpg",
+     "3:55–4:35 · Ảnh chụp mới của bộ mẫu. Phân biệt bước nhận dạng nhãn với bước ghép sản phẩm. Ghim là ràng buộc đầu vào cho bước phối lại."),
+    ("Trợ lý Studio và danh mục", ["Chỉnh bộ bằng đề xuất, xác nhận và hoàn tác.", "Hỏi đáp danh mục hiển thị nguồn; khi thiếu dữ kiện, không đoán."], "buyer-catalogue.jpg",
+     "4:35–5:15 · Hình lưu trong mã nguồn, không phải lần chụp lại. Trợ lý Studio và hỏi đáp danh mục là hai luồng khác nhau, bật bằng cờ riêng."),
+    ("Giỏ và kiểm soát đồng thời", ["Mỗi báo giá có một revision.", "Sửa giỏ phải khớp buyer và revision cũ.", "Đặt lại cùng revision trả đơn đã tạo thay vì giữ hai lần."], None,
+     "5:15–5:55 · Ví dụ hai tab mở cùng giỏ. Tab ghi trước đổi revision; tab còn lại phải đọc lại báo giá thay vì ghi đè."),
+    ("Giao dịch giữ và trả hàng", ["Cùng transaction: kiểm tra giá và tồn, chuyển available sang held, ghi đơn.", "Hủy hoặc hết hạn: trả lượng giữ.", "Stripe chỉ ở chế độ thử nghiệm."], "buyer-checkout.jpg",
+     "5:55–6:45 · Nếu không đủ hàng ở một dòng thì rollback cả đơn. Lịch quét và webhook thay vì change stream; đối soát phiên thử trước khi trả hàng."),
+    ("Người bán và con trỏ", ["Lọc và chiếu chỉ các dòng của người bán.", "Sắp xếp created và _id giảm dần; lấy dư một dòng để biết còn trang."], "seller-report.jpg",
+     "6:45–7:25 · Nếu hai đơn có cùng ngày giờ, dùng _id phân giải. Chỉ mục lines.seller, created, _id hỗ trợ thứ tự. Không trả thông tin người mua trong phép chiếu."),
+    ("Admin và aggregation", ["$match theo cửa sổ bảy ngày UTC+7.", "$facet tách thống kê đơn và dòng; $unwind chỉ cho nhánh dòng."], "admin-report.jpg",
+     "7:25–8:05 · Một đơn có nhiều sản phẩm vẫn chỉ tính một lần trong nhánh theo ngày. Mở hình báo cáo để chỉ rõ doanh thu, đơn giữ và chi phí AI."),
+    ("Kết quả đã ghi nhận", ["Seed: 5.000 sản phẩm, 100.000 đơn lịch sử.", "Explain trước đây: 100.001 → 20 document đọc cho truy vấn người bán.", "Bộ đo tìm kiếm: 11/12 truy vấn trúng top 3 ở mỗi phương pháp."], None,
+     "8:05–8:45 · Dẫn docs/mongodb.md. Đây là mốc diễn tập với dữ liệu cụ thể, không khẳng định độ trễ hay chất lượng tương tự trên hệ thống khác."),
+    ("Trình diễn và dự phòng", ["URL demo: " + location, "Ưu tiên dữ liệu giả lập cô lập khi không có mạng hoặc dịch vụ AI."], None,
+     "8:45–9:25 · Không dùng tài khoản thật trong phần trình diễn. Fixture là chế độ kiểm thử cục bộ, không chứng minh kết nối AI hoặc Stripe bên ngoài."),
+    ("Kết luận và hướng phát triển", ["Document linh hoạt; transaction bảo toàn tồn kho; aggregation phục vụ báo cáo.", "Mở rộng bộ đo tìm kiếm, diễn tập phục hồi và kiểm tra sau triển khai."], None,
+     "9:25–10:00 · Chốt ba điểm của đồ án. Mời câu hỏi về lựa chọn nhúng, chỉ mục, nhất quán và giới hạn của dữ liệu tổng hợp."),
 ]
 
-prs = Presentation(HERE / "template.pptx")
-for entry in list(prs.slides._sldIdLst):
-    prs.part.drop_rel(entry.rId)
-    prs.slides._sldIdLst.remove(entry)
+deck = Presentation(HERE / "template.pptx")
+for entry in list(deck.slides._sldIdLst):
+    deck.part.drop_rel(entry.rId)
+    deck.slides._sldIdLst.remove(entry)
 
-for index, (title, bullets, figure) in enumerate(slides, 1):
-    slide = prs.slides.add_slide(prs.slide_layouts[4])
+for index, (title, bullets, figure, notes) in enumerate(slides, 1):
+    slide = deck.slides.add_slide(deck.slide_layouts[4])
     slide.background.fill.solid()
     slide.background.fill.fore_color.rgb = RGBColor.from_string("F6F4EB")
-    heading = slide.shapes.add_textbox(Inches(.55), Inches(.4), Inches(8.9), Inches(1.4))
+    heading = slide.shapes.add_textbox(Inches(.55), Inches(.45), Inches(8.9), Inches(1.4))
     heading.text_frame.word_wrap = True
     heading.text_frame.text = title
     heading.text_frame.paragraphs[0].font.size = Pt(23 if index == 1 else 29)
     heading.text_frame.paragraphs[0].font.bold = True
-    body = slide.shapes.add_textbox(Inches(.62), Inches(2.05 if index == 1 else 1.65), Inches(4 if figure else 8.5), Inches(5))
+    body = slide.shapes.add_textbox(Inches(.62), Inches(2.05 if index == 1 else 1.75), Inches(4 if figure else 8.5), Inches(4.8))
     frame = body.text_frame
     frame.word_wrap = True
     for offset, bullet in enumerate(bullets):
         line = frame.add_paragraph() if offset else frame.paragraphs[0]
         line.text = "• " + bullet
         line.font.size = Pt(19 if figure else 23)
-        line.space_after = Pt(15)
-    if title == "Chọn phương án G":
-        frame.text = ("Nhóm dựng bảy phương án, chấm ẩn danh từ ảnh chụp và đối chiếu Astryx, "
-                      "shadcn/ui, Mantine và Base UI. G đạt 33/40 và hiển thị ngân sách, "
-                      "chênh lệch giá và tổng mới trước khi người mua mở giỏ trên điện thoại.")
-        frame.paragraphs[0].font.size = Pt(17)
-        table = slide.shapes.add_table(len(ui_scores), 6, Inches(.7), Inches(2.83), Inches(8.6), Inches(3.54)).table
-        for row, values in zip(table.rows, ui_scores):
-            for cell, value in zip(row.cells, values):
-                cell.text = str(value)
-                cell.text_frame.paragraphs[0].font.size = Pt(14)
+        line.space_after = Pt(14)
     if figure:
         path = HERE / "img" / figure
         with Image.open(path) as image:
             ratio = image.width / image.height
-        width = min(4.65, 5.0 * ratio)
-        slide.shapes.add_picture(str(path), Inches(4.95 + (4.65-width)/2), Inches(1.65),
-                                 width=Inches(width), height=Inches(width/ratio))
+        width = min(4.65, 4.85 * ratio)
+        slide.shapes.add_picture(str(path), Inches(4.95 + (4.65 - width) / 2), Inches(1.75),
+                                 width=Inches(width), height=Inches(width / ratio))
+    slide.notes_slide.notes_text_frame.text = notes
     page = slide.shapes.add_textbox(Inches(9), Inches(7), Inches(.7), Inches(.35))
     page.text_frame.text = str(index)
-prs.save(HERE / "slides.pptx")
+
+deck.save(Path(os.environ.get("ZEN_REPORT_OUT", HERE)) / "slides.pptx")

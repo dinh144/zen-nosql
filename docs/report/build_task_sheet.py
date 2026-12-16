@@ -1,5 +1,6 @@
 """Build the printable task sheet while the original teacher template is unavailable."""
 
+import os
 from pathlib import Path
 
 from docx import Document
@@ -28,18 +29,20 @@ for values in (("MSSV", "Họ tên", "Tỷ lệ đóng góp"), ("……………
     for cell, value in zip(table.add_row().cells, values):
         cell.text = value
 
-doc.add_heading("Bảng tổng hợp chức năng đã thực hiện", level=1)
+doc.add_heading("Phân công theo nhóm công việc", level=1)
 table = doc.add_table(rows=0, cols=4)
 table.style = "Table Grid"
 for values in (
-    ("MSSV", "Họ tên", "Email và điện thoại", "Số nhóm chức năng"),
-    ("………………", "Nguyễn Hữu Định", "Email: ………………\nĐiện thoại: ………………", "3"),
-    ("………………", "Nguyễn Minh Tuệ", "Email: ………………\nĐiện thoại: ………………", "3"),
+    ("Nhóm công việc", "Nguyễn Hữu Định", "Nguyễn Minh Tuệ", "Phạm vi"),
+    ("Studio", "50%", "50%", "Ảnh, nhãn, ghim và ngân sách"),
+    ("Danh mục", "50%", "50%", "Chỉ mục tìm kiếm và hỏi đáp"),
+    ("Hạ tầng và kiểm thử", "50%", "50%", "Replica set, schema và kiểm thử"),
+    ("Giỏ hàng và đơn", "50%", "50%", "Giữ hàng và thanh toán thử"),
+    ("Người bán", "50%", "50%", "Danh mục, tồn kho, dòng bán"),
+    ("Quản trị", "50%", "50%", "Đơn, doanh thu, chi phí AI"),
 ):
     for cell, value in zip(table.add_row().cells, values):
         cell.text = value
 
-doc.add_paragraph("Nguyễn Hữu Định: Studio và AI; danh mục và tìm kiếm; hạ tầng và kiểm thử.")
-doc.add_paragraph("Nguyễn Minh Tuệ: giỏ hàng, đơn hàng và Stripe; báo cáo người bán; báo cáo admin.")
 doc.add_paragraph("Chữ ký sinh viên: …………………………")
-doc.save(HERE / "phan-cong-nhiem-vu.docx")
+doc.save(Path(os.environ.get("ZEN_REPORT_OUT", HERE)) / "phan-cong-nhiem-vu.docx")

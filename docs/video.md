@@ -1,5 +1,11 @@
 # zen demo video
 
+## Wave 3: fixture only
+
+Do not run the historical `--reshoot` command below for this hand-in: it is configured for live Claude/Vertex and external Stripe test checkout. Use an isolated, directly seeded `goc_e2e` replica set with `words` and `visual` READY, local provider fixtures and no external payment account. The buyer handoff in `e2e/buyer-handoff.spec.ts` exercises the relevant local path with the fixtures in `playwright.config.ts`; the legacy capture runner is not a drop-in replacement. The local checkout should visibly be marked as a simulation. Do not show credential entry, IDs from a payment provider or personal data. Use existing capture and assembly components only, with free `vi-VN-HoaiMyNeural` at `+0%` and matching Vietnamese subtitles.
+
+## Historical capture procedure
+
 From the project root, run the entire re-shoot with the local demo MongoDB and its Search indexes running. Configure the three seed account passwords, Claude, Vertex ADC and a Stripe test key as for the app.
 
 ```sh

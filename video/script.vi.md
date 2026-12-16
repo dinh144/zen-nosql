@@ -8,7 +8,7 @@ Nhóm 14 · 126CPQH02 · Nguyễn Hữu Định · Nguyễn Minh Tuệ
 
 ## 01-title | 22
 
-Đây là zen, ứng dụng tái tạo góc làm việc từ ảnh theo ngân sách. Khách có thể thử bộ mẫu ngay trên trang chủ. Trong video, nhóm sẽ trình bày luồng từ ảnh đến đặt giữ hàng, cùng các thao tác trên cơ sở dữ liệu phi quan hệ.
+Đây là zen, ứng dụng tái tạo góc làm việc từ ảnh theo ngân sách. Nhóm dùng dữ liệu và dịch vụ giả lập để minh họa luồng từ ảnh đến đặt hàng. Các truy vấn và giao dịch chạy trên cơ sở dữ liệu thử nghiệm.
 
 ## 02-photo | 43
 
@@ -34,7 +34,7 @@ Tôi kiểm tra bộ sản phẩm trong giỏ rồi đặt giữ hàng. Máy ch�
 
 ## 06-stripe | 22
 
-Khi bật chế độ thử nghiệm, giỏ có mục thanh toán thử. Đơn chỉ được xác nhận đã trả tiền khi máy chủ đối chiếu phiên thanh toán với Straip. Đây là luồng thử nghiệm, không thu tiền thật.
+Giỏ có mục thanh toán thử. Ở bản demo, máy chủ đối chiếu phiên với dịch vụ Straip giả lập trên máy cục bộ. Đơn đổi trạng thái sau khi xác nhận; không gửi giao dịch ra ngoài và không thu tiền thật.
 
 ## 09-mongo | 90
 
@@ -56,4 +56,4 @@ Quản trị viên xem số đơn theo ngày, sản phẩm bán chạy và doanh
 
 ## 10-recap | 17
 
-Bộ dữ liệu thử có năm nghìn sản phẩm và một trăm nghìn đơn lịch sử. Bốn cách tìm kiếm cùng đạt mười một trên mười hai ở ba vị trí đầu. Đây là dữ liệu tổng hợp. Cảm ơn thầy và các bạn đã theo dõi.
+Bộ thử có năm nghìn sản phẩm và một trăm nghìn đơn lịch sử. Trong phép đo trước đây, cả bốn cách tìm kiếm trúng mười một trên mười hai ở ba vị trí đầu. Cảm ơn thầy và các bạn.

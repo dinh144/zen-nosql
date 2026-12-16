@@ -7,6 +7,7 @@ the template's cover paragraphs, its frame image and its footer are then spliced
 Figures are referenced directly by the Markdown.
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -16,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE / "cover.docx"
-OUT = HERE / "bao-cao.docx"
+OUT = Path(os.environ.get("ZEN_REPORT_OUT", HERE)) / "bao-cao.docx"
 
 TOPIC = "Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)"
 COVER_TEXT = {
@@ -72,7 +73,8 @@ def reference_doc(tmp: Path) -> Path:
 def markdown(tmp: Path) -> Path:
     md = (HERE / "bao-cao.md").read_text(encoding="utf-8")
     out = tmp / "bao-cao.md"
-    out.write_text(md, encoding="utf-8")
+    location = os.environ.get("ZEN_DEPLOY_URL", "[CHƯA TRIỂN KHAI — điền URL demo HTTPS]")
+    out.write_text(md.replace("{{ZEN_DEPLOY_URL}}", location), encoding="utf-8")
     return out
 
 
