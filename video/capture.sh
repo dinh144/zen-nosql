@@ -6,6 +6,11 @@ cd "$(dirname "$0")/.."
 : "${VIDEO_WORK_DIR:?Set an absolute private directory for footage and logs}"
 [[ "$VIDEO_WORK_DIR" = /* ]] || { echo "Use an absolute work directory" >&2; exit 2; }
 mkdir -p "$VIDEO_WORK_DIR"
+case ${VIDEO_TARGET:-fixture} in
+  live) exec env -u NODE_OPTIONS -u DEBUG -u PWDEBUG node video/capture/deployed.mjs "$@" ;;
+  fixture|rehearsal) ;;
+  *) echo 'Expected fixture, rehearsal or live' >&2; exit 2 ;;
+esac
 export MONGODB_DB=goc_e2e ZEN_TEST_DB=goc_e2e ZEN_TEST_USE_SEEDED_DB=1
 export ZEN_E2E_FIXTURE_HAIKU=1 ZEN_INLINE_EDITS=1 ZEN_TEXT_EDITS=1 ZEN_CATALOGUE_QA=1
 export ZEN_AUTOEMBED=0 NEXT_TELEMETRY_DISABLED=1
@@ -46,7 +51,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-APP_URL="$VIDEO_APP_URL" ZEN_AUTOEMBED=1 "${fixture[@]}" node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4428 > "$VIDEO_WORK_DIR/next-main.log" 2>&1 &
+semantic_fixture=1
+if [[ ${VIDEO_TARGET:-fixture} == rehearsal ]]; then semantic_fixture=0; fi
+APP_URL="$VIDEO_APP_URL" ZEN_AUTOEMBED=$semantic_fixture "${fixture[@]}" node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4428 > "$VIDEO_WORK_DIR/next-main.log" 2>&1 &
 pids+=("$!")
 APP_URL="$VIDEO_STRIPE_URL" STRIPE_SECRET_KEY=sk_test_fixture "${fixture[@]}" node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4679 > "$VIDEO_WORK_DIR/next-stripe.log" 2>&1 &
 pids+=("$!")
@@ -55,5 +62,9 @@ for origin in "$VIDEO_APP_URL" "$VIDEO_STRIPE_URL"; do
 done
 kill -0 "${pids[@]}"
 
+if [[ ${VIDEO_TARGET:-fixture} == rehearsal ]]; then
+  "${fixture[@]}" video/capture/deployed.mjs "$@"
+  exit
+fi
 "${fixture[@]}" node_modules/@playwright/test/cli.js test --config video/playwright.config.ts "$@"
 "${fixture[@]}" video/mongo/run.mjs

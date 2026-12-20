@@ -3,15 +3,15 @@ import concurrent.futures
 import os
 from pathlib import Path
 import re
-from shutil import copyfile
 import subprocess
 import sys
 import time
 
 root = Path(__file__).resolve().parent
-work = root / ".work"
+live = os.environ.get("VIDEO_TARGET") == "live"
+work = Path(os.environ.get("VIDEO_WORK_DIR", root / ".work"))
 work.mkdir(exist_ok=True)
-parts = re.split(r"^## ([\w-]+) \| (\d+)\s*$", (root / "script.vi.md").read_text(), flags=re.M)
+parts = re.split(r"^## ([\w-]+) \| (\d+)\s*$", (root / ("script.vi.md" if live else "script.fixture.vi.md")).read_text(), flags=re.M)
 tts = os.environ.get("EDGE_TTS", "edge-tts")
 
 def cached(shot, body):
@@ -90,13 +90,6 @@ def render(shot, body):
         (work / f"{shot}.srt").write_text("\n\n".join(entries) + "\n")
     print(shot, flush=True)
 
-def prepare(shot, body):
-    render(shot, body)
-    if target := os.environ.get("VIDEO_WORK_DIR"):
-        for ext in (".wav", ".srt"):
-            name = shot + ext
-            copyfile(work / name, Path(target) / name)
-
 with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-    for job in [pool.submit(prepare, parts[i], parts[i + 2]) for i in range(1, len(parts), 3) if not sys.argv[1:] or parts[i] in sys.argv[1:]]:
+    for job in [pool.submit(render, parts[i], parts[i + 2]) for i in range(1, len(parts), 3) if not sys.argv[1:] or parts[i] in sys.argv[1:]]:
         job.result()

@@ -14,9 +14,9 @@ Nếu một đơn có nhiều mặt hàng, làm sao tính doanh thu theo ngày v
 
 **Phạm vi thực nghiệm**
 
-Nhóm dùng dữ liệu tổng hợp. Các ví dụ JSON và pipeline được rút gọn để dễ đối chiếu. Các ảnh giao diện trong Chương 3 chụp từ môi trường kiểm thử cục bộ; phản hồi AI và bước thanh toán trong ảnh dùng dữ liệu giả lập, không có giao dịch thật. Phép đo Q1 trong mục 3.14 là một lần đo độc lập, không phải số liệu của hệ thống đang chạy.
+Nhóm dùng dữ liệu sản phẩm tổng hợp. Các ví dụ JSON và pipeline được rút gọn để dễ đối chiếu. Ảnh giao diện ở Chương 3 chụp trên bản triển khai AWS đêm 20 rạng sáng 21/12/2026. Hỏi zen và tìm bằng ảnh gọi dịch vụ mô hình trực tuyến. Nhóm chỉ đối chiếu số tiền trên Stripe thử nghiệm, không nhập thẻ. Q1 ở mục 3.14 là phép đo cục bộ độc lập, không phải số liệu vận hành của AWS.
 
-Địa chỉ trình diễn: {{ZEN_DEPLOY_URL}}. Nhóm kiểm tra lại các luồng chính trên bản triển khai W3 ngày 20/12/2026.
+Địa chỉ trình diễn: {{ZEN_DEPLOY_URL}}. Nhóm kiểm tra lại các luồng chính trên bản triển khai W3b ngày 20/12/2026.
 
 ---
 
@@ -263,7 +263,7 @@ Hai cột kết hợp trong trang quản trị dùng chung véc-tơ truy vấn v
 
 **Tìm bằng ảnh.** Người mua đã đăng nhập có thể chọn ảnh JPEG, PNG hoặc WebP tối đa 512 KiB trong danh mục. Khác với tải ảnh cả góc làm việc vào Studio, luồng này tạo véc-tơ cho ảnh truy vấn rồi chạy $vectorSearch trực tiếp trên multimodal, có thể lọc theo danh mục. Hệ thống lấy tối đa 12 sản phẩm, tra kho theo SKU và ưu tiên biến thể còn hàng khi hiển thị thẻ. Kết quả không phải báo giá hay cam kết giữ hàng.
 
-![Hình 3.1. Điều khiển tìm bằng ảnh trong danh mục của người mua](img/image-search.png){width=15.3cm}
+![Hình 3.1. Kết quả tìm bằng ảnh trong danh mục của người mua](img/image-search.png){width=15.3cm}
 
 Khi mở chi tiết từ thẻ danh mục, ảnh có thể chuyển tiếp giữa hai trang trên trình duyệt hỗ trợ. Người dùng chọn giảm chuyển động vẫn mở được chi tiết mà không cần hiệu ứng.
 
@@ -374,13 +374,13 @@ Studio đặt ảnh, điểm đánh dấu và dải sản phẩm cùng khung. Đ
 
 ## 3.11. Hỏi zen và giỏ hàng
 
-Hỏi zen dùng Claude Sonnet 5.5 với năm công cụ cố định: search_products, filter_products, cheapest_products, product_details và show_products. Máy chủ kiểm tra tham số và dựng truy vấn MongoDB; mô hình không gửi pipeline tùy ý. Khi tìm món rẻ nhất, máy chủ nối inventory và sắp giá các biến thể còn hàng, không chỉ xét nhóm kết quả liên quan nhất.
+Hỏi zen dùng Claude Sonnet 5.5 với năm công cụ: search_products, filter_products, cheapest_products, product_details và show_products. Máy chủ kiểm tra tham số và dựng truy vấn MongoDB, không nhận pipeline tùy ý. Để tìm chuột rẻ nhất, máy chủ nối inventory và xếp các biến thể còn hàng theo giá.
 
-Giao diện nhận các bước công cụ và câu trả lời theo luồng. Thẻ nguồn chỉ dùng SKU công cụ trả về trong cùng yêu cầu, kèm giá, tồn và nút thêm vào giỏ. Khi hỏi về chuột rồi đèn trong một lượt, bản W3 giữ cả hai liên kết G1444 và G1060 từ hai đợt kết quả.
+Giao diện nhận tiến trình và câu trả lời theo luồng. Thẻ nguồn chỉ dùng SKU do công cụ trả về trong lượt hỏi. Khi hỏi về chuột và đèn, bản W3b giữ cả hai liên kết G1444 và G1890 từ hai đợt kết quả.
 
-![Hình 3.4. Hỏi zen trả lời về chuột máy tính kèm thẻ nguồn](img/chat.png){width=12.2cm}
+![Hình 3.4. Hỏi zen trả lời về chuột máy tính kèm thẻ nguồn](img/chat.png){width=3.5cm}
 
-![Hình 3.5. Giỏ hàng và các dòng của báo giá](img/cart.png){width=12.2cm}
+![Hình 3.5. Giỏ hàng sau khi thêm chuột G1444 từ thẻ nguồn](img/cart.png){width=12.5cm}
 
 ---
 
@@ -430,7 +430,7 @@ Qua bài toán mua một bộ phụ kiện, nhóm nhận thấy ranh giới tài
 
 Kiểm thử với hai người cùng đặt món cuối cho thấy chỉ một người giữ được hàng. Thử nghiệm theo ngày cũng chỉ ra vì sao không thể tách dòng trước khi tính tổng đơn. Đây là hai trường hợp mà một giao diện hiển thị đúng ở lần dùng đầu tiên chưa đủ để kết luận dữ liệu đúng.
 
-**Giới hạn.** Dữ liệu tổng hợp và ảnh chụp cục bộ không chứng minh độ liên quan của tìm kiếm hay tốc độ trên AWS. Khi kiểm tra W3 trực tuyến, nhóm phát hiện hai lỗi trợ năng: độ tương phản của ô hỏi trống ở nền sáng và tiêu điểm sau khi hoàn tác trong Studio.
+**Giới hạn.** Dữ liệu tổng hợp không chứng minh độ liên quan của tìm kiếm hay tốc độ trên AWS. Trên bản W3b, tám lần quét ô hỏi trống ở hai ngôn ngữ và hai giao diện sáng, tối, cùng hai lần quét sau khi hoàn tác trong Studio đều không báo lỗi trợ năng. Kết quả chỉ áp dụng cho các trạng thái đã kiểm tra.
 
 **Hướng phát triển.** Bổ sung bộ chọn chế độ tìm kiếm cho khách chưa đăng nhập, tạo sản phẩm mới kèm ảnh cho người bán và chỉnh giỏ bằng câu lệnh tự do ngay trên trang giỏ. Nhóm cũng muốn đánh giá độ liên quan trên truy vấn tiếng Việt do người dùng viết và đo riêng thời gian tạo véc-tơ với thời gian truy xuất.
 
@@ -438,7 +438,7 @@ Kiểm thử với hai người cùng đặt món cuối cho thấy chỉ một 
 
 MongoDB Manual: Data Modeling, Multikey Indexes, Transactions, TTL Indexes, Change Streams, $facet, $densify, $fill và $setWindowFields. MongoDB Search: $search, $vectorSearch, $rankFusion và $scoreFusion.
 
-Mã nguồn zen, bản tích hợp 310a5eb: lib/search.ts, lib/embed.ts, lib/image-search.ts, lib/assistant/tools.ts, lib/seller-orders.ts, lib/checkout.ts, lib/reports.ts và lib/order-feed.ts. Kết quả Q1: docs/quantization-bench.json; mã đo: scripts/quantization-bench.ts.
+Mã nguồn zen, bản 0b68979: lib/search.ts, lib/embed.ts, lib/image-search.ts, lib/assistant/tools.ts, lib/seller-orders.ts, lib/checkout.ts, lib/reports.ts và lib/order-feed.ts. Kết quả Q1: docs/quantization-bench.json; mã đo: scripts/quantization-bench.ts.
 
 Kiểm tra trực tuyến ngày 20/12/2026: cả ba vai đăng nhập được; ảnh mẫu trả đèn G0 đầu tiên, giỏ một chuột G1444 khớp số tiền 120.000 ₫ trên Stripe thử. Nhóm dừng trước khi nhập thẻ. Bản sửa hai lỗi trợ năng (0b68979) đạt kiểm tra cục bộ: 275/275 kiểm thử đơn vị ở cả hai lần chạy; trình duyệt đạt 91 ca, bỏ qua 6 ca có điều kiện, không có ca thất bại.
 

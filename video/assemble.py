@@ -13,7 +13,8 @@ os.chdir(root)
 work = Path(os.environ.get("VIDEO_WORK_DIR", ".work"))
 out = Path(os.environ.get("VIDEO_OUT_DIR", "out"))
 out.mkdir(exist_ok=True)
-parts = re.split(r"^## ([\w-]+) \| (\d+)\s*$", Path("script.vi.md").read_text(), flags=re.M)
+live = os.environ.get("VIDEO_TARGET") == "live"
+parts = re.split(r"^## ([\w-]+) \| (\d+)\s*$", Path("script.vi.md" if live else "script.fixture.vi.md").read_text(), flags=re.M)
 shots = [(parts[i], int(parts[i+1]), parts[i+2]) for i in range(1, len(parts), 3)]
 
 def run(*args):
@@ -38,14 +39,24 @@ def card(name, title, lines, mono=False):
     im.save(work / (name + ".png"))
 
 card("opening", "Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)",
+     ["Cơ sở dữ liệu phi quan hệ  ·  Nhóm 14", "Thao tác trên bản triển khai AWS với dữ liệu mẫu", "Stripe ở chế độ thử nghiệm · Không thanh toán"] if live else
      ["Cơ sở dữ liệu phi quan hệ  ·  Nhóm 14", "Quay trên cơ sở dữ liệu thử nghiệm cục bộ", "Không có phản hồi mô hình hoặc thanh toán trực tiếp"])
-card("10-recap", "Kết quả và giới hạn", ["Ảnh → danh mục → giỏ hàng → giữ và trả tồn kho",
+card("10-recap", "Kết quả và giới hạn", ["Ảnh → Hỏi zen → giỏ hàng → giữ hàng → Stripe thử nghiệm",
+     "Tìm kiếm: từ khóa và véc-tơ Gemini. Voyage chỉ kiểm tra cục bộ.",
+     "Q1: 50 truy vấn cục bộ, không phải số liệu AWS.", "Không nhập thông tin thẻ hoặc thanh toán."] if live else ["Ảnh → danh mục → giỏ hàng → giữ và trả tồn kho",
      "Giả lập: nhận dạng, trợ lý, véc-tơ truy vấn và nhánh ngữ nghĩa.",
      "Q1: phép đo lịch sử cục bộ, không phải số liệu triển khai.", "Không có giao dịch thanh toán."])
 mongo = [("product","Document sản phẩm",11),("indexes","Chỉ mục tìm kiếm",8),("fusion","Truy vấn kết hợp",14),
          ("seller","Kế hoạch truy vấn của người bán",14),("inventory","Tồn kho trong giao dịch",19)]
 for name, title, seconds in mongo:
-    card("proof-" + name, "MongoDB  /  " + title, (work / ("mongo-" + name + ".txt")).read_text().splitlines()[:15], True)
+    card("proof-" + name, "MongoDB cục bộ  /  " + title, (work / ("mongo-" + name + ".txt")).read_text().splitlines()[:15], True)
+
+if live:
+    card("06-stripe", "Stripe Checkout  /  Số tiền thử nghiệm", ["Chỉ chụp vùng số tiền trên trang thanh toán.", "Không nhập thẻ, không thanh toán."])
+    with Image.open(work / "06-stripe.png") as background, Image.open(work / "amount.png") as amount:
+        width = 580
+        background.paste(amount.resize((width, round(width * amount.height / amount.width)), Image.Resampling.LANCZOS), (100, 510))
+        background.save(work / "06-stripe.png")
 
 def video(name, source, seconds, still=False, cuts=()):
     opts = ["-loop", "1", "-framerate", "30"] if still else []
@@ -65,6 +76,9 @@ def concat(paths, dest):
     run("-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", dest)
 
 def shot_video(shot, limit):
+    if live and shot in {"05-hold", "06-stripe"}:
+        source = work / "report/checkout.png" if shot == "05-hold" else work / "06-stripe.png"
+        return video(shot, source, limit, True)
     if shot == "09-mongo":
         dest = work / "09-mongo-video.mp4"
         concat([video("proof-" + n, work / f"proof-{n}.png", seconds, True) for n,_,seconds in mongo], dest)
