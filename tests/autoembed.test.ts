@@ -35,6 +35,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 test.each(["0", undefined])("disabled (%s) neither installs the index nor probes it", async flag => {
@@ -61,12 +62,51 @@ test("the flag installs only the missing optional index without adding it to req
   list.mockResolvedValue(required);
   await ensureCatalogueIndexes(products);
   expect(createIndex).toHaveBeenCalledExactlyOnceWith({ name: "semantic", type: "vectorSearch", definition: { fields: [
-    { type: "autoEmbed", path: "description", model: "voyage-4-lite", numDimensions: 256, similarity: "cosine", quantization: "scalar" },
+    { type: "autoEmbed", path: "description", modality: "text", model: "voyage-4-lite", numDimensions: 256, similarity: "cosine", quantization: "scalar" },
     { type: "filter", path: "category" },
   ] } });
   expect(catalogueIndexesReady(required)).toBe(true);
   expect(catalogueIndexesReady([...required, { ...ready, status: "BUILDING", queryable: false }])).toBe(true);
   expect(catalogueIndexesReady(required.slice(1))).toBe(false);
+});
+
+test.each(["creation", "validation"])("optional index %s failure warns safely and does not block required setup", async failure => {
+  const { products } = await import("../lib/db.ts");
+  const { ensureCatalogueIndexes } = await import("../lib/catalogue-indexes.ts");
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const providerMessage = "fixture private provider detail";
+  list.mockResolvedValue(failure === "validation" ? [{ ...ready, latestDefinition: { fields: [providerMessage] } }] : []);
+  createIndex.mockImplementation(async ({ name }) => {
+    if (name === "semantic") throw Error(providerMessage);
+    return name;
+  });
+
+  await expect(ensureCatalogueIndexes(products)).resolves.toBeUndefined();
+  expect(createIndex.mock.calls.map(([index]) => index.name)).toEqual(
+    failure === "creation" ? ["words", "multimodal", "multimodal_float", "semantic"] : ["words", "multimodal", "multimodal_float"],
+  );
+  expect(warning).toHaveBeenCalledExactlyOnceWith("Optional semantic search index setup failed; continuing with required indexes.");
+});
+
+test.each(["words", "multimodal", "multimodal_float"])("required %s creation and validation failures still reject", async name => {
+  const { products } = await import("../lib/db.ts");
+  const { ensureCatalogueIndexes } = await import("../lib/catalogue-indexes.ts");
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const error = Error("fixture required creation failure");
+  list.mockResolvedValue([]);
+  createIndex.mockImplementation(async index => {
+    if (index.name === name) throw error;
+    return index.name;
+  });
+
+  await expect(ensureCatalogueIndexes(products)).rejects.toBe(error);
+  expect(createIndex).not.toHaveBeenCalledWith(expect.objectContaining({ name: "semantic" }));
+
+  createIndex.mockClear();
+  list.mockResolvedValue([{ name, latestDefinition: {} }]);
+  await expect(ensureCatalogueIndexes(products)).rejects.toThrow(`Unexpected search index definition: ${name}`);
+  expect(createIndex).not.toHaveBeenCalled();
+  expect(warning).not.toHaveBeenCalled();
 });
 
 test("operational readiness caches both outcomes for 60 seconds and shares concurrent probes", async () => {

@@ -38,13 +38,14 @@ export const semanticIndex = {
   type: "vectorSearch",
   definition: {
     fields: [
-      { type: "autoEmbed", path: "description", model: semanticModel, numDimensions: 256, similarity: "cosine", quantization: "scalar" },
+      { type: "autoEmbed", path: "description", modality: "text", model: semanticModel, numDimensions: 256, similarity: "cosine", quantization: "scalar" },
       { type: "filter", path: "category" },
     ],
   },
 } satisfies SearchIndexDescription;
 
-export const catalogueIndexes = process.env.ZEN_AUTOEMBED === "1" ? [...requiredIndexes, semanticIndex] : requiredIndexes;
+const semanticEnabled = process.env.ZEN_AUTOEMBED === "1";
+export const catalogueIndexes = semanticEnabled ? [...requiredIndexes, semanticIndex] : requiredIndexes;
 
 function validateDefinitions(indexes: Document[], expectedIndexes: SearchIndexDescription[]) {
   for (const expected of expectedIndexes) {
@@ -70,8 +71,16 @@ export function catalogueIndexesReady(indexes: Document[]) {
 
 export async function ensureCatalogueIndexes(products: Collection<Product>) {
   const existing = await products.listSearchIndexes().toArray();
-  validateDefinitions(existing, catalogueIndexes);
-  for (const index of catalogueIndexes) {
+  validateDefinitions(existing, requiredIndexes);
+  for (const index of requiredIndexes) {
     if (!existing.some(({ name }) => name === index.name)) await products.createSearchIndex(index);
+  }
+  if (!semanticEnabled) return;
+
+  try {
+    if (existing.some(({ name }) => name === semanticIndex.name)) validateDefinitions(existing, [semanticIndex]);
+    else await products.createSearchIndex(semanticIndex);
+  } catch {
+    console.warn("Optional semantic search index setup failed; continuing with required indexes.");
   }
 }
