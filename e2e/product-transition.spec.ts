@@ -38,17 +38,26 @@ for (const [lang, theme] of [["en", "light"], ["vi", "dark"]]) {
 test("reduced motion and partial or missing transition support retain navigation", async ({ page }) => {
   for (const fallback of ["reduced", "partial", "unsupported"]) {
     await page.emulateMedia({ reducedMotion: fallback === "reduced" ? "reduce" : "no-preference" });
-    await page.addInitScript((mode) => {
-      if (mode === "unsupported") Object.defineProperty(document, "startViewTransition", { value: undefined });
-      if (mode === "partial") Object.defineProperty(window, "PageSwapEvent", { value: undefined });
-    }, fallback);
     await page.goto("/catalogue?lang=en&theme=light");
-    await page.evaluate(() => { (window as Window & { u2Marker?: boolean }).u2Marker = true; });
+    await page.evaluate((mode) => {
+      if (mode === "partial") {
+        const supports = CSS.supports.bind(CSS);
+        CSS.supports = (property: string, value?: string) => property !== "view-transition-name" &&
+          (value === undefined ? supports(property) : supports(property, value));
+      }
+      document.documentElement.dataset.transitions = "0";
+      const start = document.startViewTransition.bind(document);
+      Object.defineProperty(document, "startViewTransition", { value: mode === "unsupported" ? undefined :
+        (...args: Parameters<Document["startViewTransition"]>) => {
+          document.documentElement.dataset.transitions = "1";
+          return start(...args);
+        } });
+    }, fallback);
     const card = page.locator(".browse-card").first();
     await card.click();
     await expect(page).toHaveURL(/\/products\//);
     await expect(page.locator(".offer-grid article").first()).toBeVisible();
-    expect(await page.evaluate(() => (window as Window & { u2Marker?: boolean }).u2Marker)).toBe(true);
+    await expect(page.locator("html")).toHaveAttribute("data-transitions", "0");
   }
 });
 
