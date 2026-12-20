@@ -132,8 +132,12 @@ test("assistant clears partial results on failed streams and accepts retries", a
   await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
   const panel = page.getByRole("dialog");
   for (let index = 1; index <= 4; index++) {
-    await panel.getByLabel("Câu hỏi", { exact: true }).fill(`Question ${index}`);
-    await panel.getByRole("button", { name: "Gửi câu hỏi" }).click();
+    if (index === 2) {
+      await panel.getByRole("button", { name: "Thử lại" }).click();
+    } else {
+      await panel.getByLabel("Câu hỏi", { exact: true }).fill(`Question ${index}`);
+      await panel.getByRole("button", { name: "Gửi câu hỏi" }).click();
+    }
     if (index % 2) {
       await expect(panel.getByRole("status")).toContainText("Không thể trả lời");
       await expect(panel.getByRole("textbox")).toHaveValue(`Question ${index}`);
@@ -142,7 +146,8 @@ test("assistant clears partial results on failed streams and accepts retries", a
       await expect(panel.getByRole("button", { name: "Thêm vào giỏ" })).toHaveCount(0);
     } else {
       await expect(panel.getByText("Success", { exact: true })).toHaveCount(index / 2);
-      expect(requests[index - 1].messages.some(message => message.content === `Question ${index - 1}`)).toBe(false);
+      if (index === 2) expect(requests[1].messages).toEqual(requests[0].messages);
+      else expect(requests[index - 1].messages.some(message => message.content === `Question ${index - 1}`)).toBe(false);
     }
   }
 });
@@ -166,6 +171,9 @@ test("buyer streams assistant results and adds a product", async ({ page, email 
   const trigger = page.getByRole("button", { name: "Hỏi zen" });
   await trigger.press("Enter");
   await expect(page.getByLabel("Câu hỏi", { exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Chuột nào rẻ nhất và còn hàng?" }).press("Enter");
+  await expect(page.getByLabel("Câu hỏi", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Câu hỏi", { exact: true })).toHaveValue("Chuột nào rẻ nhất và còn hàng?");
   await page.getByLabel("Câu hỏi", { exact: true }).fill("Tìm đèn");
   await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
   const dialog = page.getByRole("dialog");

@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { ArrowUp, ArrowUpRight, Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PromptInput, PromptInputSubmit, PromptInputTextarea } from "@/components/ai-elements/prompt-input";
@@ -38,10 +39,16 @@ export default function AssistantPanel({ buyer }: { buyer: boolean }) {
   const preferences = new URLSearchParams({ lang, theme }).toString();
   const t = (vi: string, en: string) => lang === "vi" ? vi : en;
   const price = priceFormatter(lang === "en");
+  const prompts = [
+    { photo: "mouse-ivory-palm", text: t("Chuột nào rẻ nhất và còn hàng?", "Which in-stock mouse costs the least?") },
+    { photo: "lamp-tangerine-dome", text: t("Có đèn bàn nào dưới 500.000 ₫?", "Any desk lamps under 500,000 ₫?") },
+    { photo: "keyboard-mint-75", text: t("So sánh hai bàn phím giá thấp nhất", "Compare the two cheapest keyboards") },
+  ];
   const [messages, setMessages] = useState<Message[]>([]);
   const [steps, setSteps] = useState<Step[]>([]);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
+  const [failedQuestion, setFailedQuestion] = useState("");
   const [question, setQuestion] = useState("");
   const transcript = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -54,6 +61,8 @@ export default function AssistantPanel({ buyer }: { buyer: boolean }) {
 
   async function ask(text: string) {
     if (pending) return;
+    composer.current?.focus();
+    setFailedQuestion("");
     followReply.current = true;
     const next: Message[] = [...messages, { role: "user", content: text.trim() }];
     setMessages([...next, { role: "assistant", content: "" }]);
@@ -120,24 +129,40 @@ export default function AssistantPanel({ buyer }: { buyer: boolean }) {
       setMessages(current => current.slice(0, -2));
       setSteps([]);
       setQuestion(draft => draft || text);
-      setNotice(t("Không thể trả lời lúc này. Vui lòng thử lại.", "Unable to answer right now. Please try again."));
+      setFailedQuestion(text);
     } finally { setPending(false); }
   }
 
   return <Sheet>
-    <SheetTrigger render={<Button className="m-5 transition-transform" />}>{t("Hỏi zen", "Ask zen")}</SheetTrigger>
-    <SheetContent initialFocus={buyer ? composer : undefined} className="data-[side=right]:w-full data-[side=right]:sm:max-w-lg data-starting-style:opacity-100 data-ending-style:opacity-100" aria-describedby="assistant-description" closeLabel={t("Đóng", "Close")}>
-      <SheetHeader><SheetTitle>{t("Hỏi zen", "Ask zen")}</SheetTitle>
-        <SheetDescription id="assistant-description">{t("Tìm sản phẩm phù hợp với bạn.", "Find products that fit your needs.")}</SheetDescription></SheetHeader>
+    <SheetTrigger render={<Button className="m-5 min-h-11 transition-transform" />}><img alt="" src="/brand/companion.svg" width="22" height="22" />{t("Hỏi zen", "Ask zen")}</SheetTrigger>
+    <SheetContent initialFocus={buyer ? composer : undefined} className={`${styles.sheet} data-starting-style:opacity-100 data-ending-style:opacity-100`} aria-describedby="assistant-description" closeLabel={t("Đóng", "Close")}>
+      <SheetHeader className={styles.header}>
+        <img alt="" src="/brand/companion.svg" width="44" height="44" />
+        <div><SheetTitle className={styles.title}>{t("Hỏi zen", "Ask zen")}</SheetTitle>
+          <SheetDescription id="assistant-description">{t("So sánh giá và kiểm tra tồn kho.", "Compare prices and check stock.")}</SheetDescription></div>
+      </SheetHeader>
       {!buyer ? <div className="px-4"><p>{t("Đăng nhập bằng tài khoản người mua để hỏi zen.", "Sign in with a buyer account to ask zen.")}</p><CatalogueSignIn lang={lang} theme={theme} assistant /></div> : <>
         <div ref={transcript} className={`${styles.history} flex-1 overflow-y-auto px-4 space-y-4`} aria-live="polite" aria-busy={pending} tabIndex={0} role="region" aria-label={t("Lịch sử hội thoại", "Conversation history")}
           onScroll={({ currentTarget }) => {
             followReply.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 1;
           }}>
-          {messages.map((message, index) => <div key={index} className="space-y-2" data-role={message.role}>
-          {message.role === "user" ? <p className="whitespace-pre-wrap"><strong>{t("Bạn", "You")}:</strong> {message.content}</p> : <>
-            <strong>zen</strong>
-            {index === messages.length - 1 && steps.map(step => <p key={step.id} className="text-sm text-muted-foreground">{toolLabel(step.tool, t)} · {step.state === "running" ? t("Đang xử lý", "Running") : step.state === "done" ? t("Hoàn tất", "Done") : t("Lỗi", "Error")}</p>)}
+          {!messages.length && !failedQuestion && <div className={styles.welcome}>
+            <h3>{t("Bạn đang tìm gì cho góc làm việc?", "What do you need for your workspace?")}</h3>
+            {prompts.map(({ photo, text }) => <Button key={text} variant="ghost" onClick={() => {
+              setQuestion(text);
+              composer.current?.focus();
+            }}>
+              <img src={`/portraits/v1/${photo}.webp`} alt="" width="44" height="44" />
+              {text}<ArrowUpRight />
+            </Button>)}
+          </div>}
+          {messages.map((message, index) => <div key={index} className="space-y-3" data-role={message.role}>
+          {message.role === "user" ? <p className="whitespace-pre-wrap"><strong className="sr-only">{t("Bạn", "You")}:</strong> {message.content}</p> : <>
+            <strong className={styles.author}><img src="/brand/companion.svg" width="26" height="26" alt="" />zen</strong>
+            {index === messages.length - 1 && steps.map(step => <p key={step.id} className={styles.step}>
+              {step.state === "running" ? <LoaderCircle className="motion-safe:animate-spin" /> : step.state === "done" ? <Check /> : <CircleAlert />}
+              {toolLabel(step.tool, t)}<span className="sr-only"> · {step.state === "running" ? t("Đang xử lý", "Running") : step.state === "done" ? t("Hoàn tất", "Done") : t("Lỗi", "Error")}</span>
+            </p>)}
             {message.content && <Answer text={message.content} tableLabel={t("Bảng so sánh", "Comparison table")} />}
           </>}
           {message.products?.map(product => <article key={product._id} className={styles.product}>
@@ -153,11 +178,15 @@ export default function AssistantPanel({ buyer }: { buyer: boolean }) {
             </div>)}
           </article>)}</div>)}
           {pending && !messages.at(-1)?.content && !steps.length && <p>{t("Đang tìm câu trả lời…", "Finding an answer…")}</p>}
-          {notice && <p role="status">{notice}</p>}
+          {notice && <p className={styles.notice} role="status">{notice}</p>}
+          {failedQuestion && <div className={styles.notice}>
+            <p role="status">{t("Không thể trả lời lúc này.", "Unable to answer right now.")}</p>
+            {question === failedQuestion && <Button variant="outline" className="min-h-11" onClick={() => ask(failedQuestion)}>{t("Thử lại", "Try again")}</Button>}
+          </div>}
         </div>
-        <PromptInput className="p-4 [&_[data-slot=input-group]]:!opacity-100" onSubmit={({ text }) => ask(text)}>
-          <PromptInputTextarea ref={composer} className="bg-popover text-popover-foreground dark:bg-popover" aria-label={t("Câu hỏi", "Question")} value={question} onChange={event => setQuestion(event.target.value)} maxLength={400} />
-          <PromptInputSubmit disabled={pending || !question.trim()} aria-label={t("Gửi câu hỏi", "Send question")} />
+        <PromptInput className={styles.composer} onSubmit={({ text }) => ask(text)}>
+          <PromptInputTextarea ref={composer} placeholder={t("Nhập câu hỏi của bạn…", "Ask a question…")} aria-label={t("Câu hỏi", "Question")} value={question} onChange={event => setQuestion(event.target.value)} maxLength={400} />
+          <PromptInputSubmit disabled={pending || !question.trim()} aria-label={t("Gửi câu hỏi", "Send question")}><ArrowUp /></PromptInputSubmit>
         </PromptInput>
       </>}
     </SheetContent>

@@ -1,8 +1,90 @@
+.sheet[data-side] {
+  --gutter: clamp(1rem, 4vw, 1.75rem);
+  width: min(100%, 33rem);
+  max-width: none;
+  height: 100dvh;
+  gap: 0;
+  font-size: 0.9375rem;
+}
+
+.sheet [data-slot="sheet-close"] { width: 44px; height: 44px; }
+.sheet :is(h2, h3, p) { margin-block: 0; }
+.sheet .title { font: 600 1.5rem/1.2 var(--font-serif); }
+.sheet .header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.25rem 3.5rem 1.25rem var(--gutter);
+  border-bottom: 1px solid var(--border);
+}
+
+.welcome { margin-block: clamp(1rem, 13vh, 9rem) 0; }
+.welcome h3 {
+  max-width: 18ch;
+  margin-bottom: 2rem;
+  font: 500 clamp(1.75rem, 8vw, 2.25rem)/1.25 var(--font-serif);
+  text-wrap: balance;
+}
+.welcome button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  min-height: 4.25rem;
+  padding: 0.75rem 0.5rem;
+  gap: 0.75rem;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  text-align: start;
+  white-space: normal;
+  font: inherit;
+}
+.welcome button svg { width: 1.2rem; height: 1.2rem; }
+.welcome button svg:last-child { margin-inline-start: auto; }
+
+.welcome button img { border-radius: var(--radius-sm); }
+
 .history {
   min-height: 0;
+  padding: 1.5rem var(--gutter);
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
 }
+
+.history [data-role="user"] {
+  width: fit-content;
+  max-width: 88%;
+  margin-inline-start: auto;
+  border-radius: var(--radius-xl) var(--radius-xl) var(--radius-sm) var(--radius-xl);
+  padding: 0.75rem 1rem;
+  background: var(--selected);
+}
+.author, .step { display: flex; align-items: center; gap: 0.5rem; }
+.author { font: 600 1.25rem var(--font-serif); }
+.step { font-size: 0.8125rem; color: var(--muted-foreground); }
+.step svg { width: 1rem; height: 1rem; }
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: var(--secondary); padding: 1rem; border-radius: var(--radius); }
+
+.composer { padding: 1rem var(--gutter) max(env(safe-area-inset-bottom), 1.25rem); }
+.composer [data-slot="input-group"] {
+  opacity: 1;
+  background: var(--popover);
+  padding: 0.5rem;
+  border-radius: var(--radius-xl);
+}
+.composer textarea {
+  min-height: 44px;
+  max-height: 25dvh;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font: inherit;
+  font-size: 1rem;
+}
+.composer textarea::placeholder { color: var(--muted-foreground); }
+.composer button { width: 44px; height: 44px; border-radius: 50%; }
+.composer button:disabled { opacity: 1; background: var(--secondary); color: var(--muted-foreground); }
+.composer button svg { width: 20px; height: 20px; }
 
 .history:focus-visible,
 .comparison:focus-visible {
