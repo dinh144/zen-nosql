@@ -116,6 +116,34 @@ export async function editSetText(payload: TextEditInput, revised?: { targets: D
   }));
   if (scene && (groups.length < scene.slots.length ||
       scene.slots.some(({ category }, i) => category !== groups[i]?.category))) return null;
+  const measurements = (["stand", "desk"] as const).flatMap(category => {
+    const measurement = requestedSize(category, input.request);
+    if (!measurement) return [];
+    const existing = previous.flatMap((item, index) => item.category === category ? [index] : []);
+    return [{ category, existing, ...measurement }];
+  });
+  const sizes = new Map<number, string>();
+  const conflict = (index: number) => {
+    const item = previous[index];
+    const required = sizes.get(index);
+    if (item && required && item.evidence?.featureValue !== required)
+      return { slot: index + 1, actual: item.evidence?.featureValue, required, pinned: input.pinned[index] };
+  };
+  const pinnedConflict = () => {
+    for (const [index, pinned] of input.pinned.entries()) {
+      const sizeConflict = pinned && conflict(index);
+      if (sizeConflict) return sizeConflict;
+    }
+  };
+  for (const { existing, required, target } of measurements) {
+    if (target === "ambiguous") return null;
+    if (target !== "existing") continue;
+    if (existing.length > 1) return null;
+    if (existing.length === 1) sizes.set(existing[0], required);
+  }
+  const localConflict = pinnedConflict();
+  if (localConflict) return { sizeConflict: localConflict };
+
   const palettes = await finishPalettes(groups.map(({ category }) => category));
   const planningSlots = groups.map(({ category }, i) => ({
     category, pinned: input.pinned[i], cue: scene?.slots[i]?.attributes ?? "",
@@ -129,16 +157,13 @@ export async function editSetText(payload: TextEditInput, revised?: { targets: D
         { budget: input.budget, total: totalPrice(previous) }, input.language ?? "vi");
 
   const additions = commands?.filter(command => command.tool === "add_category") ?? [];
-  const sizes = new Map<number, string>();
-  for (const category of ["stand", "desk"] as const) {
-    const required = requestedSize(category, input.request);
-    if (!required) continue;
+  for (const { category, existing, required, target } of measurements) {
+    if (target === "existing") continue;
     const added = additions.flatMap((command, index) => command.category === category ? [previous.length + index] : []);
-    if (requestedSize(category, input.request, true)) {
+    if (target === "addition") {
       if (added.length !== 1) return null;
       sizes.set(added[0], required);
     } else {
-      const existing = previous.flatMap((item, index) => item.category === category ? [index] : []);
       if (added.length || existing.length > 1) return null;
       if (existing.length === 1) sizes.set(existing[0], required);
     }
@@ -146,16 +171,8 @@ export async function editSetText(payload: TextEditInput, revised?: { targets: D
   if (additions.some(({ category }) => category === "stand" || category === "desk") &&
       [...input.request.matchAll(/\d\s*cm\b/gi)].length > sizes.size) return null;
 
-  const conflict = (index: number) => {
-    const item = previous[index];
-    const required = sizes.get(index);
-    if (item && required && item.evidence?.featureValue !== required)
-      return { slot: index + 1, actual: item.evidence?.featureValue, required, pinned: input.pinned[index] };
-  };
-  for (const [index, pinned] of input.pinned.entries()) {
-    const sizeConflict = pinned && conflict(index);
-    if (sizeConflict) return { sizeConflict };
-  }
+  const sizeConflict = pinnedConflict();
+  if (sizeConflict) return { sizeConflict };
   if (!commands?.length) return null;
 
   let budget = input.budget;

@@ -43,8 +43,8 @@ test("rejections check the whole proposed set, including shared stock and the ex
     { slot: 2, sku: "high", reason: "budget", excess: 1 },
     { slot: 2, sku: "fits", reason: "alternative" },
   ]);
-  expect(requestedSize("stand", "Oak monitor shelf, width 60 cm")).toBe("60 cm");
-  expect(requestedSize("desk", "Bàn gỗ sồi, sâu 80 cm")).toBe("80 cm");
+  expect(requestedSize("stand", "Oak monitor shelf, width 60 cm")?.required).toBe("60 cm");
+  expect(requestedSize("desk", "Bàn gỗ sồi, sâu 80 cm")?.required).toBe("80 cm");
   expect(requestedSize("desk", "width 60 cm")).toBeUndefined();
   expect(requestedSize("stand", "width 60 cm or 80 cm")).toBeUndefined();
   expect(requestedSize("stand", "under 60 cm")).toBeUndefined();
@@ -54,9 +54,9 @@ test("measurements stay on the named item and ambiguous alternatives are decline
   expect(requestedSize("stand", "Replace the desk, width 60 cm.")).toBeUndefined();
   expect(requestedSize("stand", "Replace my shelf, width 60 cm, or 80 cm.")).toBeUndefined();
   expect(requestedSize("stand", "Kệ màn hình, rộng 60 cm, hoặc 80 cm")).toBeUndefined();
-  expect(requestedSize("stand", "Đổi kệ màn hình, rộng 60 cm")).toBe("60 cm");
+  expect(requestedSize("stand", "Đổi kệ màn hình, rộng 60 cm")?.required).toBe("60 cm");
   expect(requestedSize("desk", "Đèn bàn, sâu 80 cm")).toBeUndefined();
-  expect(requestedSize("desk", "Desk, depth 70 cm")).toBe("70 cm");
+  expect(requestedSize("desk", "Desk, depth 70 cm")?.required).toBe("70 cm");
   expect(requestedSize("stand", "Width 60 cm")).toBeUndefined();
 });
 
@@ -190,18 +190,20 @@ test("an explicit shelf width only admits the right size and reports the exclude
   }
 });
 
-test("a pinned shelf returns a conflict even if the planner declines to edit it", async () => {
+test("an existing pinned shelf returns a conflict without calling the planner", async () => {
   vi.stubEnv("ZEN_TEXT_EDITS", "1");
   try {
     current.mockResolvedValue({ _id: "buyer" });
     findProducts.mockReturnValue({ toArray: async () => [{ category: "stand", images: ["i"], seller: "U1", name: "shelf",
       variants: [{ sku: "pinned", price: 240000 }], attributes: { finish: "oak", width: "80 cm" } }] });
     findStock.mockReturnValue({ toArray: async () => [{ _id: "pinned", available: 1 }] });
-    planner.mockResolvedValue([]);
+    planner.mockClear().mockRejectedValue(new Error("Planner timed out"));
     const input = { request: "Đổi kệ màn hình, rộng 60 cm", sceneId: null, budget: 1000000,
       selected: ["pinned"], pinned: [true], candidates: [["pinned"]] };
-    expect(await editSetText(input)).toMatchObject({ sizeConflict: { slot: 1, actual: "80 cm", required: "60 cm" } });
+    expect(await editSetText(input)).toEqual({ sizeConflict: { slot: 1, actual: "80 cm", required: "60 cm", pinned: true } });
+    expect(planner).not.toHaveBeenCalled();
   } finally {
+    planner.mockReset();
     vi.unstubAllEnvs();
   }
 });
@@ -278,6 +280,68 @@ test.each([
     vi.unstubAllEnvs();
   }
 });
+
+test("a finish added to an existing shelf sizes that shelf, even when another shelf is added", async () => {
+  const wide = { ...offer("wide", 200000, 2), category: "stand" as const,
+    evidence: { finish: "Gỗ sồi", feature: "width", featureValue: "80 cm" } };
+  const narrow = { ...wide, sku: "narrow", price: 300000, evidence: { ...wide.evidence, featureValue: "60 cm" } };
+  current.mockResolvedValue({ _id: "buyer" });
+  findProducts.mockReturnValue({ toArray: async () => [{ ...wide, images: [wide.image],
+    attributes: { width: "80 cm", finish: "Gỗ sồi" }, variants: [{ sku: wide.sku, price: wide.price }] }] });
+  findStock.mockReturnValue({ toArray: async () => [{ _id: wide.sku, available: wide.available }] });
+  retrieve.mockClear().mockImplementation(async (slots: SetSlot[]) => ({
+    groups: slots.map(slot => ({ ...slot, offers: [wide, narrow] })),
+  }));
+  const input = { request: "Add an oak finish to my existing shelf, width 60 cm.", sceneId: null, budget: 1000000,
+    selected: [wide.sku], pinned: [false], candidates: [[wide.sku]] };
+  const finish = { tool: "finish", slot: 1, finish: 2, required: true };
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    planner.mockResolvedValue([finish]);
+    expect((await editSetText(input))?.next?.map(({ sku }) => sku)).toEqual([narrow.sku]);
+    expect(retrieve).toHaveBeenLastCalledWith(expect.any(Array), undefined, "buyer",
+      expect.objectContaining({ sizes: ["60 cm"] }));
+
+    planner.mockResolvedValue([finish, { tool: "add_category", category: "stand" }]);
+    const mixed = await editSetText({ ...input, request: `${input.request} Add a second shelf.` });
+    expect(mixed?.next?.map(({ sku }) => sku)).toEqual([narrow.sku, wide.sku]);
+    expect(retrieve).toHaveBeenLastCalledWith(expect.any(Array), undefined, "buyer",
+      expect.objectContaining({ sizes: ["60 cm", undefined] }));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test.each(["Add a lamp and a monitor shelf, width 60 cm.", "Thêm đèn bàn và kệ màn hình, rộng 60 cm."])(
+  "a shared add verb sizes the first shelf: %s", async request => {
+    const lamp = offer("lamp", 200000, 2);
+    const wide = { ...offer("wide", 200000), category: "stand" as const, evidence: { featureValue: "80 cm" } };
+    const narrow = { ...wide, sku: "narrow", price: 300000, evidence: { featureValue: "60 cm" } };
+    current.mockResolvedValue({ _id: "buyer" });
+    findProducts.mockReturnValue({ toArray: async () => [{ ...lamp, images: [lamp.image],
+      variants: [{ sku: lamp.sku, price: lamp.price }] }] });
+    findStock.mockReturnValue({ toArray: async () => [{ _id: lamp.sku, available: lamp.available }] });
+    planner.mockResolvedValue([{ tool: "add_category", category: "lamp" }, { tool: "add_category", category: "stand" }]);
+    retrieve.mockClear().mockResolvedValue({ groups: [{ offers: [lamp] }, { offers: [wide, narrow] }] });
+    const input = { request, sceneId: null, budget: 1000000,
+      selected: [lamp.sku], pinned: [true], candidates: [[lamp.sku]] };
+    vi.stubEnv("ZEN_TEXT_EDITS", "1");
+    try {
+      expect((await editSetText(input))?.next?.map(({ sku }) => sku)).toEqual([lamp.sku, lamp.sku, narrow.sku]);
+      expect(retrieve).toHaveBeenLastCalledWith([expect.objectContaining({ category: "lamp" }),
+        expect.objectContaining({ category: "stand" })], undefined, "buyer",
+        expect.objectContaining({ sizes: [undefined, "60 cm"] }));
+
+      retrieve.mockClear();
+      planner.mockResolvedValue([{ tool: "add_category", category: "stand" }]);
+      expect(await editSetText({ ...input, request: "Add a shelf and another shelf, width 60 cm." })).toBeNull();
+      expect(await editSetText({ ...input, request: "Add an accessory for a shelf, width 60 cm." })).toBeNull();
+      expect(retrieve).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
 
 test("a mixed edit adds a second lamp and a new category within the lower budget", async () => {
   current.mockResolvedValue({ _id: "buyer" });
