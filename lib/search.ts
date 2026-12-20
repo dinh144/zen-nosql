@@ -202,8 +202,14 @@ const sceneVectors = new Map<string, Promise<number[]>>();
 
 export class SearchUnavailable extends Error {}
 
-export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer: string, options?: { sizes?: (string | undefined)[]; finishes: (string | undefined)[]; token?: Promise<string | null> }) {
+export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer: string, options?: {
+  sizes?: (string | undefined)[];
+  finishes?: (string | undefined)[];
+  token?: Promise<string | null>;
+  crops?: (index: number, token: string) => Promise<number[] | null>;
+}) {
   const token = await (options?.token ?? adc().catch(() => null));
+  const setEdit = options?.finishes !== undefined;
   let hybrid = !!token;
   const groups = await Promise.all(
     slots.map(async (slot, index) => {
@@ -211,16 +217,19 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
       const key = sceneId && JSON.stringify([sceneId, query]);
       let pending = key ? sceneVectors.get(key) : undefined;
       if (!pending && token) {
-        pending = embed(query, token, "RETRIEVAL_QUERY", buyer, options ? "set-edit" : "correction");
+        pending = embed(query, token, "RETRIEVAL_QUERY", buyer, setEdit ? "set-edit" : "correction");
         if (key) {
           if (sceneVectors.size >= 256) sceneVectors.delete(sceneVectors.keys().next().value!);
           sceneVectors.set(key, pending);
         }
       }
-      const vector = await pending?.catch(() => {
-        if (key && sceneVectors.get(key) === pending) sceneVectors.delete(key);
-        return null;
-      });
+      const [vector, crop] = await Promise.all([
+        pending?.catch(() => {
+          if (key && sceneVectors.get(key) === pending) sceneVectors.delete(key);
+          return null;
+        }),
+        token ? options?.crops?.(index, token).catch(() => null) : null,
+      ]);
       const run = (pipeline: Document[], details = false) =>
         products
           .aggregate<SearchRow>([
@@ -230,7 +239,7 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
             maxTimeMS: 6000,
           })
           .toArray();
-      const finish = options?.finishes[index];
+      const finish = options?.finishes?.[index];
       const size = options?.sizes?.[index];
       const backfill = (exact?: string) => products
         .find({ category: slot.category, ...(size && { ["attributes." + features[slot.category]]: size }), ...(exact && { "attributes.finish": exact }) }, { projection: noVectors, maxTimeMS: 4000 })
@@ -239,22 +248,31 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
         .toArray();
       const [rows, cheap, exact] = await Promise.all([
         (async (): Promise<SearchRow[]> => {
+          if (crop) {
+            const branch = [{ $vectorSearch: {
+              index: "multimodal", path: "embedding2", queryVector: crop, filter: { category: slot.category },
+              limit: 40, ...(setEdit ? { exact: true } : { numCandidates: 400 }),
+            } }];
+            const fused = await run(ranking(slot, vector ?? undefined, true, setEdit, { extraBranches: { crop: branch } }), true).catch(() => []);
+            if (fused.some(row => branchEvidence(row.details, "crop").rank !== undefined))
+              return setEdit ? fused.map(row => ({ ...row, source: "hybrid" })) : fused;
+          }
           if (vector) {
-            const fused = await run(ranking(slot, vector, true, !!options), true).catch(() => []);
+            const fused = await run(ranking(slot, vector, true, setEdit), true).catch(() => []);
             if (fused.some(row => searchEvidence(row).visual !== undefined))
-              return options ? fused.map(row => ({ ...row, source: "hybrid" })) : fused;
+              return setEdit ? fused.map(row => ({ ...row, source: "hybrid" })) : fused;
           }
           hybrid = false;
-          const lexical = await run(ranking(slot, undefined, false, !!options)).catch(() => {
+          const lexical = await run(ranking(slot, undefined, false, setEdit)).catch(() => {
             throw new SearchUnavailable("Keyword search unavailable");
           });
-          return options ? lexical.map((row, i) => ({ ...row, source: "lexical", lexicalRank: i + 1 })) : lexical;
+          return setEdit ? lexical.map((row, i) => ({ ...row, source: "lexical", lexicalRank: i + 1 })) : lexical;
         })(),
         backfill(), finish ? backfill(finish) : [],
       ]);
-      const extra: SearchRow[] = options ? [...exact, ...cheap].map(row => ({ ...row, source: "backfill" })) : cheap;
+      const extra: SearchRow[] = setEdit ? [...exact, ...cheap].map(row => ({ ...row, source: "backfill" })) : cheap;
       const migrated = rows.concat(extra).some(row => row.images[0]?.startsWith("/portraits/v1/"));
-      const initial = await stocked(slot, rows.concat(extra), finish, !!options || migrated, size);
+      const initial = await stocked(slot, rows.concat(extra), finish, setEdit || migrated, size);
       if (finish || !initial.offers.some(item => item.image.startsWith("/portraits/v1/")) ||
           new Set(initial.offers.map(item => item.evidence?.finish).filter(Boolean)).size >= 3) return initial;
 

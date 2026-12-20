@@ -7,8 +7,10 @@ export async function signIn(data: FormData) {
 export async function signOut() {
   await logout();
 }
-import { mkdir, writeFile, unlink } from "node:fs/promises";
+import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
+import sharp from "sharp";
 import { retrieve, SearchUnavailable } from "../lib/search";
+import { embedImage } from "../lib/embed";
 import { current } from "../lib/auth";
 import { scenes } from "../lib/db";
 import { normalize, detect } from "../lib/vision";
@@ -47,6 +49,44 @@ export async function upload(data: FormData): Promise<Scene | null> {
     return null;
   }
 }
+const cropVectors = new Map<string, Promise<number[]>>();
+
+function matchScene(slots: Slot[], id: string, buyer: string) {
+  if (!/^[a-f0-9-]{36}$/.test(id)) return retrieve(slots, id, buyer);
+  let photo: Promise<{ source: ReturnType<typeof sharp>; width: number; height: number }> | undefined;
+  const loadPhoto = async () => {
+    const source = sharp(await readFile(".photos/" + id), { limitInputPixels: 1400 * 1400 });
+    const { width, height, format } = await source.metadata();
+    if (format !== "jpeg" || !width || !height) throw Error("Invalid scene photo");
+    return { source, width, height };
+  };
+  return retrieve(slots, id, buyer, { crops: async (index, token) => {
+    const box = slots[index].box;
+    const key = JSON.stringify([buyer, id, box]);
+    let pending = cropVectors.get(key);
+    if (!pending) {
+      pending = (async () => {
+        const { source, width, height } = await (photo ??= loadPhoto());
+        const [x1, y1, x2, y2] = box;
+        const padX = (x2 - x1) * 0.1;
+        const padY = (y2 - y1) * 0.1;
+        const left = Math.max(0, Math.floor((x1 - padX) * width));
+        const top = Math.max(0, Math.floor((y1 - padY) * height));
+        const right = Math.min(width, Math.ceil((x2 + padX) * width));
+        const bottom = Math.min(height, Math.ceil((y2 + padY) * height));
+        const jpeg = await source.clone().extract({ left, top, width: right - left, height: bottom - top }).jpeg().toBuffer();
+        return embedImage(jpeg, token, buyer, "correction");
+      })();
+      if (cropVectors.size >= 256) cropVectors.delete(cropVectors.keys().next().value!);
+      cropVectors.set(key, pending);
+    }
+    return pending.catch(() => {
+      if (cropVectors.get(key) === pending) cropVectors.delete(key);
+      return null;
+    });
+  } });
+}
+
 export async function correct(id: string, slots: Slot[], remove?: number) {
   const user = await current("buyer");
   const input = sceneCorrectionInput().safeParse({ id, slots, remove });
@@ -58,7 +98,7 @@ export async function correct(id: string, slots: Slot[], remove?: number) {
     if (remove !== undefined) {
       const remaining = parsed.filter((_, index) => index !== remove);
       // Keep the original review intact if matching fails, so retry cannot remove a second item.
-      const match = remaining.length ? await retrieve(remaining, id, user._id) : { groups: [], hybrid: false };
+      const match = remaining.length ? await matchScene(remaining, id, user._id) : { groups: [], hybrid: false };
       const scene = await scenes.findOneAndUpdate(
         { ...owner, slots: { $size: parsed.length } },
         { $set: { slots: remaining } },
@@ -73,7 +113,7 @@ export async function correct(id: string, slots: Slot[], remove?: number) {
     );
     if (!scene) return null;
     try {
-      return { scene, ...(await retrieve(scene.slots, scene._id, user._id)) };
+      return { scene, ...(await matchScene(scene.slots, scene._id, user._id)) };
     } catch (error) {
       if (error instanceof SearchUnavailable) return { searchUnavailable: true as const };
       throw error;
