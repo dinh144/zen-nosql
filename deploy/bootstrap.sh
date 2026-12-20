@@ -25,6 +25,12 @@ if [[ $(id -u) != 1000 ]]; then
     chown -R 1000:1000 "$ZEN_STATE/mongo" "$ZEN_STATE/app" "$ZEN_STATE/seed.json"
 fi
 
+export ZEN_MONGOT_CONFIG=mongot.yaml
+if [[ -s "$ZEN_STATE/mongo/search/voyage-query" && -s "$ZEN_STATE/mongo/search/voyage-index" ]]; then
+    export ZEN_MONGOT_CONFIG=mongot-autoembed.yaml
+fi
+printf 'ZEN_MONGOT_CONFIG=%s\n' "$ZEN_MONGOT_CONFIG" >> "$ZEN_STATE/flags.env"
+
 compose() { docker compose --env-file "$ZEN_STATE/flags.env" --project-name zen-demo "$@"; }
 compose build app
 compose up -d mongo

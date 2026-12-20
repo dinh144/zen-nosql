@@ -34,7 +34,7 @@ services:
       JAVA_TOOL_OPTIONS: "-Xms256m -Xmx1024m"
     volumes:
       - search:/var/lib/mongot
-      - ./mongot.yaml:/etc/mongot/zen.yml:ro
+      - ./${ZEN_MONGOT_CONFIG:-mongot.yaml}:/etc/mongot/zen.yml:ro
       - ${ZEN_STATE:?}/mongo/search:/run/search:ro
   app:
     build:

@@ -3,6 +3,7 @@ import { type Product, type Slot, type Category, categories, labels, features } 
 import { type SetSlot, type Offer, type OfferEvidence } from "./match.ts";
 import { adc, embed } from "./embed.ts";
 import { portrait } from "./portraits.ts";
+import { semanticIndex, semanticModel } from "./catalogue-indexes.ts";
 import type { Document } from "mongodb";
 
 type ExtraBranch = "crop" | "semantic";
@@ -11,6 +12,28 @@ type RankingOptions = {
   weights?: Partial<Record<"words" | "visual" | ExtraBranch, number>>;
   extraBranches?: Partial<Record<ExtraBranch, Document[]>>;
 };
+
+let semanticReadiness: { expires: number; ready: Promise<boolean> } | undefined;
+
+async function semanticBranch({ category, attributes }: Slot) {
+  const now = Date.now();
+  if (!semanticReadiness || now >= semanticReadiness.expires) {
+    const ready = (async () => {
+      try {
+        const index: Document | null = await products.listSearchIndexes(semanticIndex.name, { timeoutMS: 1000 }).next();
+        return index?.status === "READY" && index.queryable === true;
+      } catch {
+        return false;
+      }
+    })();
+    semanticReadiness = { expires: now + 60_000, ready };
+  }
+  if (!(await semanticReadiness.ready)) return;
+  return [{ $vectorSearch: {
+    index: semanticIndex.name, path: "description", model: semanticModel,
+    query: { text: attributes + " " + labels[category][1] }, filter: { category }, numCandidates: 400, limit: 40,
+  } }];
+}
 
 // Studio proposals break score ties before truncating either result list.
 export function ranking(slot: Slot, vector?: number[], scoreDetails = false, stable: boolean | "sku" = false, options?: RankingOptions) {
@@ -206,11 +229,12 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
   sizes?: (string | undefined)[];
   finishes?: (string | undefined)[];
   token?: Promise<string | null>;
-  crops?: (index: number, token: string) => Promise<number[] | null>;
+  crops?: (index: number, token: string | null) => Promise<number[] | null>;
 }) {
   const token = await (options?.token ?? adc().catch(() => null));
   const setEdit = options?.finishes !== undefined;
-  let hybrid = !!token;
+  const autoEmbed = process.env.ZEN_AUTOEMBED === "1";
+  let hybrid = slots.length > 0;
   const groups = await Promise.all(
     slots.map(async (slot, index) => {
       const query = slot.category + " " + slot.attributes;
@@ -228,7 +252,7 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
           if (key && sceneVectors.get(key) === pending) sceneVectors.delete(key);
           return null;
         }),
-        token ? options?.crops?.(index, token).catch(() => null) : null,
+        options?.crops?.(index, token).catch(() => null),
       ]);
       const run = (pipeline: Document[], details = false) =>
         products
@@ -248,19 +272,26 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
         .toArray();
       const [rows, cheap, exact] = await Promise.all([
         (async (): Promise<SearchRow[]> => {
-          if (crop) {
-            const branch = [{ $vectorSearch: {
-              index: "multimodal", path: "embedding2", queryVector: crop, filter: { category: slot.category },
-              limit: 40, ...(setEdit ? { exact: true } : { numCandidates: 400 }),
-            } }];
-            const fused = await run(ranking(slot, vector ?? undefined, true, setEdit, { extraBranches: { crop: branch } }), true).catch(() => []);
+          const semantic = autoEmbed ? await semanticBranch(slot) : undefined;
+          const cropBranch = crop ? [{ $vectorSearch: {
+            index: "multimodal", path: "embedding2", queryVector: crop, filter: { category: slot.category },
+            limit: 40, ...(setEdit ? { exact: true } : { numCandidates: 400 }),
+          } }] : undefined;
+          const asHybrid = (rows: SearchRow[]) => setEdit ? rows.map(row => ({ ...row, source: "hybrid" as const })) : rows;
+          if (semantic) {
+            const fused = await run(ranking(slot, vector ?? undefined, true, setEdit, { extraBranches: { semantic, crop: cropBranch } }), true).catch(() => []);
+            if (fused.some(row => ["semantic", "crop", "visual"].some(branch => branchEvidence(row.details, branch).rank !== undefined)))
+              return asHybrid(fused);
+          }
+          if (cropBranch) {
+            const fused = await run(ranking(slot, vector ?? undefined, true, setEdit, { extraBranches: { crop: cropBranch } }), true).catch(() => []);
             if (fused.some(row => branchEvidence(row.details, "crop").rank !== undefined))
-              return setEdit ? fused.map(row => ({ ...row, source: "hybrid" })) : fused;
+              return asHybrid(fused);
           }
           if (vector) {
             const fused = await run(ranking(slot, vector, true, setEdit), true).catch(() => []);
             if (fused.some(row => searchEvidence(row).visual !== undefined))
-              return setEdit ? fused.map(row => ({ ...row, source: "hybrid" })) : fused;
+              return asHybrid(fused);
           }
           hybrid = false;
           const lexical = await run(ranking(slot, undefined, false, setEdit)).catch(() => {

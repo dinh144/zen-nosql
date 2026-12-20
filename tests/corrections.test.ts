@@ -81,6 +81,9 @@ test("owned scenes fuse the padded JPEG crop and cache vectors by buyer, scene a
     crop: [{ $vectorSearch: { index: "multimodal", path: "embedding2", queryVector: [2], filter: { category: "lamp" }, limit: 40 } }],
   } }, scoreDetails: true } });
 
+  adc.mockRejectedValueOnce(Error("Credentials temporarily unavailable"));
+  expect(await correct(id, [cropSlot])).toMatchObject({ hybrid: true });
+  expect(search.mock.calls.at(-1)![0][0].$rankFusion.input.pipelines.crop).toBeDefined();
   await correct(id, [{ ...cropSlot, attributes: "red" }]);
   expect(embedImage).toHaveBeenCalledTimes(1);
   await correct(id, [{ ...cropSlot, box: [0.5, 0.5, 1, 1] }]);

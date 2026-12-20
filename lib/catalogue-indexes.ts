@@ -15,7 +15,7 @@ function multimodalIndex(name: string, quantization: "scalar" | "none"): SearchI
   };
 }
 
-export const catalogueIndexes: SearchIndexDescription[] = [
+const requiredIndexes: SearchIndexDescription[] = [
   {
     name: "words",
     definition: {
@@ -32,8 +32,22 @@ export const catalogueIndexes: SearchIndexDescription[] = [
   multimodalIndex("multimodal_float", "none"),
 ];
 
-function validateDefinitions(indexes: Document[]) {
-  for (const expected of catalogueIndexes) {
+export const semanticModel = "voyage-4-lite";
+export const semanticIndex = {
+  name: "semantic",
+  type: "vectorSearch",
+  definition: {
+    fields: [
+      { type: "autoEmbed", path: "description", model: semanticModel, numDimensions: 256, similarity: "cosine", quantization: "scalar" },
+      { type: "filter", path: "category" },
+    ],
+  },
+} satisfies SearchIndexDescription;
+
+export const catalogueIndexes = process.env.ZEN_AUTOEMBED === "1" ? [...requiredIndexes, semanticIndex] : requiredIndexes;
+
+function validateDefinitions(indexes: Document[], expectedIndexes: SearchIndexDescription[]) {
+  for (const expected of expectedIndexes) {
     const index = indexes.find(({ name }) => name === expected.name);
     if (!index) continue;
     const definition = index.latestDefinition;
@@ -49,14 +63,14 @@ function validateDefinitions(indexes: Document[]) {
 }
 
 export function catalogueIndexesReady(indexes: Document[]) {
-  validateDefinitions(indexes);
-  return catalogueIndexes.every(({ name }) => indexes.some(index =>
+  validateDefinitions(indexes, requiredIndexes);
+  return requiredIndexes.every(({ name }) => indexes.some(index =>
     index.name === name && index.status === "READY" && index.queryable === true));
 }
 
 export async function ensureCatalogueIndexes(products: Collection<Product>) {
   const existing = await products.listSearchIndexes().toArray();
-  validateDefinitions(existing);
+  validateDefinitions(existing, catalogueIndexes);
   for (const index of catalogueIndexes) {
     if (!existing.some(({ name }) => name === index.name)) await products.createSearchIndex(index);
   }

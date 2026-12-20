@@ -65,6 +65,7 @@ function matchScene(slots: Slot[], id: string, buyer: string) {
     const key = JSON.stringify([buyer, id, box]);
     let pending = cropVectors.get(key);
     if (!pending) {
+      if (!token) return null;
       pending = (async () => {
         const { source, width, height } = await (photo ??= loadPhoto());
         const [x1, y1, x2, y2] = box;
