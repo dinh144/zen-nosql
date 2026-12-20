@@ -11,7 +11,7 @@ import { pageTitle } from "../page-title";
 import { ValidatedForm } from "../seller/validated-form";
 import { RoleShell } from "../seller/role-shell";
 import { preferences, requireRole } from "../navigation";
-import { RefreshCw } from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
 import { adminReport } from "../../lib/reports";
 import { labels } from "../../lib/model";
 import { priceFormatter } from "../catalogue/display";
@@ -87,19 +87,21 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <div>
             <h1>{t("Tổng quan zen", "Marketplace overview")}</h1>
             <p>{range} · {t("Cập nhật", "Updated")} {time} (UTC+7)</p>
-            <a className="market-evidence-link" href="#mongodb-evidence">{t("Đến phần kiểm chứng MongoDB", "Jump to MongoDB evidence")}</a>
           </div>
-          <a className="dir-g-button" href={refresh}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
+          <div className="market-tools">
+            <a className="market-evidence-link" href="#mongodb-evidence">{t("Đến phần kiểm chứng MongoDB", "Jump to MongoDB evidence")}</a>
+            <a className="dir-g-button" href={refresh}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
+          </div>
         </div>
-        <OrderFeedPanel en={en} />
+        <div className="market-feed"><OrderFeedPanel en={en} /></div>
         {params.notice === "date" && <p role="alert">{t("Ngày đã chọn không hợp lệ hoặc sau hôm nay. Đang xem tuần gần nhất.", "Invalid or future date. Showing the latest week.")}</p>}
         <ValidatedForm kind="week" today={report.today} lang={lang} className="market-week" action="/admin">
           <input type="hidden" name="lang" value={lang} />
           <input type="hidden" name="theme" value={theme} />
           <label htmlFor="week-end">{t("Ngày kết thúc tuần báo cáo", "Week ending")}</label>
           <WeekEnd key={report.end} end={report.end} today={report.today} en={en} />
-          <label className="market-exclude"><Checkbox name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn thanh toán thử qua Stripe khỏi doanh thu", "Exclude Stripe test orders from sales")}</label>
           <Button type="submit" className="dir-g-button">{t("Xem tuần", "View week")}</Button>
+          <label className="market-exclude"><Checkbox name="exclude" value="1" defaultChecked={exclude} /> {t("Loại đơn thanh toán thử qua Stripe khỏi doanh thu", "Exclude Stripe test orders from sales")}</label>
           <div className="market-presets">
             <a className="market-evidence-link" href={latest + "&end=" + report.today}>{t("Hôm nay", "Today")}</a>
             {report.selected
@@ -107,14 +109,14 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               : <span>{report.hasLatest ? t("Tuần gần nhất có doanh thu", "Latest week with sales") : t("Chưa có doanh thu · 7 ngày qua", "No sales yet · Last seven days")}</span>}
           </div>
         </ValidatedForm>
-        <div className="market-grid">
+        <div className="market-grid market-summary">
           <section className="dir-g-panel market-chart">
             <h2>{t("Đơn đã thanh toán", "Paid orders")}</h2>
             <KPI className="market-kpi"><ReportValue value={paid} en={en} /></KPI>
             <p>{t("Gồm cả đơn đã gửi hàng", "Includes shipped orders")}</p>
             <SalesChart days={days} en={en} />
             <details className="market-sales-data">
-              <summary>{t("Xem bảng số liệu theo ngày", "View daily figures")}</summary>
+              <summary>{t("Xem bảng số liệu theo ngày", "View daily figures")}<ChevronDown aria-hidden="true" /></summary>
               <div className="market-daily" tabIndex={0} role="region" aria-label={t("Số liệu theo ngày", "Daily figures")}>
               <Table aria-label={t("Đơn đã thanh toán theo ngày", "Paid orders by day")}>
                 <TableHeader><TableRow>

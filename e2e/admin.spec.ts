@@ -62,7 +62,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     const latest = await date.inputValue();
     const calendar = page.locator(".market-date input[name=end]");
     await page.getByRole("link", { name: "Today", exact: true }).click();
-    await expect(date).toHaveValue((await calendar.getAttribute("max"))!.split("-").reverse().join("/"));
+    await expect(date).toHaveValue(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()));
     for (const end of ["2000-02-31", "9999-01-01"]) {
       await page.goto("/admin?lang=en&theme=light&exclude=1&end=" + end);
       await expect(page).toHaveURL(/theme=light&exclude=1&notice=date$/);
@@ -73,9 +73,16 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await expect(page.getByText(/Stripe test orders excluded/)).toBeVisible();
     await expect(page.getByText(/External refunds/)).toBeVisible();
     await expect(page.getByText(/Deleting an account manually/)).toBeVisible();
-    await calendar.click();
-    await expect(calendar).toBeFocused();
-    await calendar.fill("2000-02-29");
+    await date.fill("28/02/2000");
+    const picker = page.getByRole("button", { name: "Choose date" });
+    await picker.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Choose date" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /28/ })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(dialog.getByRole("button", { name: /29/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(picker).toBeFocused();
     await expect(date).toHaveValue("29/02/2000");
     await date.fill("31/02/2000");
     expect(await date.evaluate(input => (input as HTMLInputElement).checkValidity())).toBe(false);
@@ -155,6 +162,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const theme of ["dark", "light"]) {
       await page.goto("/admin?theme=" + theme);
+      await expect(page.locator(".market-balance")).toBeInViewport();
       await page.getByRole("button", { name: "Chạy kiểm tra" }).press("Enter");
       const still = page.getByRole("button", { name: "Đang kiểm tra…" }).locator("svg");
       await expect(still).toHaveClass(/lucide-refresh-cw/);

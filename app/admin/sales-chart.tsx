@@ -24,14 +24,14 @@ export function SalesChart({ days, en }: { days: { date: string; count: number; 
       }}>
         <ComposedChart data={data} margin={{ top: 24, right: 0, bottom: 0, left: 0 }} accessibilityLayer={false}>
           <YAxis hide domain={[0, Math.max(1, ...data.map(day => Math.max(day.cumulative, day.movingAverage)))]} />
-          <XAxis dataKey="day" interval={0} axisLine={false} tickLine={false} tick={{ fill: "var(--g-muted)", fontSize: 11 }} />
+          <XAxis dataKey="day" interval={0} axisLine={false} tickLine={false} tick={{ fill: "var(--g-muted)", fontSize: 12 }} />
           <Bar dataKey="count" fill="var(--color-count)" radius={[5, 5, 0, 0]} isAnimationActive={false}>
             <LabelList dataKey="count" position="top" formatter={value => number.format(Number(value))}
-              fill="var(--g-ink)" fontSize={11} />
+              fill="var(--g-ink)" fontSize={12} />
           </Bar>
           <Line dataKey="movingAverage" stroke="var(--color-movingAverage)" strokeWidth={2} strokeDasharray="4 3" dot={false} isAnimationActive={false} />
           <Line dataKey="cumulative" stroke="var(--color-cumulative)" strokeWidth={2} dot={false} isAnimationActive={false} />
-          <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-3 gap-y-1 pt-1" />} />
+          <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-3 gap-y-1 pt-1 text-[13px]" />} />
         </ComposedChart>
       </ChartContainer>
     </div>

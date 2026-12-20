@@ -264,9 +264,9 @@ async function capture(page, lang, width, theme, changes) {
     await page.getByRole("checkbox").check();
     await find("#week-end").focus();
     await shot("after/admin-week-picker", "Week input focused with exclusion");
-    await find(".market-date input[name=end]").click();
-    await delay(150); // Allow the native calendar surface to finish opening.
-    await shot("admin-calendar", "Open native calendar");
+    await find(".market-date button").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await shot("admin-calendar", "Open calendar");
     await page.keyboard.press("Escape");
     await find("#mongodb-evidence form button").first().click();
     await expect(find(".market-readout")).toContainText("$rankFusion");
