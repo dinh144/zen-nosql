@@ -1,10 +1,16 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
 import { client, orders, users } from "../lib/db.ts";
 import type { Line } from "../lib/model.ts";
 
 test.afterAll(() => client.close());
+
+async function expectAccessibleFeed(page: Page, feed: Locator) {
+  const heading = await feed.getAttribute("aria-labelledby");
+  const { violations } = await new AxeBuilder({ page }).include(`section[aria-labelledby="${heading}"]`).analyze();
+  expect(violations.map(violation => [violation.id, violation.nodes.map(node => node.target)])).toEqual([]);
+}
 
 test("mounted live feeds limit seller updates to that shop and reject buyers", async ({ browser, baseURL }) => {
   const sessions = (["seller", "admin", "buyer"] as const).map(role => {
@@ -59,17 +65,80 @@ test("mounted live feeds limit seller updates to that shop and reject buyers", a
     }
     await expect(shopFeed.getByRole("listitem")).toHaveCount(1);
     for (const [page, feed] of [[shopPage, shopFeed], [adminPage, adminFeed]] as const) {
-      const heading = await feed.getAttribute("aria-labelledby");
-      const selector = `section[aria-labelledby="${heading}"]`;
-      const scan = () => new AxeBuilder({ page }).include(selector).analyze();
-      expect((await scan()).violations.map(v => v.id)).toEqual([]);
+      await expectAccessibleFeed(page, feed);
       await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
-      const { violations } = await scan();
-      expect(violations.map(v => [v.id, v.nodes.map(node => node.target)])).toEqual([]);
+      await expectAccessibleFeed(page, feed);
     }
   } finally {
     await Promise.all(contexts.map(context => context.close()));
     await orders.deleteMany({ _id: { $in: [unrelated, mixed] } });
     await users.deleteMany({ _id: { $in: sessions.map(({ account }) => account._id) } });
+  }
+});
+
+test("the seller feed is accessible while waiting, disconnected and restored", async ({ page, context, baseURL }) => {
+  const id = randomUUID();
+  const token = randomUUID();
+  await users.insertOne({ _id: id, email: id + "@example.test", role: "seller",
+    session: createHash("sha256").update(token).digest("hex"), expires: new Date(Date.now() + 300_000),
+  });
+  try {
+    await context.addCookies([{ name: "zen", value: token, url: baseURL! }]);
+    await page.addInitScript(() => {
+      class FixtureEventSource extends EventTarget {
+        onerror: ((event: Event) => void) | null = null;
+        private receive = (event: Event) => {
+          const { type, data } = (event as CustomEvent).detail;
+          if (type === "error") this.onerror?.(new Event(type));
+          else this.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(data) }));
+        };
+
+        constructor() {
+          super();
+          document.addEventListener("order-feed-fixture", this.receive);
+          document.documentElement.dataset.orderFeedFixture = "ready";
+        }
+
+        close() {
+          document.removeEventListener("order-feed-fixture", this.receive);
+        }
+      }
+      Object.defineProperty(window, "EventSource", { value: FixtureEventSource });
+    });
+    const send = (type: "status" | "error" | "order", data?: unknown) => page.evaluate(detail => {
+      document.dispatchEvent(new CustomEvent("order-feed-fixture", { detail }));
+    }, { type, data });
+    await page.goto("/seller/orders?lang=en&theme=light");
+    await expect(page.locator("html")).toHaveAttribute("data-order-feed-fixture", "ready");
+    const feed = page.getByRole("region", { name: "Live order updates" });
+    const status = feed.getByRole("status");
+    const waiting = "Waiting for live updates…";
+    const listening = "Listening for order updates";
+    await expect(status).toHaveText(waiting);
+    await expectAccessibleFeed(page, feed);
+
+    await send("status", { live: true });
+    await expect(status).toHaveText(listening);
+    const order = { _id: "fixture-order", lines: [{ sku: "Lamp-01", name: "Local lamp", qty: 1 }] };
+    await send("order", { ...order, state: "held" });
+    await expect(feed.getByRole("listitem")).toContainText("Local lamp");
+
+    await send("status", { live: false });
+    await expect(status).toHaveText(waiting);
+    await expect(feed.getByRole("listitem")).toContainText("Local lamp");
+    await expectAccessibleFeed(page, feed);
+    await send("status", { live: true });
+    await expect(status).toHaveText(listening);
+
+    await send("error");
+    await expect(status).toHaveText(waiting);
+    await expectAccessibleFeed(page, feed);
+    await send("status", { live: true });
+    await send("order", { ...order, state: "paid" });
+    await expect(status).toHaveText(listening);
+    await expect(feed.getByRole("listitem")).toContainText("Paid");
+    await expectAccessibleFeed(page, feed);
+  } finally {
+    await users.deleteOne({ _id: id });
   }
 });

@@ -63,32 +63,43 @@ class OrderFeed {
   private async watch(signal: AbortSignal) {
     let delay = 250;
     while (!signal.aborted) {
-      let stream;
       try {
-        stream = orders.watch<FeedOrder, ChangeStreamDocument<FeedOrder>>(pipeline, {
-          fullDocument: "updateLookup", maxAwaitTimeMS: 1000, timeoutMS: 10_000,
+        const stream = orders.watch<FeedOrder, ChangeStreamDocument<FeedOrder>>(pipeline, {
+          fullDocument: "updateLookup", maxAwaitTimeMS: 1000,
           ...(this.token ? { resumeAfter: this.token } : {}),
         });
-        while (!signal.aborted) {
-          const change = await stream.tryNext();
-          if (signal.aborted) break;
-          if (change?.operationType === "invalidate") {
-            this.token = undefined;
-            break;
+        const cancelled = Promise.withResolvers<void>();
+        const cancel = () => cancelled.resolve();
+        signal.addEventListener("abort", cancel, { once: true });
+        try {
+          const read = async () => {
+            while (!signal.aborted) {
+              const change = await stream.tryNext();
+              if (signal.aborted) break;
+              if (change?.operationType === "invalidate") {
+                this.token = undefined;
+                break;
+              }
+              if (stream.closed) break;
+              this.token = stream.resumeToken ?? this.token;
+              delay = 250;
+              this.status(true);
+              if (change && "fullDocument" in change && change.fullDocument) this.publish(change.fullDocument);
+            }
+          };
+          await Promise.race([read(), cancelled.promise]);
+        } finally {
+          signal.removeEventListener("abort", cancel);
+          try {
+            this.status(false);
+          } finally {
+            await stream.close().catch(() => {});
           }
-          if (stream.closed) break;
-          this.token = stream.resumeToken ?? this.token;
-          delay = 250;
-          this.status(true);
-          if (change && "fullDocument" in change && change.fullDocument) this.publish(change.fullDocument);
         }
       } catch (error) {
         if (error instanceof MongoServerError && [260, 280, 286].includes(Number(error.code))) {
           this.token = undefined;
         }
-      } finally {
-        this.status(false);
-        await stream?.close().catch(() => {});
       }
       if (!signal.aborted) {
         await setTimeout(delay, undefined, { signal }).catch(() => {});
