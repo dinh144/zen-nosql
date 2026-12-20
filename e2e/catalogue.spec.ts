@@ -192,6 +192,73 @@ test("buyer streams assistant results and adds a product", async ({ page, email 
   }
 });
 
+test("assistant keeps overlapping product batches with their answers", async ({ page, email }) => {
+  test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
+  const variant = (sku: string) => ({ sku, price: 100000, available: 1 });
+  const product = (id: string, skus: string[]) => ({ _id: id, name: id, category: "lamp", attributes: {}, seller: "zen", variants: skus.map(variant) });
+  const requests: { messages: Record<string, unknown>[] }[] = [];
+  const event = (name: string, data: unknown) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+  await page.route("**/api/assistant/chat", async route => {
+    requests.push(JSON.parse(route.request().postData()!));
+    const batches = requests.length === 1
+      ? [[product("First product", ["G0", "G1"])], [product("First product", ["G1", "G2"]), product("Second product", ["G3"])], [product("First product", ["G2"]), product("Second product", ["G3"])]]
+      : [[product("Next product", ["G4"])]];
+    await route.fulfill({ contentType: "text/event-stream", body: event("delta", { text: `Answer ${requests.length}` }) + batches.map(items => event("products", { items })).join("") + event("done", {}) });
+  });
+  await page.goto("/catalogue");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).first().click();
+  const login = page.locator("dialog[open]");
+  await login.locator("[name=email]").fill(email);
+  await login.locator("[name=password]").fill(crypto.randomUUID());
+  await login.locator("[value=register]").click();
+  await expect(login).toHaveCount(0);
+  await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
+  const panel = page.getByRole("dialog");
+  for (const question of ["First question", "Next question"]) {
+    await panel.getByLabel("Câu hỏi", { exact: true }).fill(question);
+    await panel.getByRole("button", { name: "Gửi câu hỏi" }).click();
+    await expect(panel.getByText(question === "First question" ? "Answer 1" : "Answer 2", { exact: false })).toBeVisible();
+  }
+  const first = panel.locator("p").filter({ hasText: "zen: Answer 1" }).locator("..");
+  const second = panel.locator("p").filter({ hasText: "zen: Answer 2" }).locator("..");
+  await expect(first.locator("article")).toHaveCount(2);
+  for (const sku of ["G0", "G1", "G2", "G3"]) await expect(first.getByRole("link", { name: sku, exact: true })).toHaveCount(1);
+  await expect(second.locator("article")).toHaveCount(1);
+  await expect(second.getByRole("link", { name: "G4", exact: true })).toHaveCount(1);
+  expect(requests[1].messages).toEqual([{ role: "user", content: "First question" }, { role: "assistant", content: "Answer 1" }, { role: "user", content: "Next question" }]);
+});
+
+for (const lang of ["vi", "en"]) for (const theme of ["light", "dark"]) {
+  test(`assistant composer contrast ${lang} ${theme}`, async ({ page, email }, testInfo) => {
+    test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
+    await page.goto(`/catalogue?lang=${lang}&theme=${theme}`);
+    await page.getByRole("button", { name: lang === "vi" ? "Đăng nhập" : "Sign in", exact: true }).first().click();
+    const login = page.locator("dialog[open]");
+    await login.locator("[name=email]").fill(email);
+    await login.locator("[name=password]").fill(crypto.randomUUID());
+    await login.locator("[value=register]").click();
+    await expect(login).toHaveCount(0);
+    await page.getByRole("button", { name: lang === "vi" ? "Hỏi zen" : "Ask zen", exact: true }).click();
+    const panel = page.getByRole("dialog");
+    await panel.getByRole("textbox").fill("Draft question");
+    const colors = await panel.getByRole("textbox").evaluate(element => ({ color: getComputedStyle(element).color, background: getComputedStyle(element).backgroundColor }));
+    expect(colors.background).not.toMatch(/rgba\([^)]*,\s*(?:0|0\.\d+)\)$/);
+    const luminance = (color: string) => {
+      const channels = color.match(/[\d.]+/g)!.slice(0, 3).map(value => Number(value) / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    };
+    const foreground = luminance(colors.color);
+    const background = luminance(colors.background);
+    const ratio = (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+    await testInfo.attach("composer-colors", { body: JSON.stringify({ ...colors, ratio }), contentType: "application/json" });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+    const violations = (await new AxeBuilder({ page }).analyze()).violations;
+    await testInfo.attach("axe", { body: JSON.stringify(violations, null, 2), contentType: "application/json" });
+    expect(violations).toEqual([]);
+    await testInfo.attach("composer", { body: await page.screenshot(), contentType: "image/png" });
+  });
+}
+
 test("assistant bounds history and clears it between buyer sessions", async ({ page, email }) => {
   test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
   const requests: { messages: { role: string; content: string }[]; lang: string; page: { category?: string } }[] = [];
