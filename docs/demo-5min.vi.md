@@ -16,7 +16,7 @@ Mốc triển khai: `https://52.74.10.31.sslip.io`. Các đường dẫn dưới
 
 Nếu cần chuyển sang `zen-demo.mp4`, nói rõ đây là bản ghi trên AWS: Hỏi zen từ **1:23**, tìm bằng ảnh **2:02**, đơn giữ **2:25**, số tiền Stripe thử **2:48**. Đoạn MongoDB từ **3:00** dùng dữ liệu cục bộ; quay lại trang người bán ở **4:06** và quản trị ở **4:29**.
 
-**0:00–0:35 · 1 / Studio.** Chỉ ảnh mẫu và các số trên ảnh. Bấm một số, ghim món bằng nút **Ghim …**, rồi kéo **Ngân sách** trong khoảng còn đủ tiền. Chỉ món vẫn được ghim và tổng hiện tại. Nói: “zen đề xuất theo từng vùng trong ảnh và giữ món em đã chọn khi tính lại trong ngân sách.” Không tải ảnh mới ở bản 5 phút.
+**0:00–0:35 · 1 / Studio.** Chỉ ảnh mẫu và các số trên ảnh. Bấm một số **một lần** để ghim món. Chỉ vào nút **Bỏ ghim …** nhưng đừng bấm, rồi kéo **Ngân sách** trong khoảng còn đủ tiền. Chỉ món vẫn được ghim và tổng hiện tại. Nói: “zen đề xuất theo từng vùng trong ảnh và giữ món em đã chọn khi tính lại trong ngân sách.” Với ảnh tự tải lên, số chỉ chọn vùng, sau đó mới bấm **Ghim …**. Không tải ảnh mới ở bản 5 phút.
 
 **0:35–1:50 · 1 / Danh mục Chuột.** Chọn tab đã mở → **Hỏi zen** → nhập vào **Câu hỏi**: “Chuột nào rẻ nhất và còn hàng không?” → **Gửi câu hỏi**. Chỉ các bước `cheapest_products` và `show_products` nếu hiện, rồi chỉ mã, giá và thẻ có thể mở. W2 thấy năm lựa chọn đồng giá 120.000 ₫, gồm `G1444`; đọc số đang hiện, không hứa số thẻ hay giá cố định. Nếu `G1444` còn bán, bấm **Thêm vào giỏ** đúng thẻ đó một lần. Chờ **Đã thêm vào giỏ hàng**; đóng khung bằng `Esc` → biểu tượng **Giỏ hàng**. Nếu không có thẻ phù hợp hoặc trễ mốc, dùng ảnh W2; bỏ thao tác đặt đơn.
 
