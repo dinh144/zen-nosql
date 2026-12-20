@@ -22,7 +22,7 @@ export type ChatEvent = { event: "step"; data: Step }
   | { event: "done"; data: Record<string, never> }
   | { event: "error"; data: { message: string } };
 type Emit = (event: ChatEvent) => void;
-type Result = { items: Citation[]; examined?: number };
+type Result = { items: Citation[]; examined?: number; siblings?: string[]; total?: number };
 
 type OfferRow = Omit<Citation, "variants" | "seller"> & Citation["variants"][number] & { seller: string | null };
 const fields = { _id: 1, name: 1, category: 1, attributes: 1, seller: 1, image: { $first: "$images" } };
@@ -82,32 +82,34 @@ export function catalogueTools(buyer: string, lang: "vi" | "en", signal: AbortSi
     const details = { id: crypto.randomUUID(), tool, pipeline };
     emit({ event: "step", data: { ...details, state: "running" } });
     try {
-      const { items, examined } = await run();
+      const { items, examined, siblings, total } = await run();
       signal.throwIfAborted();
       if (show) emit({ event: "products", data: { items } });
       else for (const item of items) {
         for (const variant of item.variants) seen.set(variant.sku, { ...item, variants: [variant] });
       }
       emit({ event: "step", data: { ...details, state: "done", returned: items.length, examined, ms: Math.round(performance.now() - start) } });
-      return JSON.stringify({ items });
+      return JSON.stringify({ items, siblings, total });
     } catch {
       emit({ event: "step", data: { ...details, state: "error", ms: Math.round(performance.now() - start) } });
       throw Error(show ? "Only show SKUs returned by earlier catalogue tools." : "The catalogue query did not complete.");
     }
   }
 
-  function byPrice(category: Category, count: number, budget?: { $gte?: number; $lte?: number }) {
-    const cheapest = budget === undefined;
+  function byPrice(category: Category, count: number, budget?: { $gte?: number; $lte?: number },
+    stock: "in" | "out" | "any" = "in", finish?: string) {
     return aggregate([
-      { $match: { category, ...(budget && { variants: { $elemMatch: { price: budget } } }) } },
+      { $match: { category, ...(budget && { variants: { $elemMatch: { price: budget } } }),
+        ...(finish && { "attributes.finish": { $regex: `(?:^|\\s)${RegExp.escape(finish)}(?:\\s|$)`, $options: "i" } }) } },
       { $project: { ...fields, "variants.sku": 1, "variants.price": 1 } },
       { $unwind: "$variants" },
-      ...(!cheapest ? [{ $match: { "variants.price": budget } }] : [
-        ...availability, { $match: { available: { $gt: 0 } } },
+      ...(budget ? [{ $match: { "variants.price": budget } }] : []),
+      ...(stock === "any" ? [] : [
+        ...availability, { $match: { available: stock === "out" ? 0 : { $gt: 0 } } },
       ]),
       { $sort: { "variants.price": 1, "variants.sku": 1 } },
       { $limit: count },
-      ...(!cheapest ? availability : []),
+      ...(stock === "any" ? availability : []),
       ...offerFields,
     ]);
   }
@@ -139,14 +141,28 @@ export function catalogueTools(buyer: string, lang: "vi" | "en", signal: AbortSi
     }),
     betaZodTool({
       name: "filter_products",
-      description: "List offers in one category within an inclusive VND price range, cheapest first. Check availability before claiming an offer is in stock.",
-      inputSchema: z.strictObject({ category: chatCategory, minPrice: price.optional(), maxPrice: price.optional(), limit }),
+      description: "Filter exact offers by inclusive VND limits, stock (out = zero, in = available), finish (literal English color word), and/or price strictly below cheaperThan SKU. secondCategory returns the cheapest in-stock pair within maxPrice total, or an empty list.",
+      inputSchema: z.strictObject({ category: chatCategory, minPrice: price.optional(), maxPrice: price.optional(), limit,
+        stock: z.enum(["in", "out", "any"]).optional(), finish: z.string().trim().min(1).max(60).optional(),
+        cheaperThan: chatSku.optional(), secondCategory: chatCategory.optional() }),
       run(input) {
-        return step("filter_products", "$match + $sort", () => {
+        return step("filter_products", "$match + $sort", async () => {
           const min = input.minPrice ?? 0;
-          const max = input.maxPrice ?? Number.MAX_SAFE_INTEGER;
+          let max = input.maxPrice ?? Number.MAX_SAFE_INTEGER;
           if (min > max) throw Error("Invalid price range");
-          return byPrice(input.category, input.limit, { $gte: min, $lte: max });
+          if (input.cheaperThan) {
+            const reference = await offerQuery(input.cheaperThan)?.next();
+            if (!reference || reference.category !== input.category) throw Error("Unknown reference");
+            max = Math.min(max, reference.price - 1);
+          }
+          if (input.secondCategory) {
+            if (input.secondCategory === input.category || input.stock === "out" || min) throw Error("Invalid pair");
+            const pair = await Promise.all([byPrice(input.category, 1, undefined, "in", input.finish), byPrice(input.secondCategory, 1)]);
+            const items = pair.flatMap(result => result.items);
+            const total = items.reduce((sum, item) => sum + item.variants[0].price, 0);
+            return items.length === 2 && total <= max ? { items, total } : { items: [] };
+          }
+          return byPrice(input.category, input.limit, { $gte: min, $lte: max }, input.stock ?? (input.cheaperThan ? "in" : "any"), input.finish);
         });
       },
     }),
@@ -158,7 +174,7 @@ export function catalogueTools(buyer: string, lang: "vi" | "en", signal: AbortSi
     }),
     betaZodTool({
       name: "product_details",
-      description: "Look up the public catalogue facts for one exact SKU.",
+      description: "Look up one exact SKU and list its other variant codes in siblings. Look up each sibling for its own price and stock.",
       inputSchema: z.strictObject({ sku: chatSku }),
       run: ({ sku }) => step("product_details", "offerQuery", async () => {
         const query = offerQuery(sku);
@@ -171,7 +187,7 @@ export function catalogueTools(buyer: string, lang: "vi" | "en", signal: AbortSi
         return { items: product && offer ? citations([{
           _id: product._id, name: offer.name, category: offer.category, attributes: offer.attributes,
           seller: offer.shop, image: offer.image, sku: offer.sku, price: offer.price, available: offer.available,
-        }], unknownSeller) : [], examined: examined(plan) };
+        }], unknownSeller) : [], examined: examined(plan), siblings: offer?.siblings.filter(code => code !== sku) };
       }),
     }),
     betaZodTool({

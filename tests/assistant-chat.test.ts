@@ -182,9 +182,58 @@ test("price filter removes nonmatching variants, and details can look up a previ
   expect(results.map(result => result.items[0].variants)).toEqual([
     [{ sku: soldOut, price: 1, available: 0 }], [{ sku: stocked, price: 2, available: 2 }],
   ]);
+  expect(results[1].siblings).toEqual([soldOut]);
   expect(output.find(event => event.event === "products")?.data.items[0].variants).toEqual(
     [{ sku: stocked, price: 2, available: 2 }, { sku: soldOut, price: 1, available: 0 }],
   );
+});
+
+test.each([
+  ["Hãy tìm một chuột hết hàng", { stock: "out", maxPrice: 2 }, [soldOut]],
+  ["Còn mẫu thứ hai rẻ hơn không?", { cheaperThan: stocked }, []],
+  ["Chuột màu đen nào còn hàng?", { finish: "black", stock: "in", maxPrice: 2 }, []],
+  ["Có chuột còn hàng màu Matte không?", { finish: "Matte", stock: "in", maxPrice: 2 }, [stocked]],
+] as const)("grounds the stock, finish and strict price constraints for %s", async (content, filters, expected) => {
+  const provider = fakeProvider({ name: "filter_products", input: { category: "mouse", ...filters } }, { text: "Đã kiểm tra." });
+  await events(await POST(request({ messages: [{ role: "user", content }], lang: "vi" })));
+  const evidence = JSON.parse(String(provider.mock.calls[1][1].body)).messages.at(-1).content[0];
+  const result = JSON.parse(evidence.content);
+  expect(result.items.flatMap((item: { variants: { sku: string }[] }) => item.variants.map(variant => variant.sku))).toEqual(expected);
+});
+
+test("checks combined in-stock prices before issuing any cards", async () => {
+  const lamp = `${id}-lamp`;
+  const product = await products.findOne({ _id: id });
+  await products.insertOne({ ...product!, _id: lamp, category: "lamp", variants: [{ sku: lamp, price: 3 }] }, { bypassDocumentValidation: true });
+  try {
+    await inventory.insertOne({ _id: lamp, available: 1, held: 0 });
+    for (const maxPrice of [4, 5]) {
+      const provider = fakeProvider({ name: "filter_products", input: { category: "mouse", secondCategory: "lamp", maxPrice } },
+        { text: "Đã kiểm tra tổng." });
+      await events(await POST(request()));
+      const result = JSON.parse(JSON.parse(String(provider.mock.calls[1][1].body)).messages.at(-1).content[0].content);
+      expect(result.items).toHaveLength(maxPrice === 5 ? 2 : 0);
+      expect(result.total).toBe(maxPrice === 5 ? 5 : undefined);
+    }
+  } finally {
+    await products.deleteOne({ _id: lamp });
+    await inventory.deleteOne({ _id: lamp });
+  }
+});
+
+test("a valid exhausted lookup ends with a qualified answer rather than a broken SSE stream", async () => {
+  fakeProvider(...Array.from({ length: 5 }, () => ({ name: "filter_products", input: { category: "keyboard", stock: "out", maxPrice: 0 } })));
+  const output = await events(await POST(request()));
+  expect(output.slice(-2)).toEqual([{ event: "delta", data: { text: "No products matched the last filter." } }, { event: "done", data: {} }]);
+});
+
+test("uses the question language instead of the UI and identifies direct links in the cards", async () => {
+  const provider = fakeProvider({ text: "Open the linked cards." });
+  await events(await POST(request({ ...question, lang: "vi" })));
+  const { system } = JSON.parse(String(provider.mock.calls[0][1].body));
+  expect(system).toContain("language of the latest question");
+  expect(system).toContain("These cards are direct product links");
+  expect(system).not.toContain("Reply in Vietnamese");
 });
 
 test("injected product text, out-of-enum tools, and arbitrary pipeline/model arguments cannot mint citations", async () => {
