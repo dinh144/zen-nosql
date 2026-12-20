@@ -88,8 +88,8 @@ export default function AssistantPanel({ buyer }: { buyer: boolean }) {
       <SheetHeader><SheetTitle>{t("Hỏi zen", "Ask zen")}</SheetTitle>
         <SheetDescription id="assistant-description">{t("Tìm sản phẩm phù hợp với bạn.", "Find products that fit your needs.")}</SheetDescription></SheetHeader>
       {!buyer ? <div className="px-4"><p>{t("Đăng nhập bằng tài khoản người mua để hỏi zen.", "Sign in with a buyer account to ask zen.")}</p><CatalogueSignIn lang={lang} theme={theme} assistant /></div> : <>
-        <div className="flex-1 overflow-y-auto px-4 space-y-4" aria-live="polite">
-          {messages.map((message, index) => <p key={index} className="whitespace-pre-wrap"><strong>{message.role === "user" ? t("Bạn", "You") : "zen"}:</strong> {message.content}</p>)}
+        <div className="flex-1 overflow-y-auto px-4 space-y-4" aria-live="polite" tabIndex={0} role="region" aria-label={t("Lịch sử hội thoại", "Conversation history")}>
+          {messages.map((message, index) => <p key={index} className="whitespace-pre-wrap break-words"><strong>{message.role === "user" ? t("Bạn", "You") : "zen"}:</strong> {message.content}</p>)}
           {steps.map(step => <span key={step.id} className="inline-block rounded-full border px-2 py-1 text-xs">{step.tool} · {step.pipeline} · {step.state === "running" ? t("Đang xử lý", "Running") : step.state === "done" ? t("Hoàn tất", "Done") : t("Lỗi", "Error")}</span>)}
           {pending && <Shimmer>{t("Đang tìm câu trả lời…", "Finding an answer…")}</Shimmer>}
           {products.map(product => <article key={product._id} className="rounded-lg border p-3 space-y-2">

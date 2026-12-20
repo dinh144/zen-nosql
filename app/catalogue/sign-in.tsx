@@ -18,10 +18,6 @@ export default function CatalogueSignIn({ lang, theme, secondary = false, assist
       dialog.current?.querySelector("input")?.focus();
       return;
     }
-    if (assistant && location.pathname === "/" && account.role === "buyer") {
-      location.reload();
-      return;
-    }
     // Setting the session cookie refreshes the current catalogue or comparison.
     if (account.role !== "buyer") location.assign("/?" + new URLSearchParams({ lang, theme }));
   }, undefined);

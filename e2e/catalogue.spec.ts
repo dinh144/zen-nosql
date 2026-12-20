@@ -70,6 +70,14 @@ test("assistant sign-in on direct Studio load updates Studio account and cart", 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?theme=dark");
   await page.getByRole("button", { name: "EN", exact: true }).click();
+  const slider = page.getByRole("slider");
+  await slider.press("End");
+  const budget = await slider.getAttribute("aria-valuenow");
+  const pin = page.locator(".products .pin").first();
+  await pin.click();
+  const products = await page.locator(".products .product").allTextContents();
+  const pinned = await page.locator(".products .product[data-pinned=true]").count();
+  await page.evaluate(() => { (window as Window & { studioMarker?: boolean }).studioMarker = true; });
   await page.getByRole("button", { name: "Ask zen", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Sign in" }).click();
   const login = page.locator("dialog[open]");
@@ -81,6 +89,11 @@ test("assistant sign-in on direct Studio load updates Studio account and cart", 
   await login.locator("[name=email]").fill(email);
   await login.locator("[name=password]").fill(crypto.randomUUID());
   await login.locator("[value=register]").click();
+  await expect(login).toHaveCount(0);
+  expect(await page.evaluate(() => (window as Window & { studioMarker?: boolean }).studioMarker)).toBe(true);
+  await expect(slider).toHaveAttribute("aria-valuenow", budget!);
+  expect(await page.locator(".products .product").allTextContents()).toEqual(products);
+  await expect(page.locator(".products .product[data-pinned=true]")).toHaveCount(pinned);
   await expect(page.getByRole("button", { name: "Account", exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Account", exact: true }).first().click();
   await expect(page.getByText(email)).toBeVisible();
@@ -201,6 +214,12 @@ test("assistant bounds history and clears it between buyer sessions", async ({ p
     await expect.poll(() => requests.length).toBe(index + 1);
     await expect(panel.getByText("Đ".repeat(1500), { exact: false })).toHaveCount(index + 1);
   }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const history = panel.getByRole("region", { name: "Lịch sử hội thoại" });
+  await history.focus();
+  await expect(history).toBeFocused();
+  expect(await history.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(violation => violation.id)).toEqual([]);
   expect(requests[0].page.category).toBe("lamp");
   expect(requests[2].messages).toHaveLength(1);
   await panel.getByRole("button", { name: "Đóng" }).click();

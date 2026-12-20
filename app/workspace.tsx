@@ -185,6 +185,7 @@ export default function Workspace({
   }
 
   const [user, setUser] = useState(account);
+  useEffect(() => { setUser(account); }, [account]);
   const studio = useRef<HTMLDivElement>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   useEffect(() => { if (openSignIn) setLoginOpen(true); }, [openSignIn]);
