@@ -829,6 +829,8 @@
   .app.studio-g .board .studio-g-set { padding: 8px; }
   .app.studio-g .board .dir-g-dock-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .app.studio-g .board .budget { width: 100%; }
+  .app.studio-g .board .studio-g-quick-swap { margin-block: 2px; padding: 4px 8px; }
+  .app.studio-g .board .studio-g-quick-swap .buy { font-size: 14px; }
   .app.studio-g .board .boardTitle h2 { font-size: 16px; }
   .app.studio-g .board .offer b { font-size: 12px; }
   .app.studio-g > header .zen-chat-slot button { min-height: 36px; width: 36px; }
