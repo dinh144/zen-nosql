@@ -13,7 +13,7 @@ export async function PurchaseLines({ lines, en, stock, edit, revision, held }: 
   const groups = await linesByShop(lines);
   const money = priceFormatter(en);
   return <div className="purchase-groups">
-    {groups.map(({ name, items }) => (
+    {groups.map(({ name, items }, groupIndex) => (
       <section className="dir-g-panel" key={items[0].seller}>
         <div className="purchase-row">
           <h2>{en ? "Shop" : "Cửa hàng"}{name && " · " + name}</h2>
@@ -21,6 +21,7 @@ export async function PurchaseLines({ lines, en, stock, edit, revision, held }: 
         </div>
         {items.map((line, index) => (
           <ShoppingCartOne key={edit ? line.sku : index} single={items.length === 1}
+            first={groupIndex === 0 && index === 0}
             cartItem={{ name: line.name, category: labels[line.category][en ? 1 : 0], image: line.image,
               sku: line.sku, quantity: formatCount(line.qty, en), price: money(line.price), total: money(line.price * line.qty) }}>
           {stock && <div className="purchase-stock">

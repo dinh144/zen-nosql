@@ -1,4 +1,5 @@
 import { CheckoutForm } from "./checkout-form";
+import "./cart.css";
 import { Alert } from "@/components/ui/alert";
 import { cartLineInput } from "../../lib/forms/commerce";
 import { formFields } from "../../lib/forms/fields";
@@ -79,11 +80,13 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
       {params.conflict === "1" && <Alert className="purchase-alert">{t(
         "Giỏ hàng, giá hoặc số lượng có thể đã thay đổi. Kiểm tra lại trước khi đặt hàng.",
         "Your cart, prices or stock may have changed. Review them before trying again.")}</Alert>}
-      <p className="browse-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
       {cart ? <div className="purchase-grid purchase-cart-grid">
+        <PurchaseLines lines={cart.lines} en={en} edit={edit} revision={revision} stock={stock ?? undefined} />
         <section className="purchase-total purchase-cart-summary dir-g-panel">
-          <p>{t(`${formatCount(units, en)} món`, `${formatCount(units, en)} ${units === 1 ? "item" : "items"}`)}</p>
-          <h2>{t("Tổng cộng", "Total")}</h2>
+          <div className="purchase-row">
+            <h2>{t("Tổng cộng", "Total")}</h2>
+            <p>{t(`${formatCount(units, en)} món`, `${formatCount(units, en)} ${units === 1 ? "item" : "items"}`)}</p>
+          </div>
           <strong>{total}</strong>
           {blocked ? <p role="alert">{t("Bỏ món không còn bán hoặc giảm số lượng trước khi đặt hàng.",
             "Remove unavailable items or reduce quantities before checkout.")}</p> : <p>{stripeReady ? stripeNotice[en ? 1 : 0] + " " + t(`Nếu thanh toán ngay, hàng sẽ được giữ ${holdTime}, đến khoảng ${holdUntil}.`, `If you check out now, we reserve your items for ${holdTime}, until about ${holdUntil}.`)
@@ -92,12 +95,12 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           <CheckoutForm action={checkout} revision={cart.revision} lang={query.lang} className="purchase-checkout">{checkoutButton}</CheckoutForm>
           <StudioLink params={query} />
         </section>
-        <PurchaseLines lines={cart.lines} en={en} edit={edit} revision={revision} stock={stock ?? undefined} />
       </div> : <section className="purchase-total dir-g-panel">
         <h2>{t("Giỏ hàng đang trống", "Your cart is empty")}</h2>
         <p>{t("Chọn một bộ sản phẩm trong Studio rồi thêm vào giỏ.", "Choose a set in Studio and add it to your cart.")}</p>
         <StudioLink params={query} />
       </section>}
+      <p className="purchase-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
     </BuyerPage>
   );
 }

@@ -201,6 +201,10 @@ test("buyer cart is private, priced by shop and stable on refresh", async ({ pag
   await capture(page, "/cart", "cart");
   expect((await carts.findOne({ _id: buyer }))?.revision).toBe(recovered);
   await expect(page.locator(".purchase-line")).toHaveCount(4);
+  const thumbnails = page.locator(".purchase-line img");
+  await expect(thumbnails.first()).toHaveAttribute("loading", "eager");
+  await expect.poll(() => thumbnails.first().evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('.purchase-line img[loading="lazy"]')).toHaveCount(3);
   for (const viewport of [{ width: 360, height: 740 }, { width: 640, height: 406 }]) {
     await page.setViewportSize(viewport);
     const reserveBar = page.locator(".purchase-reserve");
