@@ -23,7 +23,11 @@ for (const lang of ["vi", "en"] as const) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       const query = "?lang=" + lang + "&theme=" + theme;
       async function check(view: string) {
-        if (view !== "dialog") await expect(page.locator("main h1")).toBeVisible();
+        if (view === "dialog") {
+          await page.getByRole("dialog").evaluate(async node => {
+            await Promise.all(node.getAnimations().map(animation => animation.finished));
+          });
+        } else await expect(page.locator("main h1")).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         const { violations } = await new AxeBuilder({ page }).analyze();
@@ -107,7 +111,6 @@ for (const lang of ["vi", "en"] as const) {
       await expect(dialog).toContainText("Stripe");
       await expect(dialog).toContainText("45");
       await expect(dialog).toContainText("UTC+7");
-      await dialog.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)).then(() => undefined));
       await expect(dialog.locator(".buy")).toHaveCount(1);
       await expect(dialog.locator(".buy")).toHaveText(lang === "en" ? "Test checkout" : "Thanh toán thử");
       await check("dialog");
