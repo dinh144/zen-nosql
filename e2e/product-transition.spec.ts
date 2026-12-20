@@ -7,9 +7,17 @@ for (const [lang, theme] of [["en", "light"], ["vi", "dark"]]) {
   test(`product navigation preserves ${lang} and ${theme}`, async ({ page }) => {
     await page.goto(`/catalogue?lang=${lang}&theme=${theme}`);
     await page.evaluate(() => {
-      window.addEventListener("pageswap", (event) => {
-        sessionStorage.setItem("u2-transition", String(!!(event as PageSwapEvent).viewTransition));
-      });
+      const start = document.startViewTransition.bind(document);
+      document.startViewTransition = ((...args: Parameters<Document["startViewTransition"]>) => {
+        const transition = start(...args);
+        void transition.ready.then(() => {
+          const animations = ["group", "old", "new"].map((part) =>
+            getComputedStyle(document.documentElement, `::view-transition-${part}(zen-product)`).animationName,
+          );
+          sessionStorage.setItem("u2-transition", JSON.stringify(animations));
+        });
+        return transition;
+      }) as Document["startViewTransition"];
     });
     const card = page.locator(".browse-card").first();
     const href = await card.getAttribute("href");
@@ -20,18 +28,20 @@ for (const [lang, theme] of [["en", "light"], ["vi", "dark"]]) {
     await expect(page).toHaveURL(new RegExp(`/products/.*lang=${lang}.*theme=${theme}|/products/.*theme=${theme}.*lang=${lang}`));
     expect(new URL(page.url()).pathname).toBe(new URL(href!, page.url()).pathname);
     await expect(page.locator(".offer-grid article").first()).toBeVisible();
-    expect(await page.evaluate(() => sessionStorage.getItem("u2-transition"))).toBe("true");
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("u2-transition"))).not.toBe(null);
+    expect(JSON.parse((await page.evaluate(() => sessionStorage.getItem("u2-transition")))!)).not.toContain("none");
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     if (process.env.ZEN_U2_SHOTS) await page.screenshot({ path: `${process.env.ZEN_U2_SHOTS}/detail-${lang}-${theme}.png` });
   });
 }
 
-test("reduced motion and missing transition support retain navigation", async ({ page }) => {
-  for (const fallback of ["reduced", "unsupported"]) {
+test("reduced motion and partial or missing transition support retain navigation", async ({ page }) => {
+  for (const fallback of ["reduced", "partial", "unsupported"]) {
     await page.emulateMedia({ reducedMotion: fallback === "reduced" ? "reduce" : "no-preference" });
-    await page.addInitScript((disable) => {
-      if (disable) Object.defineProperty(document, "startViewTransition", { value: undefined });
-    }, fallback === "unsupported");
+    await page.addInitScript((mode) => {
+      if (mode === "unsupported") Object.defineProperty(document, "startViewTransition", { value: undefined });
+      if (mode === "partial") Object.defineProperty(window, "PageSwapEvent", { value: undefined });
+    }, fallback);
     await page.goto("/catalogue?lang=en&theme=light");
     await page.evaluate(() => { (window as Window & { u2Marker?: boolean }).u2Marker = true; });
     const card = page.locator(".browse-card").first();
@@ -40,4 +50,17 @@ test("reduced motion and missing transition support retain navigation", async ({
     await expect(page.locator(".offer-grid article").first()).toBeVisible();
     expect(await page.evaluate(() => (window as Window & { u2Marker?: boolean }).u2Marker)).toBe(true);
   }
+});
+
+test("returning to the catalogue clears the previous product name", async ({ page }) => {
+  await page.goto("/catalogue?lang=en&theme=light");
+  const cards = page.locator(".browse-card");
+  await cards.first().click();
+  await expect(page).toHaveURL(/\/products\//);
+  await page.goBack();
+  await expect(cards.first()).toBeVisible();
+  await expect.poll(() => page.locator('.browse-card img[style*="view-transition-name"]').count()).toBe(0);
+  await cards.nth(1).click();
+  await expect(page).toHaveURL(/\/products\//);
+  await expect(page.locator(".offer-grid article").first()).toBeVisible();
 });

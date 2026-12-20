@@ -20,9 +20,25 @@ export function ProductCardOne({ productData, href, stock }: ProductCardOneProps
           window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         const image = event.currentTarget.querySelector("img");
         if (!image) return;
-        event.preventDefault();
         image.style.viewTransitionName = "zen-product";
-        window.location.assign(event.currentTarget.href);
+        const transition = document.startViewTransition(() => new Promise<void>((resolve) => {
+          const observer = new MutationObserver(() => {
+            if (document.querySelector(".offer-grid > :first-child > img")) {
+              observer.disconnect();
+              clearTimeout(timeout);
+              resolve();
+            }
+          });
+          observer.observe(document.body, { childList: true, subtree: true });
+          const timeout = window.setTimeout(() => {
+            observer.disconnect();
+            resolve();
+          }, 500);
+        }));
+        void transition.finished.then(
+          () => { image.style.viewTransitionName = ""; },
+          () => { image.style.viewTransitionName = ""; },
+        );
       }}>
         <img src={productData.image} alt="" />
         <span className="browse-heading"><strong>{productData.name}</strong><ArrowUpRight aria-hidden="true" /></span>

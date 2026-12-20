@@ -15,8 +15,6 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@view-transition { navigation: auto; }
-
 @media (prefers-reduced-motion: no-preference) {
   .offer-grid > :first-child > img { view-transition-name: zen-product; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
