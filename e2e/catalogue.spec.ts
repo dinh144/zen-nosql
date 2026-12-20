@@ -240,22 +240,35 @@ for (const lang of ["vi", "en"]) for (const theme of ["light", "dark"]) {
     await expect(login).toHaveCount(0);
     await page.getByRole("button", { name: lang === "vi" ? "Hỏi zen" : "Ask zen", exact: true }).click();
     const panel = page.getByRole("dialog");
-    await panel.getByRole("textbox").fill("Draft question");
-    const colors = await panel.getByRole("textbox").evaluate(element => ({ color: getComputedStyle(element).color, background: getComputedStyle(element).backgroundColor }));
-    expect(colors.background).not.toMatch(/rgba\([^)]*,\s*(?:0|0\.\d+)\)$/);
     const luminance = (color: string) => {
       const channels = color.match(/[\d.]+/g)!.slice(0, 3).map(value => Number(value) / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
       return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
     };
-    const foreground = luminance(colors.color);
-    const background = luminance(colors.background);
-    const ratio = (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
-    await testInfo.attach("composer-colors", { body: JSON.stringify({ ...colors, ratio }), contentType: "application/json" });
-    expect(ratio).toBeGreaterThanOrEqual(4.5);
-    const violations = (await new AxeBuilder({ page }).analyze()).violations;
-    await testInfo.attach("axe", { body: JSON.stringify(violations, null, 2), contentType: "application/json" });
-    expect(violations).toEqual([]);
-    await testInfo.attach("composer", { body: await page.screenshot(), contentType: "image/png" });
+    for (const state of ["empty", "typed"] as const) {
+      const textbox = panel.getByRole("textbox");
+      if (state === "typed") await textbox.fill("Draft question");
+      const send = panel.getByRole("button", { name: lang === "vi" ? "Gửi câu hỏi" : "Send question" });
+      if (state === "empty") await expect(send).toBeDisabled();
+      else await expect(send).toBeEnabled();
+      const colors = await textbox.evaluate(element => ({
+        color: getComputedStyle(element).color,
+        placeholder: getComputedStyle(element, "::placeholder").color,
+        background: getComputedStyle(element).backgroundColor,
+        groupOpacity: getComputedStyle(element.closest('[data-slot="input-group"]')!).opacity,
+      }));
+      expect(colors.groupOpacity).toBe("1");
+      expect(colors.background).not.toMatch(/rgba\([^)]*,\s*(?:0|0\.\d+)\)$/);
+      const background = luminance(colors.background);
+      const ratios = [colors.color, colors.placeholder].map(color => {
+        const foreground = luminance(color);
+        return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+      });
+      await testInfo.attach(`composer-colors-${state}`, { body: JSON.stringify({ ...colors, ratios }), contentType: "application/json" });
+      for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+      const violations = (await new AxeBuilder({ page }).analyze()).violations;
+      await testInfo.attach(`axe-${state}`, { body: JSON.stringify(violations, null, 2), contentType: "application/json" });
+      expect(violations).toEqual([]);
+    }
   });
 }
 

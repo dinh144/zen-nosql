@@ -133,7 +133,7 @@ export default function AssistantPanel({ buyer }: { buyer: boolean }) {
           {pending && <Shimmer>{t("Đang tìm câu trả lời…", "Finding an answer…")}</Shimmer>}
           {notice && <p role="status">{notice}</p>}
         </div>
-        <PromptInput className="p-4" onSubmit={({ text }) => ask(text)}>
+        <PromptInput className="p-4 [&_[data-slot=input-group]]:!opacity-100" onSubmit={({ text }) => ask(text)}>
           <PromptInputTextarea className="bg-popover text-popover-foreground dark:bg-popover" aria-label={t("Câu hỏi", "Question")} value={question} onChange={event => setQuestion(event.target.value)} maxLength={400} />
           <PromptInputSubmit disabled={pending || !question.trim()} aria-label={t("Gửi câu hỏi", "Send question")} />
         </PromptInput>
