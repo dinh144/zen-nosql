@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" font-family="Liberation Sans" font-size="22" fill="#183a35" text-anchor="middle">
+  <defs>
+    <g id="actor" stroke="#183a35" stroke-width="3" fill="none"><circle cy="-31" r="12"/><path d="M0 -19V15L-18 42M0 15L18 42M-25 -6H25"/></g>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L9 5L0 10" fill="none" stroke="#183a35"/></marker>
+  </defs>
+  <rect x="181" y="5" width="710" height="608" fill="#faf7ed" stroke="#183a35" stroke-width="2"/>
+  <text x="220" y="35" font-weight="bold">zen</text>
+  <use href="#actor" x="85" y="83"/><text x="85" y="155">Khách</text>
+  <use href="#actor" x="85" y="243"/><text x="85" y="315">Người mua</text>
+  <use href="#actor" x="85" y="407"/><text x="85" y="479">Người bán</text>
+  <use href="#actor" x="85" y="542"/><text x="85" y="611">Quản trị viên</text>
+  <g stroke="#183a35" stroke-width="2" fill="white">
+    <path d="M110 77H210M110 237L220 200M110 237L235 295M110 401H210M110 536H210" fill="none"/>
+    <ellipse cx="346" cy="77" rx="136" ry="42"/><ellipse cx="346" cy="185" rx="136" ry="42"/>
+    <ellipse cx="346" cy="295" rx="136" ry="42"/><ellipse cx="346" cy="401" rx="136" ry="42"/><ellipse cx="346" cy="536" rx="136" ry="42"/>
+    <ellipse cx="741" cy="185" rx="131" ry="42"/><ellipse cx="741" cy="295" rx="131" ry="42"/>
+    <path d="M610 185H483" stroke-dasharray="7 5" marker-end="url(#arrow)"/><path d="M482 295H609" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+  </g>
+  <text x="346" y="85">Thử bộ mẫu</text><text x="346" y="193">Phối bộ từ ảnh</text><text x="346" y="303">Đặt giữ hàng</text>
+  <text x="346" y="409">Xem đơn của shop</text><text x="346" y="544">Xem doanh thu</text>
+  <text x="546" y="171">«extend»</text><text x="546" y="281">«include»</text>
+  <text x="741" y="193">Sửa nhãn</text><text x="741" y="303">Kiểm tra tồn kho</text>
+</svg>

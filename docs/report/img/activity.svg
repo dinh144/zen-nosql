@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="810" font-family="Liberation Sans" font-size="22" fill="#183a35" text-anchor="middle">
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker></defs>
+  <rect x="2" y="2" width="896" height="806" fill="white" stroke="#183a35" stroke-width="2"/>
+  <path d="M2 2H898V58H2Z" fill="#e2ede9"/><path d="M300 2V808M600 2V808M2 58H898" stroke="#183a35"/>
+  <text x="150" y="37">Người mua</text><text x="450" y="37">Ứng dụng zen</text><text x="750" y="37">MongoDB</text>
+  <circle cx="150" cy="93" r="13"/><circle cx="150" cy="763" r="12"/><circle cx="150" cy="763" r="19" fill="none" stroke="#183a35" stroke-width="3"/>
+  <g stroke="#183a35" stroke-width="2" fill="#faf7ed">
+    <rect x="26" y="147" width="248" height="66" rx="18"/><rect x="321" y="147" width="258" height="66" rx="18"/><rect x="620" y="147" width="260" height="66" rx="18"/>
+    <path d="M750 271L877 326L750 381L623 326Z"/><rect x="321" y="293" width="258" height="66" rx="18"/>
+    <rect x="620" y="451" width="260" height="84" rx="18"/><rect x="321" y="460" width="258" height="66" rx="18"/>
+    <path d="M150 552L187 589L150 626L113 589Z"/><rect x="26" y="655" width="248" height="60" rx="18"/>
+  </g>
+  <g stroke="#183a35" stroke-width="2.5" fill="none" marker-end="url(#arrow)">
+    <path d="M150 106V146"/><path d="M274 180H320"/><path d="M579 180H619"/><path d="M750 213V270"/><path d="M623 326H580"/><path d="M750 381V450"/><path d="M620 493H580"/><path d="M321 326H150V551"/><path d="M321 493H258V589H188"/><path d="M150 626V654"/><path d="M150 715V743"/>
+  </g>
+  <text x="150" y="188">Xác nhận báo giá</text><text x="450" y="188">Yêu cầu giữ hàng</text><text x="750" y="188">Đối chiếu giỏ và giá</text>
+  <text x="750" y="334">Hợp lệ, đủ tồn?</text><text x="599" y="266">[Không]</text><text x="786" y="418">[Có]</text>
+  <text x="450" y="334">Hủy giao dịch</text><text x="750" y="486">Giữ hàng, ghi đơn</text><text x="750" y="514">và xác nhận giao dịch</text><text x="450" y="501">Trả mã đơn</text><text x="150" y="693">Xem kết quả</text>
+</svg>

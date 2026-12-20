@@ -14,9 +14,9 @@ Nếu một đơn có nhiều mặt hàng, làm sao tính doanh thu theo ngày v
 
 **Phạm vi thực nghiệm**
 
-Nhóm dùng dữ liệu tổng hợp. Các ví dụ JSON được rút gọn để dễ đối chiếu. Phép đo trên dữ liệu khởi tạo và các kiểm thử có dữ liệu riêng được ghi tách biệt. Ảnh minh họa dùng dịch vụ AI và thanh toán giả lập, không có giao dịch thật.
+Nhóm dùng dữ liệu tổng hợp. Các ví dụ JSON và pipeline được rút gọn để dễ đối chiếu. Các ảnh giao diện trong Chương 3 chụp từ môi trường kiểm thử cục bộ; phản hồi AI và bước thanh toán trong ảnh dùng dữ liệu giả lập, không có giao dịch thật. Phép đo Q1 trong mục 3.14 là một lần đo độc lập, không phải số liệu của hệ thống đang chạy.
 
-Địa chỉ trình diễn: {{ZEN_DEPLOY_URL}}
+Địa chỉ trình diễn đã kiểm tra trong đợt W2: {{ZEN_DEPLOY_URL}}. Chưa dùng địa chỉ này để nghiệm thu W3.
 
 ---
 
@@ -230,7 +230,7 @@ Con trỏ phù hợp khi đọc tuần tự. Đổi lại, không thể nhảy t
 
 ## 3.5. Tìm sản phẩm theo từ khóa và vector
 
-**Khi người mua mô tả khác câu chữ trong danh mục thì sao?** Nhánh words giới hạn danh mục và tìm trong description. Nhánh visual so sánh vector 256 chiều theo độ tương đồng cosine trong cùng danh mục. Đây là cấu trúc rút gọn của truy vấn có vector.
+**Khi người mua mô tả khác câu chữ trong danh mục thì sao?** Chỉ mục words tìm theo từ trong description. Chỉ mục multimodal tìm theo độ tương đồng cosine trên embedding2 (768 chiều). Gemini embedding 2 (gemini-embedding-2) tạo véc-tơ danh mục từ ảnh và mô tả; đầu vào truy vấn có thể là văn bản hoặc ảnh. Đây là truy vấn lai rút gọn theo danh mục:
 
 ```js
 const words = [{$search: {index: "words", compound: {
@@ -238,7 +238,7 @@ const words = [{$search: {index: "words", compound: {
   should: [{text: {path: "description", query}}]
 }}}, {$limit: 40}]
 const visual = [{$vectorSearch: {
-  index: "visual", path: "embedding", queryVector: vector,
+  index: "multimodal", path: "embedding2", queryVector: vector,
   filter: {category}, limit: 40, numCandidates: 400
 }}]
 db.products.aggregate([
@@ -247,24 +247,31 @@ db.products.aggregate([
 ])
 ```
 
-**Bảng 3.3. So sánh các phương pháp trên cùng bộ truy vấn**
+**Bảng 3.3. Cách kết hợp kết quả trong trang quản trị**
 
-| Phương pháp | Lần đo | Trung vị (ms) |
-|---------|----|------|
-| Từ khóa | 10 | 13,14 |
-| Từ khóa và vector | 10 | 25,23 |
+| Cách tìm | Căn cứ xếp hạng |
+|---------|----------------|
+| Chỉ từ khóa | Điểm từ chỉ mục words. |
+| $rankFusion | Kết hợp nghịch đảo hạng của các nhánh, không cộng điểm gốc. |
+| $scoreFusion | Chuẩn hóa điểm trong từng nhánh về 0–1 rồi kết hợp theo trọng số. |
 
-Nhóm tìm đèn với mô tả “orange dome”, chạy khởi động mỗi cách một lần rồi đo thời gian lấy 40 kết quả. Nhánh lai dùng vector tổng hợp tạo từ mã P1060. Đây là một truy vấn lặp lại, không đo thời gian tạo vector hay độ chính xác.
-
-**Nhánh lai mua được gì?** Trên phép đo này, nhánh lai chậm hơn khoảng 12 ms và nhóm chưa đo chất lượng kết quả, nên báo cáo không khẳng định nhánh lai cho kết quả tốt hơn. Lý do nhóm vẫn giữ nhánh vector là trường hợp người mua chụp một chiếc đèn mà không biết gọi tên: mô tả “đèn tròn màu cam” không chứa từ nào trong description “orange dome”, nên nhánh từ khóa không trả về sản phẩm đó, còn nhánh vector vẫn so được theo hình ảnh. Đo độ chính xác trên một bộ truy vấn như vậy là việc ở phần hướng phát triển.
-
-**Đánh đổi.** $rankFusion kết hợp vị trí thay vì cộng thẳng hai điểm có thang đo khác nhau. Hai nhánh làm tăng công việc truy xuất. Khi không có vector, hàm xếp hạng chỉ trả pipeline từ khóa. Nhánh này vẫn cần mongot.
-
-Kết quả tìm kiếm là ứng viên, chưa phải báo giá. Studio còn đối chiếu tồn kho và chọn bộ theo ngân sách cùng các món đã ghim. Nếu không có bằng chứng phù hợp, phần hỏi đáp danh mục không nên đưa ra một mức giá tự suy đoán.
+Hai cột kết hợp trong trang quản trị dùng chung véc-tơ truy vấn và cùng trọng số. Hạng và điểm gốc được hiển thị riêng; dấu gạch ngang không phải bằng chứng một nhánh có đóng góp. Studio dùng $rankFusion để lấy ứng viên rồi mới đối chiếu tồn kho, ngân sách và món đã ghim.
 
 ---
 
-## 3.6. Hai người cùng giữ món cuối
+## 3.6. Tìm bằng ảnh và nhánh ngữ nghĩa
+
+**Tìm bằng ảnh.** Người mua đã đăng nhập có thể chọn ảnh JPEG, PNG hoặc WebP tối đa 512 KiB trong danh mục. Khác với tải ảnh cả góc làm việc vào Studio, luồng này tạo véc-tơ cho ảnh truy vấn rồi chạy $vectorSearch trực tiếp trên multimodal, có thể lọc theo danh mục. Hệ thống lấy tối đa 12 sản phẩm, tra kho theo SKU và ưu tiên biến thể còn hàng khi hiển thị thẻ. Kết quả không phải báo giá hay cam kết giữ hàng.
+
+![Hình 3.1. Điều khiển tìm bằng ảnh trong danh mục của người mua](img/image-search.png){width=15.3cm}
+
+Khi mở chi tiết từ thẻ danh mục, ảnh có thể chuyển tiếp giữa hai trang trên trình duyệt hỗ trợ. Người dùng chọn giảm chuyển động vẫn mở được chi tiết mà không cần hiệu ứng.
+
+**Nhánh ngữ nghĩa tùy chọn.** Khi được bật, chỉ mục semantic đã sẵn sàng và truy vấn chạy được, phép so sánh quản trị có thể thêm nhánh Voyage (voyage-4-lite) tự nhúng description ở 256 chiều. Nhánh này không thay embedding2. Nếu nhánh tùy chọn không khả dụng, hệ thống vẫn có thể so sánh bằng từ khóa và véc-tơ Gemini; nếu không có nhánh véc-tơ khả dụng thì dùng từ khóa. Chưa xác nhận nhánh Voyage đóng góp hạng hoặc điểm cho một SKU trong lần kiểm tra triển khai W3.
+
+---
+
+## 3.7. Hai người cùng giữ món cuối
 
 **Nếu cả hai cùng thấy còn một chiếc đèn, ai được đặt?** Đọc số tồn trước rồi ghi lại số mới có thể khiến cả hai cùng tưởng mình đã mua được. Nhóm đặt điều kiện đủ hàng ngay vào phép cập nhật. Đoạn sau minh họa một dòng trong giao dịch.
 
@@ -292,7 +299,7 @@ Trong kiểm thử đầy đủ với hai người mua, nhóm kiểm tra cả d�
 
 ---
 
-## 3.7. Tính doanh thu mà không đếm trùng
+## 3.8. Tính doanh thu mà không đếm trùng
 
 **Một đơn có hai dòng thì tính một hay hai lần?** Với báo cáo theo ngày, mỗi đơn chỉ đóng góp một tổng tiền. Theo cửa hàng, mỗi dòng đóng góp đơn giá nhân số lượng. Nhóm lọc trước rồi dùng $facet để tách hai cách tính. Đoạn sau lược bỏ các nhánh phụ và tùy chọn loại đơn thử.
 
@@ -314,7 +321,7 @@ db.orders.aggregate([
 ])
 ```
 
-Biến created giới hạn bảy ngày lịch theo giờ Việt Nam, đến tối đa thời điểm xem. Biến day dùng $dateToString với múi giờ Asia/Ho_Chi_Minh. Nhóm kiểm thử tại 00:30 ngày 07/02/2000, với các đơn nằm cả trong và ngoài khoảng thời gian cần tính.
+Biến created giới hạn bảy ngày lịch được chọn theo giờ Việt Nam, không vượt thời điểm xem. Chuỗi theo ngày dùng pipeline riêng, được giải thích ở mục 3.13. Nhóm kiểm thử tại 00:30 ngày 07/02/2000, với các đơn nằm cả trong và ngoài khoảng cần tính.
 
 | Ngày kiểm thử | Đơn đã bán | Doanh thu (đ) | Đang giữ (đ) |
 |------|-----|------|------|
@@ -325,7 +332,7 @@ Biến created giới hạn bảy ngày lịch theo giờ Việt Nam, đến t�
 
 ---
 
-## 3.8. Hết hạn không phải lúc nào cũng xóa
+## 3.9. Hết hạn không phải lúc nào cũng xóa
 
 **Vì sao chỉ dùng TTL cho lệnh đã phân tích?** Nếu lệnh hết hạn, ứng dụng có thể phân tích lại. Nếu xóa đơn đang giữ, hệ thống mất căn cứ trả tồn kho và đối soát thanh toán. Hai dữ liệu đều có hạn nhưng cần cách xử lý khác nhau.
 
@@ -353,51 +360,67 @@ db.orders.createIndex({created: 1, _id: 1}, {
 
 ---
 
-## 3.9. Ảnh đầu vào và đề xuất
+## 3.10. Ảnh đầu vào và đề xuất
 
-Khi người mua tải ảnh góc làm việc, ứng dụng ghi một tài liệu vào scenes gồm người mua, thời điểm và các vị trí đồ vật đã nhận dạng (slots). Ảnh gốc lưu thành tệp riêng trên máy chủ, không nằm trong tài liệu. Danh sách “Ảnh của tôi” đọc scenes theo chỉ mục {buyer: 1, created: -1}, nên chỉ quét ảnh của đúng người đang đăng nhập. Mỗi lượt gọi AI được ghi vào aiUsage để kiểm tra giới hạn theo giờ.
+Claude Sonnet 5.5 nhận dạng các vật và vị trí trong ảnh góc làm việc. Ứng dụng lưu ảnh thành tệp riêng; scenes giữ nhãn, vị trí, mã người mua và thời điểm. Trang “Ảnh của tôi” đọc theo chỉ mục {buyer: 1, created: -1}.
 
-Đề xuất trong Hình 3.2 lấy ứng viên từ truy vấn $rankFusion ở mục 3.5, sau đó đối chiếu tồn kho trong inventory và ngân sách. Khi xem hình, hãy chú ý mỗi món đều có giá và tình trạng còn hàng lấy từ MongoDB, không phải do mô hình tự sinh.
+Studio đặt ảnh, điểm đánh dấu và dải sản phẩm cùng khung. Đề xuất dùng ứng viên từ mục 3.5, đối chiếu kho và ngân sách, rồi hiển thị món thay thế và chênh lệch giá trước khi áp dụng. Giá và tồn đến từ MongoDB.
 
-![Hình 3.1. Người mua mở phần tải ảnh trong Studio](img/photo.png){width=15.3cm}
+![Hình 3.2. Kiểm tra nhãn và vị trí đồ vật sau khi tải ảnh vào Studio](img/photo.png){width=12.3cm}
 
-![Hình 3.2. Đề xuất thay đổi bộ phụ kiện trước khi xác nhận](img/set.png){width=15.3cm}
-
----
-
-## 3.10. Hỏi đáp và giỏ hàng
-
-Phần hỏi đáp tìm sản phẩm trong products theo danh mục, sau đó mô hình chỉ được chọn tối đa ba tài liệu trong số tìm được làm bằng chứng. Mỗi câu trả lời kèm nguồn là sản phẩm cụ thể, và giá lấy trực tiếp từ variants.price. Trong Hình 3.3, hãy để ý các thẻ nguồn bên dưới câu trả lời.
-
-Giỏ hàng trong Hình 3.4 là tài liệu carts có _id là người mua, như mục 3.2. Mỗi dòng giữ tên, ảnh, cửa hàng và giá lúc thêm, nên giỏ vẫn hiển thị đúng khi danh mục thay đổi. Trường revision giúp phát hiện một thẻ trình duyệt khác đang giữ dữ liệu cũ.
-
-![Hình 3.3. Hỏi đáp về chuột máy tính và sản phẩm được dẫn làm nguồn](img/chat.png){width=15.3cm}
-
-![Hình 3.4. Giỏ hàng và các dòng của báo giá](img/cart.png){width=15.3cm}
+![Hình 3.3. Đề xuất thay đổi bộ phụ kiện trước khi áp dụng](img/set.png){width=12.3cm}
 
 ---
 
-## 3.11. Xác nhận trước khi thanh toán thử
+## 3.11. Hỏi zen và giỏ hàng
 
-Khi người mua xác nhận, ứng dụng tạo một đơn ở trạng thái held và giảm tồn của từng SKU trong cùng một giao dịch, như mục 3.6. Đơn chưa thanh toán được chỉ mục held_by_age_and_id tìm ra để trả hàng về kho khi hết hạn, theo mục 3.8. Thanh toán dùng Stripe ở chế độ thử, không có giao dịch tiền thật.
+Hỏi zen dùng Claude Sonnet 5.5 với năm công cụ cố định: search_products, filter_products, cheapest_products, product_details và show_products. Máy chủ kiểm tra tham số và dựng truy vấn MongoDB; mô hình không gửi pipeline tùy ý. Khi tìm món rẻ nhất, máy chủ nối inventory và sắp giá các biến thể còn hàng, không chỉ xét nhóm kết quả liên quan nhất.
 
-Hình 3.6 cho thấy cùng luồng trên màn hình điện thoại: đề xuất và giỏ hàng dùng chung dữ liệu với bản máy tính.
+Giao diện truyền các bước công cụ và câu trả lời theo luồng. Thẻ nguồn chỉ dùng SKU do công cụ trả về trong cùng yêu cầu, kèm giá, tồn từ MongoDB và nút thêm món còn hàng vào giỏ. Giỏ dùng carts theo người mua và revision (mục 3.2).
 
-![Hình 3.5. Bộ sản phẩm đã thêm vào giỏ trước bước thanh toán thử](img/checkout.png){width=15.3cm}
+![Hình 3.4. Hỏi zen trả lời về chuột máy tính kèm thẻ nguồn](img/chat.png){width=12.2cm}
 
-![Đề xuất](img/proposal-phone.png){width=4.6cm} ![Hình 3.6. Đề xuất và giỏ hàng trên điện thoại](img/cart-phone.png){width=4.6cm}
+![Hình 3.5. Giỏ hàng và các dòng của báo giá](img/cart.png){width=12.2cm}
 
 ---
 
-## 3.12. Đơn của cửa hàng và báo cáo chung
+## 3.12. Xác nhận trước khi thanh toán thử
 
-Trang của người bán đọc orders bằng chỉ mục {"lines.seller": 1, created: -1, _id: -1} và con trỏ ở mục 3.3 và 3.4. Người bán chỉ thấy các dòng hàng thuộc cửa hàng của mình, kể cả khi đơn có sản phẩm của nhiều cửa hàng. Trong Hình 3.7, hãy để ý các đơn được sắp theo thời gian mới nhất.
+Khi người mua xác nhận, ứng dụng tạo đơn held và giữ tồn từng SKU trong cùng giao dịch (mục 3.7). Người mua có thể hủy giữ trước khi bắt đầu thanh toán; đơn quá hạn được xét để trả tồn theo mục 3.9. Nút thanh toán mở bước thử với Stripe; giữ hàng hoặc chuyển hướng không đồng nghĩa đã thanh toán.
 
-Báo cáo của quản trị viên trong Hình 3.8 dùng pipeline $facet ở mục 3.7: doanh thu theo ngày tính một lần mỗi đơn, còn doanh thu theo cửa hàng tính theo từng dòng.
+Trên điện thoại, ảnh và bảng đề xuất xếp dọc; giỏ vẫn hiện các dòng hàng và tổng tiền.
 
-![Hình 3.7. Các đơn thuộc phạm vi cửa hàng đang đăng nhập](img/seller.png){width=15.3cm}
+![Hình 3.6. Đơn đang giữ, chưa thanh toán thử](img/checkout.png){width=11.2cm}
 
-![Hình 3.8. Báo cáo của quản trị viên theo ngày](img/admin.png){width=15.3cm}
+![Đề xuất](img/proposal-phone.png){width=2.12cm} ![Hình 3.7. Đề xuất và giỏ hàng trên điện thoại](img/cart-phone.png){width=2.60cm}
+
+---
+
+## 3.13. Theo dõi đơn và báo cáo theo tuần
+
+Trang đơn của người bán dùng chỉ mục và con trỏ ở mục 3.3–3.4 để đọc lịch sử; chỉ hiện các dòng thuộc cửa hàng của mình. Luồng cập nhật riêng dùng MongoDB change stream trên orders. Máy chủ gửi sự kiện qua SSE đến trang đơn của người bán và trang quản trị, không cần tải lại trang; phía máy chủ lọc dòng theo cửa hàng trước khi gửi. Luồng này không thay truy vấn lịch sử và không dùng để xử lý hết hạn.
+
+Báo cáo quản trị cho chọn ngày kết thúc tuần và loại các đơn Stripe thử. Pipeline chuỗi ngày nhóm theo $dateTrunc (giờ Việt Nam), dùng $densify để sinh ngày trống và $fill để gán số 0. $setWindowFields tính trung bình số đơn đã bán của ngày hiện tại và sáu ngày trước. Sau khi cắt về tuần hiển thị, một cửa sổ khác tính số đơn lũy kế từ đầu tuần. Doanh thu và giá trị đang giữ vẫn tách riêng.
+
+![Hình 3.8. Cập nhật đơn hàng và báo cáo theo tuần của quản trị viên](img/admin.png){width=15.3cm}
+
+---
+
+## 3.14. Đo kiểm lượng tử hóa véc-tơ (Q1)
+
+Ngày 20/12/2026, nhóm lấy 50 véc-tơ đã lưu từ 5.000 sản phẩm, chọn cách đều theo mã sản phẩm và loại chính sản phẩm nguồn khỏi kết quả. Hai truy vấn ANN lấy 10 kết quả từ 400 ứng viên. Mốc đối chiếu là 10 kết quả của truy vấn chính xác trên chỉ mục float. Độ trễ tính cả truy vấn và lấy kết quả ở máy khách, chạy tuần tự, không chạy khởi động trước.
+
+**Bảng 3.6. Kết quả đo cục bộ trên 50 truy vấn**
+
+| Truy vấn | p50 (ms) | p95 (ms) | Recall@10 | Đĩa (byte) |
+|----|----|----|----|----|
+| Scalar ANN | 17,02 | 29,55 | 91% (455/500) | 19.599.360 |
+| Float ANN | 15,36 | 25,10 | 100% (500/500) | 15.634.432 |
+| Float chính xác | 19,43 | 29,90 | Mốc đối chiếu | Cùng chỉ mục float |
+
+Recall@10 tính theo mã trùng với mốc đối chiếu; 17 truy vấn có điểm bằng nhau ở hạng 10 và 11, nên đổi mã ở điểm bằng nhau vẫn tính là lệch. Trong lần đo này, scalar không nhanh hơn hay chiếm ít đĩa hơn float. Dung lượng là số byte đĩa đã cấp phát cho chỉ mục mongot, không phải RAM. Phép đo không đánh giá mức liên quan đối với người dùng và không đo độ trễ đầu cuối của tìm bằng ảnh.
+
+![Hình 3.9. Kết quả đo Q1 trong mục Kiểm chứng MongoDB](img/benchmark.png){width=13cm}
 
 ---
 
@@ -407,17 +430,17 @@ Qua bài toán mua một bộ phụ kiện, nhóm nhận thấy ranh giới tài
 
 Kiểm thử với hai người cùng đặt món cuối cho thấy chỉ một người giữ được hàng. Thử nghiệm theo ngày cũng chỉ ra vì sao không thể tách dòng trước khi tính tổng đơn. Đây là hai trường hợp mà một giao diện hiển thị đúng ở lần dùng đầu tiên chưa đủ để kết luận dữ liệu đúng.
 
-**Giới hạn.** Dữ liệu tổng hợp không phản ánh đầy đủ cách phân bố đơn giữa các cửa hàng thật. Các lần chạy trên máy cục bộ chưa cho biết độ trễ khi nhiều người dùng cùng lúc. Ảnh chụp với dịch vụ giả lập chỉ minh họa quy trình.
+**Giới hạn.** Dữ liệu tổng hợp không phản ánh phân bố đơn hay truy vấn thật. Ảnh chụp cục bộ chỉ minh họa luồng, không chứng minh mức độ liên quan của tìm kiếm, hiệu năng triển khai hay việc W3 đã qua kiểm tra trên hệ thống đang chạy.
 
-**Hướng phát triển.** Nhóm muốn bổ sung truy vấn tiếng Việt dễ nhầm giữa các loại phụ kiện, đo riêng thời gian tạo vector và truy vấn, sau đó so sánh khi nhiều người cùng đặt một SKU. Một thử nghiệm khác là đo chi phí ghi trước và sau khi bỏ chỉ mục trùng tiền tố.
+**Hướng phát triển.** Bổ sung bộ chọn chế độ tìm kiếm cho khách chưa đăng nhập, tạo sản phẩm mới kèm ảnh cho người bán và chỉnh giỏ bằng câu lệnh tự do ngay trên trang giỏ. Nhóm cũng muốn đánh giá độ liên quan trên truy vấn tiếng Việt do người dùng viết và đo riêng thời gian tạo véc-tơ với thời gian truy xuất.
 
 **Tài liệu và mã đối chiếu**
 
-MongoDB Manual: Data Modeling, Multikey Indexes, Transactions, TTL Indexes và $facet. MongoDB Search: $search, $vectorSearch và $rankFusion.
+MongoDB Manual: Data Modeling, Multikey Indexes, Transactions, TTL Indexes, Change Streams, $facet, $densify, $fill và $setWindowFields. MongoDB Search: $search, $vectorSearch, $rankFusion và $scoreFusion.
 
-Mã nguồn zen, phiên bản f777ecd: lib/schema.ts, lib/search.ts, lib/seller-orders.ts, lib/checkout.ts, lib/reports.ts và lib/set-intent-provider.ts.
+Mã nguồn zen, bản tích hợp 310a5eb: lib/search.ts, lib/embed.ts, lib/image-search.ts, lib/assistant/tools.ts, lib/seller-orders.ts, lib/checkout.ts, lib/reports.ts và lib/order-feed.ts. Kết quả Q1: docs/quantization-bench.json; mã đo: scripts/quantization-bench.ts.
 
-Kiểm thử: tests/schema.test.ts, tests/seller-orders.test.ts, tests/race.test.ts, tests/admin.test.ts và tests/ai-usage.test.ts. Lần chạy lại trên cơ sở dữ liệu kiểm thử riêng đạt 170/170 sau khi lần đầu có hai kiểm thử không đạt.
+Nhật ký nghiệm thu cục bộ W3 trên bản tích hợp: hai lần chạy đều đạt 275/275 kiểm thử đơn vị; trình duyệt với fixture đạt 90 ca, không có ca thất bại, bỏ qua 6 ca có điều kiện. Báo cáo không diễn giải kết quả đó thành nghiệm thu triển khai W3.
 
 ---
 
