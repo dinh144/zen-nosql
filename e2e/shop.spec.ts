@@ -121,10 +121,16 @@ test("Studio supports keyboard, English and dark mode", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await page.getByRole("button", { name: "Dark theme" }).click();
+  if (process.env.ZEN_CATALOGUE_QA === "1") {
+    await expect(page.getByRole("button", { name: "Ask zen", exact: true })).toHaveCSS("transition-property", /^(transform|translate|scale|rotate|,| )+$/);
+  }
   await page.getByRole("slider").press("Home");
   await expect(page.locator("[data-zen-buy-set]")).toBeDisabled();
   expect(
-    (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+    (await new AxeBuilder({ page }).analyze()).violations.map(violation => ({
+      id: violation.id,
+      nodes: violation.nodes.map(node => [node.target, node.failureSummary]),
+    })),
   ).toEqual([]);
 });
 test("buy pinned set, reserve and release without Stripe", async ({ page, email }) => {

@@ -83,7 +83,7 @@ export default function AssistantPanel({ buyer }: { buyer: boolean }) {
   }
 
   return <Sheet>
-    <SheetTrigger render={<Button className="m-5" />}>{t("Hỏi zen", "Ask zen")}</SheetTrigger>
+    <SheetTrigger render={<Button className="m-5 transition-transform" />}>{t("Hỏi zen", "Ask zen")}</SheetTrigger>
     <SheetContent className="w-full sm:max-w-lg" aria-describedby="assistant-description" closeLabel={t("Đóng", "Close")}>
       <SheetHeader><SheetTitle>{t("Hỏi zen", "Ask zen")}</SheetTitle>
         <SheetDescription id="assistant-description">{t("Tìm sản phẩm phù hợp với bạn.", "Find products that fit your needs.")}</SheetDescription></SheetHeader>
