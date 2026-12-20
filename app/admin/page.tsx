@@ -17,6 +17,7 @@ import { labels } from "../../lib/model";
 import { priceFormatter } from "../catalogue/display";
 import WeekEnd from "./week-end";
 import Evidence from "./evidence";
+import OrderFeedPanel from "../order-feed-panel";
 import "../dir-g.css";
 import "./market.css";
 
@@ -58,6 +59,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           </div>
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Thử lại", "Retry")}</a>
         </div>
+        <OrderFeedPanel en={en} />
       </div>
       </RoleShell>
     </Scene>
@@ -89,6 +91,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           </div>
           <a className="dir-g-button" href={refresh}><RefreshCw />{t("Cập nhật", "Refresh")}</a>
         </div>
+        <OrderFeedPanel en={en} />
         {params.notice === "date" && <p role="alert">{t("Ngày đã chọn không hợp lệ hoặc sau hôm nay. Đang xem tuần gần nhất.", "Invalid or future date. Showing the latest week.")}</p>}
         <ValidatedForm kind="week" today={report.today} lang={lang} className="market-week" action="/admin">
           <input type="hidden" name="lang" value={lang} />

@@ -7,6 +7,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { sellerReceiptInput } from "../../../lib/forms/queries";
 import { pageTitle } from "../../page-title";
 import { stateNames } from "../../order-states";
+import OrderFeedPanel from "../../order-feed-panel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronDown, Search } from "lucide-react";
@@ -38,6 +39,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
   });
   return (
     <Shop context={context} name={seller?.name} section="orders" params={params}>
+      <OrderFeedPanel en={lang === "en"} />
       <p className="shop-note">{t(
         "Đơn gần đây · Trạng thái áp dụng cho cả đơn. Số tiền chỉ tính các món của cửa hàng bạn.",
         "Status applies to the whole order. Subtotals include only your shop’s items.",
