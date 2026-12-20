@@ -16,6 +16,7 @@ import { totalPrice } from "../../../lib/match";
 import { labels } from "../../../lib/model";
 import { sellerOrderPage, sellerReceipt } from "../../../lib/seller-orders";
 import { Shop, shopContext, type Params } from "../shop";
+import "./orders.css";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   return pageTitle(await searchParams, "Đơn của cửa hàng", "Shop orders");
@@ -39,12 +40,12 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
   });
   return (
     <Shop context={context} name={seller?.name} section="orders" params={params}>
-      <OrderFeedPanel en={lang === "en"} />
-      <p className="shop-note">{t(
-        "Đơn gần đây · Trạng thái áp dụng cho cả đơn. Số tiền chỉ tính các món của cửa hàng bạn.",
-        "Status applies to the whole order. Subtotals include only your shop’s items.",
-      )}</p>
-      <div className="shop-bar">
+      <div className="orders-feed"><OrderFeedPanel en={lang === "en"} /></div>
+      <div className="shop-bar orders-bar">
+        <p className="shop-note">{t(
+          "Trạng thái áp dụng cho cả đơn. Tạm tính chỉ gồm các món của cửa hàng bạn.",
+          "Status applies to the whole order. Subtotals include only your shop’s items.",
+        )}</p>
         <ValidatedForm kind="receipt" lang={lang} className="shop-search" role="search" action={pathname}>
           <input name="lang" type="hidden" value={lang} />
           <input name="theme" type="hidden" value={query.theme} />
@@ -58,7 +59,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
         "Ask the buyer to choose Copy receipt ID on their order page to share the full ID.",
       )}</p>
       <h2 className="sr-only">{t("Danh sách đơn", "Order list")}</h2>
-      <div className="shop-list">
+      <div className="shop-list orders-list">
         {!result.rows.length && <p className="shop-row">{receipt
           ? t("Không tìm thấy đơn của cửa hàng.", "No matching order for your shop.")
           : t("Không còn đơn hàng.", "No more orders.")}</p>}

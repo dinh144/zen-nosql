@@ -151,6 +151,10 @@ test("orders show this shop’s subtotal and omit private fields even in the res
     await visit(page, "/seller/inventory?theme=light");
     await page.getByRole("link", { name: "Đơn hàng" }).click();
     await expect(page.getByRole("heading", { name: "Đơn hàng", level: 1 })).toBeVisible();
+    await expect(page.locator(".orders-list summary").first()).toBeInViewport();
+    await expect(page.getByRole("region", { name: "Cập nhật đơn hàng trực tiếp" })).toBeVisible();
+    await page.locator(".orders-list summary").first().press("Space");
+    await expect(page.getByRole("table", { name: "Món trong đơn" })).toHaveCount(0);
     await expect(page.locator(".shop-trigger").first()).toContainText("520.000");
     await page.locator(".shop-trigger").nth(1).press("Enter");
     await expect(page.locator(".shop-list [data-slot=accordion-item]").nth(1).getByRole("table")).toContainText(sku);
