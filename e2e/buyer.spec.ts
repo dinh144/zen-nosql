@@ -322,11 +322,21 @@ test("a buyer can remove a mistaken label and rematch with one keyboard action",
     await page.goto("/?scene=" + id + "&theme=light");
     const editor = page.locator(".studio-g-review");
     await expect(editor.getByRole("group", { name: "Món trong ảnh", exact: true })).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator(".studio-detection-box")).toHaveCount(3);
+    expect(await page.locator(".studio-detection-box").first().evaluate(element => getComputedStyle(element).animationName)).toBe("none");
     const remove = editor.getByRole("button", { name: "Bỏ món 2 · Kệ màn hình" });
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await expect(remove).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
+      const chips = await page.locator(".photo.uploaded .tag").evaluateAll(elements => elements.map(element => {
+        const rect = element.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+      }));
+      for (const [index, first] of chips.entries()) for (const second of chips.slice(index + 1)) {
+        expect(first.right <= second.left || second.right <= first.left || first.bottom <= second.top || second.bottom <= first.top).toBe(true);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
       if (process.env.ZEN_LABEL_SHOTS) await page.screenshot({

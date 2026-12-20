@@ -195,13 +195,19 @@
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  width: max-content;
+  width: 128px;
   height: auto;
   min-height: 40px;
   margin: 0;
   padding: 4px 10px 4px 5px;
   border-radius: var(--radius-md);
 }
+.app.studio-g .uploaded .source .tag .tag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-detection-box { position: absolute; pointer-events: none; border: 2px solid #fff4cc; border-radius: 8px; box-shadow: 0 0 0 1px #241d15; animation: studio-detect 400ms ease both; }
+@keyframes studio-detect { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .studio-detection-box { animation: none; } }
+.studio-progress { display: grid; gap: 4px; margin-top: 8px; }
+.account-dialog > .link { display: block; margin-block: 10px; }
 .app.studio-g .uploaded .photoTools { inset: 8px 8px auto auto; }
 
 .app.studio-g .studio .board {

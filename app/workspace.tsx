@@ -37,6 +37,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { solve, totalPrice, type Offer, type SetSlot } from "../lib/match";
+import { changeLabel, cheapestSet, chipLayout } from "../lib/studio-display";
 import { swapOffer, type Decision } from "../lib/set-edits";
 import { UserRound } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -95,6 +96,15 @@ export default function Workspace({
   const [previewMarker, setPreviewMarker] = useState<number | null>(null);
   const previewTrigger = useRef<HTMLButtonElement>(null);
   const photoRef = useRef<HTMLDivElement>(null);
+  const sourceRef = useRef<HTMLDivElement>(null);
+  const [sourceSize, setSourceSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const source = sourceRef.current;
+    if (!source) return;
+    const observer = new ResizeObserver(() => setSourceSize({ width: source.clientWidth, height: source.clientHeight }));
+    observer.observe(source);
+    return () => observer.disconnect();
+  }, [scene]);
   const [busy, setBusy] = useState(false);
   const [matching, setMatching] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -483,6 +493,8 @@ export default function Workspace({
   }
 
   const total = totalPrice(items);
+  const minimumSet = total > budget ? cheapestSet(slots, pins) : null;
+  const minimumTotal = minimumSet ? totalPrice(minimumSet) : null;
   const [pinMotion, setPinMotion] = useState<{ index: number; selection: typeof pins } | null>(null);
   useEffect(() => {
     if (!pinMotion) return;
@@ -542,17 +554,17 @@ export default function Workspace({
       {changed.map(({ item, previous, index }) => (
         <li key={index}>
           {previous && <>
-            <div><img src={previous.image} alt="" loading="lazy" /><span>{previous.name}</span><span>{money(previous.price)}</span></div>
+            <div><img src={previous.image} alt="" loading="lazy" /><span>{changeLabel(previous, item)[0]}</span><span>{money(previous.price)}</span></div>
             <span className="studio-g-swap-arrow" aria-hidden="true">→</span>
           </>}
-          <div>{item.image !== previous?.image && <img src={item.image} alt="" loading="lazy" />}<strong>{item.name}</strong><b>{money(item.price)}</b></div>
+          <div>{item.image !== previous?.image && <img src={item.image} alt="" loading="lazy" />}<strong>{previous ? changeLabel(previous, item)[1] : item.name}</strong><b>{money(item.price)}</b></div>
           {preview?.quick && index < markerCount && <Button variant="zen" type="button" className="link desk-marker-link"
             aria-pressed={previewMarker === index} onClick={event => showChange(index, event.currentTarget)}>
             {t(`Xem món ${index + 1} trên ảnh`, `Show item ${index + 1} on photo`)}
           </Button>}
           {preview?.targets && (
             <div className="desk-plan-evidence" data-slot={index + 1}>
-              <p>{previous ? t(`Đổi ${previous.name} sang ${item.name}`, `Swap ${previous.name} for ${item.name}`) :
+              <p>{previous ? t(`Đổi ${changeLabel(previous, item)[0]} sang ${changeLabel(previous, item)[1]}`, `Swap ${changeLabel(previous, item)[0]} for ${changeLabel(previous, item)[1]}`) :
                 t(`Thêm ${item.name}`, `Add ${item.name}`)}
                 {item.evidence?.finish && " · " + finishLabel(item.evidence.finish, lang)}
                 {" · "}{previous && item.price > previous.price ? "+" : ""}{money(item.price - (previous?.price ?? 0))}
@@ -616,11 +628,12 @@ export default function Workspace({
         }}><X size={18} /></Button>
       </div>}
       {scene && (
-        <div className="source">
+        <div className="source" ref={sourceRef}>
           <img
             src={"/photos/" + scene._id}
             alt={t("Ảnh bàn làm việc", "Desk photo")}
           />
+          {labels && scene.slots.map(({ box }, i) => <span key={`box-${i}`} className="studio-detection-box" aria-hidden="true" style={{ left: `${box[0] * 100}%`, top: `${box[1] * 100}%`, width: `${(box[2] - box[0]) * 100}%`, height: `${(box[3] - box[1]) * 100}%`, animationDelay: `${i * 80}ms` }} />)}
           {labels &&
             scene.slots.map(({ category, box }, i) => (
               <Button variant="zen" type="button"
@@ -632,14 +645,8 @@ export default function Workspace({
                 aria-pressed={markerChange(i) ? previewMarker === i : undefined}
                 aria-label={markerChange(i) ? undefined : (i + 1) + " " + names[category][lang]}
                 style={{
-                  left:
-                    "clamp(20px," +
-                    (box[0] + box[2]) * 50 +
-                    "%,calc(100% - 20px))",
-                  top:
-                    "clamp(20px," +
-                    (box[1] + box[3]) * 50 +
-                    "%,calc(100% - 20px))",
+                  left: sourceSize.width ? chipLayout(scene.slots.map(slot => slot.box), sourceSize.width, sourceSize.height)[i].x : (box[0] + box[2]) * sourceSize.width / 2,
+                  top: sourceSize.height ? chipLayout(scene.slots.map(slot => slot.box), sourceSize.width, sourceSize.height)[i].y : (box[1] + box[3]) * sourceSize.height / 2,
                 }}
                 onClick={event => {
                   if (markerChange(i)) return showChange(i, event.currentTarget);
@@ -822,6 +829,15 @@ export default function Workspace({
           </>
         )}
       </Button>
+      {minimumTotal !== null && <div className="studio-minimum-budget">
+        <p>{t(`Bộ rẻ nhất còn hàng có tổng ${money(minimumTotal)}.`, `The cheapest available set totals ${money(minimumTotal)}.`)}</p>
+        {minimumTotal <= (scene ? 12000000 : 5000000) && <Button variant="zen" type="button" className="link" onClick={() => {
+          const nextBudget = Math.max(1000000, Math.ceil(minimumTotal / 50000) * 50000);
+          invalidatePreview(); setBudget(nextBudget);
+          setEdited({ slots, pins, budget: nextBudget, items: minimumSet!, undo: null });
+          setBudgetStatus("updated");
+        }}>{t("Đặt ngân sách theo bộ này", "Set budget to this amount")}</Button>}
+      </div>}
     </div>
   );
   return (
@@ -977,6 +993,13 @@ export default function Workspace({
                       )
                     : null}
               </p>
+              {(busy || matching || editBusy) && <div className="studio-progress" role="status">
+                <strong>{t("zen đang xử lý", "zen is working")}</strong>
+                {editBusy ? <span>{t("Đang tìm phương án…", "Finding options…")}</span> : <ol>
+                  <li>{busy ? t("Đang gửi và phân tích ảnh…", "Uploading and analysing your photo…") : t("Đã phân tích ảnh", "Photo analysed")}</li>
+                  <li>{matching ? t("Đang lưu nhãn và tìm sản phẩm…", "Saving labels and finding products…") : t("Chờ kiểm tra nhãn và phối sản phẩm", "Review labels before matching products")}</li>
+                </ol>}
+              </div>}
               {scene && (
                 <Button variant="zen" type="button"
                   className="link"
@@ -1070,8 +1093,8 @@ export default function Workspace({
                         {singleSwap && <img src={singleSwap.item.image} alt="" width={32} height={32} />}
                         <p role="status">
                           {singleSwap
-                            ? t(`${singleSwap.index + 1} · Đã đổi ${singleSwap.previous.name} sang ${singleSwap.item.name}`,
-                                `${singleSwap.index + 1} · Swapped ${singleSwap.previous.name} for ${singleSwap.item.name}`)
+                            ? t(`${singleSwap.index + 1} · Đã đổi ${changeLabel(singleSwap.previous, singleSwap.item)[0]} sang ${changeLabel(singleSwap.previous, singleSwap.item)[1]}`,
+                                `${singleSwap.index + 1} · Swapped ${changeLabel(singleSwap.previous, singleSwap.item)[0]} for ${changeLabel(singleSwap.previous, singleSwap.item)[1]}`)
                             : t("Đã cập nhật bộ sản phẩm", "Set updated")}
                           {appliedSaving > 0 && <strong>{t(" · Giảm ", " · Saved ")}{money(appliedSaving)}</strong>}
                         </p>
@@ -1121,7 +1144,7 @@ export default function Workspace({
                         </dl>
                         {changed.length > 0 && <ul className="studio-decision-changes">
                           {changed.map(({ item, previous, index }) => {
-                            const name = previous ? previous.name + " → " + item.name : t(`Thêm ${item.name}`, `Add ${item.name}`);
+                            const name = previous ? changeLabel(previous, item).join(" → ") : t(`Thêm ${item.name}`, `Add ${item.name}`);
                             const change = <><span>{index + 1} · {name}</span><b>{delta(item, previous)}</b></>;
                             return <li key={index} data-slot={index + 1}>{index < markerCount
                               ? <Button variant="zen" type="button" aria-label={index + 1 + " · " + name + " " + delta(item, previous) + " · " + t(`Xem món ${index + 1} trên ảnh`, `Show item ${index + 1} on photo`)}
