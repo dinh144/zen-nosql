@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { afterAll, afterEach, expect, test, vi } from "vitest";
-import { client, inventory, orders, scenes } from "../lib/db.ts";
+import { client, inventory, orders, scenes, users } from "../lib/db.ts";
 import type { Order } from "../lib/model.ts";
 
 vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_fixture");
@@ -25,9 +25,34 @@ afterEach(async () => {
   await orders.deleteMany(filter);
   await inventory.deleteMany(filter);
   await scenes.deleteMany(filter);
+  await users.deleteMany(filter);
   for (const id of ids.splice(0)) await rm(`.photos/${id}`, { force: true });
 });
 afterAll(async () => { vi.unstubAllEnvs(); await client.close(); });
+
+test("preflights all buyers, refuses other accounts and deletes only explicit audit UUIDs on apply", async () => {
+  const hold = await fixture();
+  const buyer = crypto.randomUUID();
+  const other = crypto.randomUUID();
+  ids.push(buyer, other);
+  const email = `zen-w6-${buyer}@example.com`;
+  await users.insertOne({ _id: buyer, role: "buyer", email });
+  await users.insertOne({ _id: other, role: "admin", email: `zen-w6-${other}@example.com` });
+  const mixed = { users: [buyer, other], orders: [hold] };
+  await expect(cleanup(mixed, ["--apply"])).rejects.toThrow("non-audit");
+  for (const address of [`${email}.invalid`, `other-${email}`, `zen-w${other}@exampleXcom`]) {
+    await users.updateOne({ _id: other }, { $set: { role: "buyer", email: address } });
+    await expect(cleanup(mixed, ["--apply"])).rejects.toThrow("non-audit");
+  }
+  await expect(cleanup({ users: ["U21"] }, ["--apply"])).rejects.toThrow();
+  expect(await orders.findOne({ _id: hold })).toMatchObject({ state: "held" });
+  const plan = { users: [buyer] };
+  expect(await cleanup(plan, [])).toEqual([{ type: "user", id: buyer, result: "would delete" }]);
+  expect(await users.findOne({ _id: buyer })).not.toBeNull();
+  expect(await cleanup(plan, ["--apply"])).toMatchObject([{ result: "deleted" }]);
+  expect(await cleanup(plan, ["--apply"])).toMatchObject([{ result: "not found" }]);
+  expect(await users.findOne({ _id: other })).not.toBeNull();
+});
 
 test("validates the entire plan before changing a hold", async () => {
   const id = await fixture();

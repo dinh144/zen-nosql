@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { z } from "zod";
-import { client, orders, scenes } from "../lib/db.ts";
+import { client, orders, scenes, users } from "../lib/db.ts";
 import { settle } from "../lib/checkout.ts";
 import { expiredStripeState } from "../lib/stripe.ts";
 
 const buyer = "U21";
-const plans = z.strictObject({ orders: z.array(z.uuidv4()), scenes: z.array(z.uuidv4()) });
+const list = z.array(z.uuidv4()).default([]);
+const plans = z.strictObject({ orders: list, scenes: list, users: list });
+const auditEmail = /^zen-w[a-z0-9._+-]+@example\.com$/;
 
 async function cancel(id: string, apply: boolean) {
   const order = await orders.findOne({ _id: id, buyer });
@@ -37,11 +39,24 @@ async function removeScene(id: string, apply: boolean) {
 export async function cleanup(input: unknown, args: string[]) {
   const apply = args.length === 1 && args[0] === "--apply";
   const plan = plans.parse(input);
-  const ids = [...plan.orders, ...plan.scenes];
+  const ids = [...plan.orders, ...plan.scenes, ...plan.users];
   if ((!apply && args.length) || !ids.length || new Set(ids).size !== ids.length) throw Error("Invalid cleanup plan or arguments");
+  const accounts = new Map<string, string>();
+  if (plan.users.length) {
+    for await (const account of users.find({ _id: { $in: plan.users } }, { projection: { email: 1, role: 1 } })) {
+      if (account.role !== "buyer" || !auditEmail.test(account.email)) throw Error("Refusing non-audit account");
+      accounts.set(account._id, account.email);
+    }
+  }
   const results = [];
   for (const id of plan.orders) results.push({ type: "order", id, result: await cancel(id, apply) });
   for (const id of plan.scenes) results.push({ type: "scene", id, result: await removeScene(id, apply) });
+  for (const id of plan.users) {
+    const email = accounts.get(id);
+    const result = !email ? "not found" : !apply ? "would delete"
+      : (await users.deleteOne({ _id: id, email, role: "buyer" })).deletedCount ? "deleted" : "manual review";
+    results.push({ type: "user", id, result });
+  }
   return results;
 }
 
