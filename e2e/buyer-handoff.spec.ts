@@ -139,7 +139,10 @@ for (const lang of ["vi", "en"] as const) {
         await orders.updateOne({ _id: id, buyer }, { $set: { created: new Date(Date.now() - 16 * 60000), stripeStarted: true } });
         await page.reload();
         await expect(page.locator(".purchase-total")).toContainText(lang === "vi" ? "31 phút" : "31 minutes");
-        await expect(page.locator(".purchase-total form")).toHaveCount(0);
+        const reservationActions = page.locator(".purchase-total form");
+        await expect(reservationActions).toHaveCount(1);
+        await expect(reservationActions.getByRole("button", { name: lang === "vi" ? "Hủy giữ hàng" : "Cancel reservation" })).toBeVisible();
+        await check("waiting");
         await orders.updateOne({ _id: id, buyer }, { $set: { stripeSession: "cs_test_display" } });
         await page.reload();
         await expect(page.getByRole("button", { name: lang === "vi" ? "Mở lại Stripe" : "Reopen Stripe" })).toBeVisible();
