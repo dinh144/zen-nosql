@@ -3,6 +3,37 @@ import { AxeBuilder } from "@axe-core/playwright";
 
 test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
 
+test("decodes an already-present destination without further mutations", async ({ page }) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  await page.goto("/catalogue?lang=en&theme=light");
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((update: ViewTransitionUpdateCallback) => {
+      const transition = start(async () => {
+        while (!document.querySelector(".offer-grid > :first-child > img")) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        const Observer = window.MutationObserver;
+        window.MutationObserver = class extends Observer {
+          observe() {}
+        };
+        try {
+          return update();
+        } finally {
+          window.MutationObserver = Observer;
+        }
+      });
+      void transition.finished.then(() => { document.documentElement.dataset.finished = "true"; });
+      return transition;
+    }) as Document["startViewTransition"];
+  });
+  await page.locator(".browse-card").first().click();
+  await expect(page.locator("html")).toHaveAttribute("data-finished", "true", { timeout: 2500 });
+  await expect(page.locator(".offer-grid article").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("waits for a delayed destination image before the named snapshot", async ({ page }) => {
   await page.goto("/catalogue?lang=en&theme=light");
   const imageUrl = await page.locator(".browse-card img").first().evaluate((image: HTMLImageElement) => image.currentSrc);
@@ -35,6 +66,8 @@ test("waits for a delayed destination image before the named snapshot", async ({
 });
 
 test("failed destination decode skips the transition without blocking navigation", async ({ page }) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
   await page.goto("/catalogue?lang=en&theme=light");
   await page.evaluate(() => {
     const decode = HTMLImageElement.prototype.decode;
@@ -45,7 +78,8 @@ test("failed destination decode skips the transition without blocking navigation
     document.startViewTransition = ((...args: Parameters<Document["startViewTransition"]>) => {
       const transition = start(...args);
       void transition.finished.then(() => { document.documentElement.dataset.finished = "true"; });
-      void transition.ready.catch(() => { document.documentElement.dataset.skipped = "true"; });
+      const skip = transition.skipTransition.bind(transition);
+      transition.skipTransition = () => { document.documentElement.dataset.skipped = "true"; skip(); };
       return transition;
     }) as Document["startViewTransition"];
   });
@@ -54,9 +88,12 @@ test("failed destination decode skips the transition without blocking navigation
   await expect(page.locator(".offer-grid article").first()).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-skipped", "true");
   await expect(page.locator("html")).toHaveAttribute("data-finished", "true");
+  expect(errors).toEqual([]);
 });
 
 test("a stalled destination decode times out and keeps navigation", async ({ page }) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
   await page.goto("/catalogue?lang=en&theme=light");
   await page.evaluate(() => {
     const decode = HTMLImageElement.prototype.decode;
@@ -66,7 +103,8 @@ test("a stalled destination decode times out and keeps navigation", async ({ pag
     const start = document.startViewTransition.bind(document);
     document.startViewTransition = ((...args: Parameters<Document["startViewTransition"]>) => {
       const transition = start(...args);
-      void transition.ready.catch(() => { document.documentElement.dataset.skipped = "true"; });
+      const skip = transition.skipTransition.bind(transition);
+      transition.skipTransition = () => { document.documentElement.dataset.skipped = "true"; skip(); };
       return transition;
     }) as Document["startViewTransition"];
   });
@@ -74,6 +112,8 @@ test("a stalled destination decode times out and keeps navigation", async ({ pag
   await expect(page).toHaveURL(/\/products\//);
   await expect(page.locator("html")).toHaveAttribute("data-skipped", "true", { timeout: 5000 });
   await expect(page.locator(".offer-grid article").first()).toBeVisible();
+  await page.waitForTimeout(100);
+  expect(errors).toEqual([]);
 });
 
 for (const [lang, theme] of [["en", "light"], ["vi", "dark"]]) {

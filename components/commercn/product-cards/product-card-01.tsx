@@ -31,15 +31,18 @@ export function ProductCardOne({ productData, href, stock }: ProductCardOneProps
             if (!ready) transition.skipTransition();
             resolve();
           };
-          const observer = new MutationObserver(() => {
+          const probe = () => {
             const destination = document.querySelector<HTMLImageElement>(".offer-grid > :first-child > img");
             if (!destination) return;
             observer.disconnect();
             void destination.decode().then(() => finish(true), () => finish(false));
-          });
+          };
+          const observer = new MutationObserver(probe);
           observer.observe(document.body, { childList: true, subtree: true });
           const timeout = window.setTimeout(() => finish(false), 3000);
+          probe();
         }));
+        void transition.ready.catch(() => {});
         void transition.finished.then(
           () => { image.style.viewTransitionName = ""; },
           () => { image.style.viewTransitionName = ""; },
