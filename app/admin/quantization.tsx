@@ -15,7 +15,7 @@ export function QuantizationBenchmark({ lang }: { lang: "vi" | "en" }) {
         {text(` với ${benchmark.queryCount} truy vấn. Đây không phải số liệu của hệ thống đang chạy.`,
           ` with ${benchmark.queryCount} queries. These are not live deployment metrics.`)}
       </p>
-      <table className="market-sales-data w-full text-sm" aria-labelledby="quantization-benchmark-title">
+      <table className="w-full text-sm" aria-labelledby="quantization-benchmark-title">
         <thead>
           <tr className="border-b">
             <th scope="col" className="p-2 text-left">{text("Chỉ số", "Metric")}</th>
