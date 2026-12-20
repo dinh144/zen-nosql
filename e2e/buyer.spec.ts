@@ -324,6 +324,10 @@ test("a buyer can reopen an older photo privately and return to the sample", asy
     })));
     await capture(page, "/scenes", "scenes");
     await expect(page.locator(".scene-card")).toHaveCount(2);
+    const previews = page.locator(".scene-card img");
+    await expect(previews.first()).toHaveAttribute("loading", "eager");
+    await expect(previews.last()).toHaveAttribute("loading", "lazy");
+    await expect.poll(() => previews.first().evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await expect(page.locator(".scene-card h2")).toHaveText(["Góc bàn · 1 món", "Góc bàn · 1 món"]);
     await expect(page.locator(".scene-card li")).toHaveText(["Bàn phím", "Đèn bàn"]);
     await page.locator(".scene-card").last().press("Enter");

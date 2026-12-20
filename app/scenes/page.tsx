@@ -1,6 +1,6 @@
 import { pageTitle } from "../page-title";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Images } from "lucide-react";
 import { labels } from "../../lib/model";
 import { recentScenes } from "../../lib/scene-library";
 import { preferences, requireRole, type Preferences } from "../navigation";
@@ -32,17 +32,22 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<P
         </Link>}
       </div>
       <div className="scene-cards">
-        {rows.map((row) => (
+        {rows.map((row, position) => (
           <Link key={row._id} prefetch={false} className="dir-g-panel scene-card"
             href={{ pathname: "/", query: { ...query, scene: row._id } }}>
-            <img src={"/photos/" + row._id} alt={t("Ảnh bàn làm việc", "Desk photo")} loading="lazy" />
-            <small>{localTime(row.created, en)}</small>
-            <h2>{t("Góc bàn · " + row.slots.length + " món",
-              "Desk · " + row.slots.length + (row.slots.length === 1 ? " item" : " items"))}</h2>
-            {row.slots.length > 0 && <ul>
-              {row.slots.map(({ category }, index) => <li key={index}>{labels[category][en ? 1 : 0]}</li>)}
-            </ul>}
-            <span>{t("Kiểm tra nhãn", "Review labels")} <ArrowUpRight /></span>
+            <div className="scene-preview">
+              <Images aria-hidden="true" />
+              <img src={"/photos/" + row._id} alt={t("Ảnh bàn làm việc", "Desk photo")} loading={position === 0 ? "eager" : "lazy"} />
+            </div>
+            <div className="scene-info">
+              <small>{localTime(row.created, en)}</small>
+              <h2>{t("Góc bàn · " + row.slots.length + " món",
+                "Desk · " + row.slots.length + (row.slots.length === 1 ? " item" : " items"))}</h2>
+              {row.slots.length > 0 && <ul>
+                {row.slots.map(({ category }, index) => <li key={index}>{labels[category][en ? 1 : 0]}</li>)}
+              </ul>}
+              <span className="dir-g-button">{t("Kiểm tra nhãn", "Review labels")} <ArrowUpRight /></span>
+            </div>
           </Link>
         ))}
       </div>

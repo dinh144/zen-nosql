@@ -1,8 +1,15 @@
 .scene-guide { margin-bottom: 24px; }
 .scene-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); }
-.scene-card { display: grid; gap: 10px; max-width: 560px; }
+.purchases .scene-card { display: grid; padding: 0; overflow: hidden; }
+.scene-info { display: grid; gap: 14px; padding: clamp(18px, 2.5vw, 32px); align-content: center; }
+.scene-info h2 { font-size: clamp(22px, 2.4vw, 32px); }
+.scene-info .dir-g-button { margin-top: 12px; width: fit-content; padding-inline: 20px; }
+@media (min-width: 821px) {
+  .scene-card:only-child { grid-template-columns: 1.7fr 1fr; }
+}
 .scene-card:hover { border-color: var(--g-focus); }
-.scene-card img { width: 100%; aspect-ratio: 1.6; object-fit: contain; border-radius: 14px; background: var(--g-raised); }
-.scene-card span { display: flex; gap: 6px; align-items: center; font-weight: 650; color: var(--g-accent); align-self: end; }
+.scene-preview { display: grid; place-items: center; aspect-ratio: 1.6; position: relative; overflow: hidden; background: var(--g-raised); }
+.scene-preview svg { width: 36px; height: 36px; color: var(--g-muted); }
+.scene-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .scene-card ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; }
 .scene-card li { padding: 5px 10px; border-radius: 99px; background: var(--g-raised); font-size: 13px; }
