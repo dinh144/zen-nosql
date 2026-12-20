@@ -1,0 +1,28 @@
+#image-search { padding: clamp(14px, 2vw, 24px); gap: 14px; }
+#image-search h2, #image-search h3 { font-size: 19px; letter-spacing: -.02em; }
+#image-search form { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(230px, 1fr) auto; align-items: end; gap: 16px; }
+#image-search form > div { min-width: 0; }
+#image-search label { display: block; font-size: 13px; margin-bottom: 7px; font-weight: 650; }
+#image-search label span { color: var(--g-muted); font-weight: 450; font-size: 12px; }
+.image-picker, #image-search [data-slot=select-trigger] {
+  display: flex; align-items: center; width: 100%; height: 46px; padding-inline: 14px;
+  border: 1px solid var(--g-line); border-radius: 12px; background: var(--g-raised); color: var(--g-ink); cursor: pointer;
+}
+.image-picker { position: relative; gap: 10px; font-weight: 650; }
+.image-picker svg { flex: none; }
+.image-picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.image-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.image-picker:focus-within { outline: 2px solid var(--g-focus); outline-offset: 3px; }
+#image-search .dir-g-button { min-height: 46px; padding-inline: 24px; }
+#image-search [role=status]:empty { display: none; }
+#image-search [role=status] p { color: var(--destructive); }
+#image-search ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 24px; margin: 10px 0 0; padding: 0; list-style: none; }
+#image-search li a { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding-block: 12px; border-top: 1px solid var(--g-rule); font-variant-numeric: tabular-nums; }
+#image-search li a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+#image-search li img { width: 72px; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+#image-search li span:last-child { text-align: right; }
+#image-search li span:first-child { grid-column: span 2; }
+#image-search li small { display: block; font-size: 13px; color: var(--g-muted); }
+@media (max-width: 850px) {
+  #image-search form { grid-template-columns: 1fr; gap: 12px; }
+}

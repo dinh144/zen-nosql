@@ -34,7 +34,14 @@ test("buyer searches images with keyboard and receives accessible results", asyn
   await expect(dialog).toContainText("A matching lamp.");
   await dialog.getByRole("button", { name: "Close" }).click();
   const section = page.getByRole("region", { name: "Search by image" });
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Ask zen" })).toBeFocused();
+  await expect(section.getByText("Choose image", { exact: true })).toBeVisible();
+  const picker = page.waitForEvent("filechooser", { timeout: 5000 });
+  await section.getByLabel(/Product image/).press("Enter");
+  await (await picker).setFiles([]);
   await section.getByLabel(/Product image/).setInputFiles({ name: "large.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(7 * 1024 * 1024) });
+  await expect(section.getByText("large.jpg")).toBeVisible();
   await section.getByLabel(/Product image/).focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
@@ -47,7 +54,9 @@ test("buyer searches images with keyboard and receives accessible results", asyn
   await expect(section.getByRole("status")).toContainText("invalid or exceeds");
   await section.getByLabel(/Product image/).setInputFiles("public/item-0.webp");
   await section.getByLabel(/Product category/).focus();
-  await page.keyboard.press("l");
+  await page.keyboard.press("Enter");
+  await page.getByRole("option", { name: "Lamp", exact: true }).press("Enter");
+  await expect(section.locator('[data-slot="select-value"]')).toHaveText("Lamp");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   if (process.env.BASELINE_VECTOR) {
