@@ -49,7 +49,7 @@ export function ambiguousSize(request: string) {
 
 // Only explicit, single measurements on the matching catalogue axis are constraints.
 // A photo cue, a range or the size of the old item is not a requested dimension.
-export function requestedSize(category: Category, request: string) {
+export function requestedSize(category: Category, request: string, forAddition = false) {
   if (category !== "stand" && category !== "desk") return;
   const normalized = request.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
   if (ambiguousSize(request)) return;
@@ -62,6 +62,10 @@ export function requestedSize(category: Category, request: string) {
     const item = clauses[i - 1]?.replace(/\b(?:den ban|ban phim|desk lamp|desk mat)\b/g, "");
     if (!size || !item || !subject.test(item)) return [];
     if (/\b(?:shelf|ke man hinh)\b/.test(item) && /\b(?:desk|ban)\b/.test(item)) return [];
+    if (forAddition) {
+      const clause = item.split(/\b(?:and|va)\b/).findLast(part => subject.test(part))!;
+      if (!/\b(?:add|them)\b/.test(clause.slice(0, clause.search(subject)))) return [];
+    }
     return [Number(size[1]) + " cm"];
   });
   if (measurements.length === 1) return measurements[0];

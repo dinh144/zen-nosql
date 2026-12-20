@@ -116,19 +116,6 @@ export async function editSetText(payload: TextEditInput, revised?: { targets: D
   }));
   if (scene && (groups.length < scene.slots.length ||
       scene.slots.some(({ category }, i) => category !== groups[i]?.category))) return null;
-  const sizeFor = (category: Offer["category"]) =>
-    groups.filter(group => group.category === category).length === 1 ? requestedSize(category, input.request) : undefined;
-  const conflict = (index: number) => {
-    const item = previous[index];
-    if (!item) return;
-    const required = sizeFor(item.category);
-    if (required && item.evidence?.featureValue !== required)
-      return { slot: index + 1, actual: item.evidence?.featureValue, required, pinned: input.pinned[index] };
-  };
-  for (const [i, pinned] of input.pinned.entries()) {
-    const sizeConflict = pinned && conflict(i);
-    if (sizeConflict) return { sizeConflict };
-  }
   const palettes = await finishPalettes(groups.map(({ category }) => category));
   const planningSlots = groups.map(({ category }, i) => ({
     category, pinned: input.pinned[i], cue: scene?.slots[i]?.attributes ?? "",
@@ -140,6 +127,35 @@ export async function editSetText(payload: TextEditInput, revised?: { targets: D
     ? revisedCommands(revised, planningSlots, maxBudget)
     : brief?.commands ?? await planSetEdit(buyer._id, input.request.trim(), planningSlots, maxBudget,
         { budget: input.budget, total: totalPrice(previous) }, input.language ?? "vi");
+
+  const additions = commands?.filter(command => command.tool === "add_category") ?? [];
+  const sizes = new Map<number, string>();
+  for (const category of ["stand", "desk"] as const) {
+    const required = requestedSize(category, input.request);
+    if (!required) continue;
+    const added = additions.flatMap((command, index) => command.category === category ? [previous.length + index] : []);
+    if (requestedSize(category, input.request, true)) {
+      if (added.length !== 1) return null;
+      sizes.set(added[0], required);
+    } else {
+      const existing = previous.flatMap((item, index) => item.category === category ? [index] : []);
+      if (added.length || existing.length > 1) return null;
+      if (existing.length === 1) sizes.set(existing[0], required);
+    }
+  }
+  if (additions.some(({ category }) => category === "stand" || category === "desk") &&
+      [...input.request.matchAll(/\d\s*cm\b/gi)].length > sizes.size) return null;
+
+  const conflict = (index: number) => {
+    const item = previous[index];
+    const required = sizes.get(index);
+    if (item && required && item.evidence?.featureValue !== required)
+      return { slot: index + 1, actual: item.evidence?.featureValue, required, pinned: input.pinned[index] };
+  };
+  for (const [index, pinned] of input.pinned.entries()) {
+    const sizeConflict = pinned && conflict(index);
+    if (sizeConflict) return { sizeConflict };
+  }
   if (!commands?.length) return null;
 
   let budget = input.budget;
@@ -201,7 +217,7 @@ export async function editSetText(payload: TextEditInput, revised?: { targets: D
   targets.sort((a, b) => a.slot - b.slot);
   const rejections: Rejection[] = [];
   function sized(offers: Offer[], index: number) {
-    const required = sizeFor(groups[index].category);
+    const required = sizes.get(index);
     if (!required) return offers;
     return offers.filter(item => {
       const actual = item.evidence?.featureValue;
@@ -218,7 +234,7 @@ export async function editSetText(payload: TextEditInput, revised?: { targets: D
   }
   if (searches.length) {
     const matched = await retrieve(searches.map(({ index, query }) => ({ ...groups[index], attributes: query })),
-      scene?._id, buyer._id, { sizes: searches.map(({ index }) => sizeFor(groups[index].category)), finishes: searches.map(({ finish }) => finish), token });
+      scene?._id, buyer._id, { sizes: searches.map(({ index }) => sizes.get(index)), finishes: searches.map(({ finish }) => finish), token });
     for (const [i, { index, finish, required }] of searches.entries()) {
       const current = previous[index];
       for (const sku of matched.groups[i].soldOut ?? [])
@@ -252,7 +268,7 @@ export async function editSetText(payload: TextEditInput, revised?: { targets: D
         reason: required && !matched.groups[i].finishSoldOut && matched.groups[i].offers.length ? "finish" as const : "stock" as const, slot: index + 1,
       } };
       const offers = alternatives.slice(0, 8);
-      if (alternatives.length > 8 && sizeFor(groups[index].category)) {
+      if (alternatives.length > 8 && sizes.has(index)) {
         const cheapest = alternatives.reduce((best, item) => item.price < best.price ? item : best);
         if (!offers.includes(cheapest)) offers[7] = cheapest;
       }

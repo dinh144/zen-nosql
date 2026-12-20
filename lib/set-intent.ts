@@ -108,6 +108,7 @@ export function parseSetIntent(raw: unknown, maxBudget: number, slots?: Planning
         return null;
     }
   }
+  if (slots && slots.length + commands.filter(command => command.tool === "add_category").length > 8) return null;
   return commands.filter(command => command.tool !== "set_budget").length > 4 ? null : commands;
 }
 

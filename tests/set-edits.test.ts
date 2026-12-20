@@ -235,6 +235,50 @@ test("size precedes finish dominance and the eight-offer cap, and locks surface 
   }
 });
 
+test.each([
+  { category: "stand", axis: "width", request: "Add another monitor shelf, width 60 cm.", pinned: true },
+  { category: "stand", axis: "width", request: "Thêm một kệ màn hình, rộng 60 cm.", pinned: false },
+  { category: "desk", axis: "depth", request: "Add a second desk, depth 60 cm.", pinned: false },
+] as const)("a measured $category addition sizes only the new slot (pinned: $pinned)", async ({ category, axis, request, pinned }) => {
+  const old = { ...offer("old", 200000, 2), category, evidence: { feature: axis, featureValue: "80 cm" } };
+  const wrong = { ...old, sku: "wrong", score: 100 };
+  const fits = { ...old, sku: "fits", evidence: { ...old.evidence, featureValue: "60 cm" } };
+  const add = { tool: "add_category", category };
+  current.mockResolvedValue({ _id: "buyer" });
+  findProducts.mockReturnValue({ toArray: async () => [{ ...old, images: [old.image],
+    attributes: { [axis]: "80 cm" }, variants: [{ sku: old.sku, price: old.price }] }] });
+  findStock.mockReturnValue({ toArray: async () => [{ _id: old.sku, available: old.available }] });
+  planner.mockResolvedValue([add]);
+  retrieve.mockClear().mockResolvedValue({ groups: [{ offers: [wrong, fits] }] });
+  const input = { request, sceneId: null, budget: 1000000, selected: [old.sku], pinned: [pinned], candidates: [[old.sku]] };
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    const result = await editSetText(input);
+    expect(retrieve).toHaveBeenLastCalledWith([expect.objectContaining({ category })], undefined, "buyer",
+      expect.objectContaining({ sizes: ["60 cm"] }));
+    expect(result?.next?.map(({ sku }) => sku)).toEqual([old.sku, fits.sku]);
+    expect(result?.decision?.rejections).toContainEqual({
+      slot: 2, sku: wrong.sku, reason: "size", actual: "80 cm", required: "60 cm",
+    });
+    const repeated = await editSetText({ ...input, selected: [old.sku, old.sku], pinned: [pinned, pinned],
+      candidates: [[old.sku], [old.sku]] });
+    expect(repeated?.next?.map(({ sku }) => sku)).toEqual([old.sku, old.sku, fits.sku]);
+    retrieve.mockResolvedValue({ groups: [{ offers: [wrong] }] });
+    expect(await editSetText(input)).toEqual({ blocked: { reason: "stock", slot: 2 } });
+    retrieve.mockClear();
+    planner.mockResolvedValue([add, add]);
+    expect(await editSetText(input)).toBeNull();
+    planner.mockResolvedValue([add]);
+    expect(await editSetText({ ...input, request: request.replace("60 cm", "60–80 cm") })).toBeNull();
+    expect(await editSetText({ ...input, request: `${request} ${request.replace("60 cm", "80 cm")}` })).toBeNull();
+    planner.mockResolvedValue([]);
+    expect(await editSetText(input)).toBeNull();
+    expect(retrieve).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 test("a mixed edit adds a second lamp and a new category within the lower budget", async () => {
   current.mockResolvedValue({ _id: "buyer" });
   const fixed = offer("fixed", 600000, 2);
