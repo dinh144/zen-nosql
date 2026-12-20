@@ -13,7 +13,27 @@ The AWS Singapore price list published 7 December 2026 and checked 14 December 2
 | 2 days (48 hours) | $2.84 |
 | 1 week (168 hours) | $9.93 |
 
-Estimates assume one attached static IPv4, no extra disks or snapshots and traffic within the bundle. Taxes and Claude/Vertex usage are separate. The alert can arrive after charges cross $5. Stopped Lightsail instances still accrue charges. [Singapore price list](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonLightsail/current/ap-southeast-1/index.json) · [Lightsail pricing](https://aws.amazon.com/lightsail/pricing/)
+Estimates assume one attached static IPv4, no extra disks or snapshots and traffic within the bundle. Taxes and Claude, Vertex and optional Voyage usage are separate. The alert can arrive after charges cross $5. Stopped Lightsail instances still accrue charges. [Singapore price list](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonLightsail/current/ap-southeast-1/index.json) · [Lightsail pricing](https://aws.amazon.com/lightsail/pricing/)
+
+## Deployment configuration
+
+The search and configuration behavior below describes `5e96dc9`, not a verified live deployment.
+
+| Flag | Enables when set to `1` |
+| --- | --- |
+| `ZEN_INLINE_EDITS` | Studio inline set-edit controls and actions |
+| `ZEN_TEXT_EDITS` | Studio text-requested set edits |
+| `ZEN_CATALOGUE_QA` | The buyer assistant panel and streaming chat endpoint |
+
+[`deploy/runtime-config.py`](../deploy/runtime-config.py) accepts `0` or `1` for these three flags. Shell exports override entries in the masked dotenv file (`ZEN_ENV` for remote deployment); omitted values default to `0`. The presentation enables all three. Give `deploy/smoke.sh` the same exports so its UI expectations match the deployed settings. `ZEN_E2E_FIXTURE_HAIKU=1` is a [Playwright fixture setting](../playwright.config.ts), not a deployment flag. Fixture results do not verify live providers or deployed search behavior.
+
+### Optional Voyage autoEmbed
+
+Leave `VOYAGE_API_KEY` absent or empty for the default deployment. To opt in, add it as a single unquoted token in the private dotenv file, not as a shell export. The remote upload includes it in the encrypted SSM parameter and rejects a serialized value larger than 4,096 bytes. Local bootstrap reads the dotenv file directly without uploading it.
+
+Bootstrap writes the same token to private `voyage-query` and `voyage-index` files under `$ZEN_STATE/mongo/search`. Both files must be nonempty for Compose to mount [`mongot-autoembed.yaml`](../deploy/mongot-autoembed.yaml) instead of [`mongot.yaml`](../deploy/mongot.yaml). The app JSON contains the derived `ZEN_AUTOEMBED` flag (`1` with a key, `0` without), not the token. `ZEN_AUTOEMBED` is not an upload toggle: setting it to `0` in the shell or dotenv does not override a present key.
+
+Serialize deployments to the same stack from config publication through service recreation. The two key files are replaced individually, not as a pair. For a rotation using only this runbook's deploy path, keep the old key valid, remove or empty the dotenv entry and finish a no-key deployment. This removes both files, switches mongot back to the default config and disables semantic retrieval without dropping its index. Then set the replacement key, finish a second deployment and verify semantic participation before revoking the old key. A same-config key replacement rewrites the files, but bootstrap does not force-recreate mongot; do not assume a running process has picked up the new key.
 
 ## Monday 21 December 2026
 
@@ -35,8 +55,22 @@ Times are relative to the presentation in ICT (UTC+7).
 
 2. **T−75 min** — Run `deploy/deploy.sh --infra-only` once to reserve the static address for Stripe. Record the printed origin. Subsequent deployments on the same stack reuse it.
 3. **T−60 min** — Open the Stripe test Sandbox → Workbench → Webhooks → Create an event destination. Choose **Your account**, select `checkout.session.completed` and `checkout.session.expired`, then choose **Webhook endpoint**. Enter the printed `https://<static-ip>.sslip.io/stripe/webhook` URL and create it. Reveal the signing secret in the destination details and paste it directly into `~/work/bin/set-env "$ZEN_ENV" STRIPE_WEBHOOK_SECRET`. Use a test API key from the same sandbox. [Stripe webhooks](https://docs.stripe.com/webhooks)
-4. **T−45 min** — Run `deploy/deploy.sh` from the repo root. It deploys the template, writes the Standard SecureString `/zen-demo/config`, reads it with decryption and streams it through host-key-verified SSH. Bootstrap builds production Next.js from the selected Git commit, initializes MongoDB and mongot, applies schema, seeds the catalog and orders, writes the Vertex embeddings and waits for both search indexes. The command prints the origin after HTTPS returns HTTP 200. Record the working commit for rollback.
+4. **T−45 min** — Run `deploy/deploy.sh` from the repo root. It deploys the template, writes the Standard SecureString `/zen-demo/config`, reads it with decryption and streams it through host-key-verified SSH. Bootstrap builds production Next.js from the selected Git commit, initializes MongoDB and waits for mongot's HTTP health check. It applies schema, seeds the catalog and orders, backfills missing Vertex embeddings and runs the search probe before recreating the app and Caddy. The command prints the ready URL after HTTPS returns HTTP 200. Record the working commit for rollback.
 5. **T−25 min** — Configure an SSH alias with the Lightsail private key and AWS-reported host public key, with strict host key checking enabled. Run `ZEN_SSH_TARGET=your-verified-alias deploy/smoke.sh "$ZEN_ORIGIN"` using the printed origin. Smoke creates a disposable buyer and an unpaid hold that expires after 45 minutes. To verify webhook delivery, finish a separate checkout with Stripe test card `4242 4242 4242 4242`, a future expiry and any standard-format CVC. Confirm Stripe shows a `2xx` delivery and the order appears paid in zen.
+
+## Search migration and readiness
+
+The backfill uses Vertex `gemini-embedding-2` to populate `embedding2` with a 768-dimensional vector for each distinct first-image and description pair. It checks existing index definitions before backfilling and can resume missing rows. Required indexes are `words`, scalar-quantized `multimodal`, and unquantized `multimodal_float`. Both vector indexes use `embedding2` and support category filtering. The index step waits for all three to be `READY` and queryable. The default `node deploy/app.mjs search` probe, also run by smoke, checks category-filtered fusion with both `words` and `visual` contributions and a filtered exact query on `multimodal_float`. Here `visual` is a fusion branch backed by `multimodal`, not the legacy `visual` index.
+
+With Voyage enabled, indexing also creates or validates `semantic`, a category-filterable autoEmbed index on `description` using `voyage-4-lite` (256 dimensions, scalar quantization). A creation error or unexpected definition can still fail the index step, but `semantic` does not have to be `READY` or queryable for ordinary deployment readiness. Studio retrieval checks that metadata with a one-second timeout and caches ready and not-ready results for 60 seconds. If semantic is unavailable, errors or produces no usable vector-ranked results, retrieval can fall back to fusion with a crop vector if available, then ordinary visual fusion, then keywords. A combined result can count as hybrid on a crop or visual rank alone. Neither `hybrid=true` nor a passing default smoke proves semantic participation; verify a finite `semantic` rank in raw fusion score details from an opted-in, category-filtered Studio retrieval. Direct ranking callers do not automatically add the branch.
+
+For opt-in acceptance, check `semantic` separately for `READY` and queryable, let any cached miss expire, and use the app role against mixed-category data. Verify the requested category before stock filtering as well as a `semantic` rank. Also verify ordinary smoke after disabling Voyage on the same volumes with the semantic index still present.
+
+### Keep the rollback path open
+
+Ordinary indexing and smoke retain the old `visual` index and legacy `embedding` values. Verify replacement coverage and deployed search and Studio behavior before retiring anything. Keep both the legacy index and its vectors while an older release still needs them; a commit rollback does not restore missing indexes or vectors. In particular, defer applying [`scripts/migrate-seed-names.ts`](../scripts/migrate-seed-names.ts) until after the multimodal rollout and when legacy rollback is no longer needed: it updates `embedding2` and removes stale legacy `embedding` from changed records.
+
+Once legacy rollback is no longer required, `node deploy/app.mjs search --drop-legacy` in the new app container explicitly retires the old `visual` index. It reruns the search checks and refuses to drop the index if any product still lacks `embedding2`. Do not add this option to ordinary bootstrap or smoke.
 
 ## Rollback and teardown
 
@@ -48,7 +82,7 @@ After grading, disable or delete the Stripe test destination. From the same AWS 
 
 ## Local rehearsal
 
-Use existing test-mode credentials and absolute file paths. Compose runs the same services and binds Caddy to loopback with a local CA. Keep the same flag exports for deployment and smoke testing. Each flag defaults to 0. The presentation enables all three.
+Use existing test-mode credentials and absolute file paths. Compose runs the same services and binds Caddy to loopback with a local CA. Keep the same three feature flag exports for bootstrap and smoke. This is a deployment rehearsal, not Playwright fixture mode; provider calls are not mocked by Compose. Leave Voyage out of the rehearsal dotenv unless explicitly testing the opt-in, and do not run rehearsals concurrently under the shared `zen-demo` Compose project name.
 
 ~~~bash
 cfn-lint -r ap-southeast-1 -t deploy/lightsail.yaml
