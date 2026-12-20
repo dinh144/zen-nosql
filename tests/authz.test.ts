@@ -17,7 +17,7 @@ test("admin evidence requires a role-filtered session", async () => {
     vi.mocked(users.findOne).mockImplementation(async filter =>
       filter?.role === role ? { _id: role, email: role + "@example.test", role } : null);
     expect(await inspect()).toEqual(role === "admin" ? { sku: "G4" } : null);
-    expect(await compare(undefined, form)).toEqual(role === "admin" ? { keywords: [] } : null);
+    expect(await compare(undefined, form)).toEqual(role === "admin" ? { keywords: [], category: "lamp", label: "orange dome" } : null);
     expect(await race()).toEqual(role === "admin" ? { wins: 1 } : null);
     expect(lastUnitRace).toHaveBeenCalledTimes(role === "admin" ? 1 : 0);
     expect(compareSearch).toHaveBeenCalledTimes(role === "admin" ? 1 : 0);

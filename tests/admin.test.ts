@@ -70,6 +70,9 @@ test("preview reads both stock snapshots and aborts its transaction", async () =
 });
 
 test("each ranking comparison embeds fresh text and never substitutes a stored vector on failure", async () => {
+  const words = products.aggregate();
+  vi.spyOn(words, "toArray").mockResolvedValue([{ name: "Lamp", sku: "G0" }]);
+  const aggregate = vi.spyOn(products, "aggregate").mockReturnValue(words);
   const token = vi.spyOn(embeddings, "adc").mockResolvedValue("test");
   const embed = vi.spyOn(embeddings, "embed").mockRejectedValue(new Error("offline"));
   try {
@@ -84,8 +87,27 @@ test("each ranking comparison embeds fresh text and never substitutes a stored v
     expect(second.hybrid).toBeNull();
     expect(second.scoreFusion).toBeNull();
   } finally {
+    aggregate.mockRestore();
     token.mockRestore();
     embed.mockRestore();
+  }
+});
+
+test("a missing attribute match cannot become a category-only ranking", async () => {
+  const words = products.aggregate();
+  vi.spyOn(words, "toArray").mockResolvedValue([]);
+  const aggregate = vi.spyOn(products, "aggregate").mockReturnValue(words);
+  const token = vi.spyOn(embeddings, "adc").mockRejectedValue(new Error("unexpected embedding"));
+  try {
+    const result = await compareSearch("admin", "zzqvnoresult mouse", "mouse");
+    expect(result).toMatchObject({ keywords: [], hybrid: [], scoreFusion: [], fallback: false });
+    expect(aggregate.mock.calls[0][0]?.[0]).toMatchObject({ $search: { compound: {
+      minimumShouldMatch: 1, should: [{ text: { query: "zzqvnoresult" } }],
+    } } });
+    expect(token).not.toHaveBeenCalled();
+  } finally {
+    aggregate.mockRestore();
+    token.mockRestore();
   }
 });
 
