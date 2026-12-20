@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { BuyerLink } from "@/app/buyer-link";
 import { preferences } from "../navigation";
 import { Scene } from "../theme";
 import { pageTitle } from "../page-title";
@@ -66,7 +67,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
           <CategoryTabs label={t("Loại sản phẩm", "Product categories")}>
             {categories.map((item) => (
               <Button key={item} variant="zen" nativeButton={false} render={
-                <a role="link" aria-current={item === category ? "page" : undefined}
+                <BuyerLink role="link" aria-current={item === category ? "page" : undefined}
                   href={"/catalogue?" + new URLSearchParams({ ...query, category: item }) + "#browse"} />
               }>
                 {labels[item][vi ? 0 : 1]}

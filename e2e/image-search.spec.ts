@@ -19,6 +19,18 @@ test("buyer searches images with keyboard and receives accessible results", asyn
   await dialog.getByRole("button", { name: "Send question" }).click();
   await expect(dialog).toContainText("A matching lamp.");
   await dialog.getByRole("button", { name: "Close" }).click();
+  await page.evaluate(() => { (window as unknown as { categoryMarker: boolean }).categoryMarker = true; });
+  const category = page.getByRole("navigation", { name: "Product categories" }).getByRole("link", { name: "Chair", exact: true });
+  await category.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/category=chair#browse$/);
+  await expect(category).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#browse")).toBeInViewport();
+  expect(await page.evaluate(() => (window as unknown as { categoryMarker?: boolean }).categoryMarker)).toBe(true);
+  await page.getByRole("button", { name: "Ask zen" }).click();
+  await expect(dialog).toContainText("Find a lamp");
+  await expect(dialog).toContainText("A matching lamp.");
+  await dialog.getByRole("button", { name: "Close" }).click();
   const section = page.getByRole("region", { name: "Search by image" });
   await section.getByLabel(/Product image/).setInputFiles({ name: "large.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(7 * 1024 * 1024) });
   await section.getByLabel(/Product image/).focus();
