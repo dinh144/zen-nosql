@@ -1,12 +1,65 @@
 import { expect } from "@playwright/test";
 import { test } from "./fixtures";
 import { users } from "../lib/db.ts";
+import { passwordHash } from "../lib/password.ts";
+
+for (const width of [1440, 390]) for (const theme of ["light", "dark"]) {
+  test(`account lifecycle for all roles at ${width} in ${theme}`, async ({ page, email }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const password = crypto.randomUUID();
+    const staff = (["admin", "seller"] as const).map(role => ({ role, _id: crypto.randomUUID(), email: role + email }));
+    const hash = await passwordHash(password);
+    try {
+      await users.insertMany(staff.map(account => ({ ...account, hash })));
+      for (const account of [{ role: "buyer", email }, ...staff]) {
+        const open = async () => {
+          await page.goto(`/catalogue?lang=vi&theme=${theme}`);
+          await page.getByRole("button", { name: "Đăng nhập", exact: true }).first().click();
+          const dialog = page.locator("dialog[open]");
+          await dialog.locator("[name=email]").fill(account.email);
+          return dialog;
+        };
+        const signOut = async () => {
+          if (width === 390 && account.role !== "buyer")
+            await page.getByRole("button", { name: "Bật/tắt thanh điều hướng" }).click();
+          await page.getByRole("button", { name: "Đăng xuất" }).click();
+          await expect(page.getByRole("button", { name: "Đăng nhập", exact: true }).first()).toBeVisible();
+        };
+        if (account.role === "buyer") {
+          const create = await open();
+          await create.locator("[data-register]").click();
+          await expect(create.getByText(/10 đến 128/)).toBeVisible();
+          await create.locator("[name=password]").fill(password);
+          await create.locator("[name=confirmation]").fill(password);
+          await create.locator("[value=register]").click();
+          await signOut();
+        }
+        const dialog = await open();
+        await dialog.locator("[name=password]").fill(crypto.randomUUID());
+        await dialog.locator("[value=login]").click();
+        await expect(dialog.getByRole("alert")).toHaveText("Email hoặc mật khẩu không đúng.");
+        await dialog.locator("[name=password]").fill(password);
+        await dialog.locator("[value=login]").click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page).toHaveURL(new RegExp(account.role === "seller" ? "/seller/inventory" : account.role === "admin" ? "/admin" : "/catalogue"));
+        await signOut();
+      }
+    } finally {
+      await users.deleteMany({ _id: { $in: staff.map(account => account._id) } });
+    }
+  });
+}
 
 test("buyer session cookie and server session end together", async ({ page, email }) => {
   const password = crypto.randomUUID();
   await page.goto("/");
   for (const mode of ["register", "login"]) {
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    if (mode === "register") {
+      await page.locator("[data-register]").click();
+      await page.locator("[name=confirmation]").fill(password);
+    }
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(password);
     await page.locator("[name=email]").evaluate(input => {
@@ -62,9 +115,12 @@ test.describe("native account submission", () => {
     await form.locator("[name=password]").fill(crypto.randomUUID());
     await form.locator("[value=login]").click();
     await expect(form.getByRole("alert")).toBeVisible();
-    expect(new URL(page.url()).search).toBe("?lang=en&offer=G4&invalid=1");
+    expect(new URL(page.url()).search).toBe("?lang=en&offer=G4&invalid=credentials");
+    await form.getByRole("link", { name: "Create account" }).click();
+    const password = crypto.randomUUID();
     await form.locator("[name=email]").fill(email);
-    await form.locator("[name=password]").fill(crypto.randomUUID());
+    await form.locator("[name=password]").fill(password);
+    await form.locator("[name=confirmation]").fill(password);
     await form.locator("[value=register]").click();
     await expect(form).toHaveCount(0);
     expect(new URL(page.url()).search).toBe("?lang=en&offer=G4");
@@ -106,6 +162,8 @@ test("a late sign-in cannot upload a newly selected photo", async ({ page, email
   await page.locator("[name=password]").fill(crypto.randomUUID());
   const pending = Promise.withResolvers<import("@playwright/test").Route>();
   await page.route("**/?lang=en", pending.resolve, { times: 1 });
+  await page.locator("[data-register]").click();
+  await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
   await page.locator("[value=register]").click();
   const route = await pending.promise;
   await page.keyboard.press("Escape");

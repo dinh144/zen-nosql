@@ -15,6 +15,8 @@ for (const lang of ["vi", "en"] as const) {
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(crypto.randomUUID());
+    await page.locator("[data-register]").click();
+    await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
     await page.locator("[value=register]").click();
     await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
     const buyer = (await users.findOne({ email }))!._id;

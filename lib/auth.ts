@@ -1,4 +1,4 @@
-import { authInput } from "./forms/commerce.ts";
+import { authInput, type AuthError } from "./forms/commerce.ts";
 import { formFields } from "./forms/fields.ts";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
@@ -18,10 +18,15 @@ export async function current(role?: Role): Promise<Account | null> {
   });
   return user ? { _id: user._id, email: user.email, role: user.role } : null;
 }
-export async function authenticate(data: FormData) {
-  const parsed = authInput().safeParse(formFields(data, ["email", "password", "mode"]));
-  if (!parsed.success) return null;
+export async function authenticate(data: FormData): Promise<{ account: Account } | { error: AuthError }> {
+  const fields = formFields(data, ["email", "password", "mode", "confirmation"]);
+  const parsed = authInput().safeParse(fields);
+  if (!parsed.success) {
+    const field = parsed.error.issues[0].path[0];
+    return { error: field === "email" || field === "password" ? field : "credentials" };
+  }
   const { email, password, mode } = parsed.data;
+  if (mode === "register" && fields.confirmation !== password) return { error: "confirmation" };
   const user = await users.findOne({ email });
   const hash = await passwordHash(password, user?.hash?.split(".")[0]);
   const token = randomBytes(32).toString("hex"),
@@ -30,7 +35,8 @@ export async function authenticate(data: FormData) {
     session: digest(token),
     expires: new Date(Date.now() + maxAge * 1000),
   };
-  if (mode === "register" && !user) {
+  if (mode === "register") {
+    if (user) return { error: "registered" };
     try {
       await users.insertOne({
         _id: crypto.randomUUID(),
@@ -40,7 +46,7 @@ export async function authenticate(data: FormData) {
         ...session,
       });
     } catch (e) {
-      if ((e as { code: number }).code === 11000) return null;
+      if ((e as { code: number }).code === 11000) return { error: "registered" };
       throw e;
     }
   } else if (
@@ -50,8 +56,8 @@ export async function authenticate(data: FormData) {
   ) {
     // A password rotation during verification must also invalidate this login.
     const result = await users.updateOne({ _id: user._id, hash: user.hash }, { $set: session });
-    if (!result.matchedCount) return null;
-  } else return null;
+    if (!result.matchedCount) return { error: "credentials" };
+  } else return { error: "credentials" };
   const secure = (await headers()).get("x-forwarded-proto") === "https";
   (await cookies()).set("zen", token, {
     httpOnly: true,
@@ -60,7 +66,8 @@ export async function authenticate(data: FormData) {
     path: "/",
     maxAge,
   });
-  return current();
+  const account = await current();
+  return account ? { account } : { error: "credentials" };
 }
 export async function logout() {
   const jar = await cookies(),

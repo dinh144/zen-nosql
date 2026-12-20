@@ -8,6 +8,8 @@ test("buyer searches images with keyboard and receives accessible results", asyn
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.fill("[name=email]", email);
   await page.fill("[name=password]", crypto.randomUUID());
+  await page.locator("[data-register]").click();
+  await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
   await page.click("[value=register]");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.goto("/catalogue?lang=en&theme=dark");

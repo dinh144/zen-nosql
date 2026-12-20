@@ -101,6 +101,8 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
   await signIn.click();
   await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
+  await page.locator("[data-register]").click();
+  await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
   await page.locator("[value=register]").click();
   await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeFocused();
   const request = page.getByRole("textbox", { name: "Nhờ zen chỉnh bộ sản phẩm", exact: true });
@@ -141,6 +143,8 @@ test("adding a lamp creates a separate slot when the set already has a lamp", as
   await page.getByRole("button", { name: "Đăng nhập để nhờ zen chỉnh bộ sản phẩm" }).click();
   await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
+  await page.locator("[data-register]").click();
+  await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
   await page.locator("[value=register]").click();
   const lamps = page.locator(".products .product").filter({ has: page.locator(".name").filter({ hasText: "Đèn bàn" }) });
   const slotId = await lamps.first().getAttribute("id");
@@ -169,6 +173,8 @@ for (const lang of ["vi", "en"]) {
     await page.getByRole("button", { name: t("Đăng nhập để nhờ zen chỉnh bộ sản phẩm", "Sign in to ask zen to adjust your set") }).click();
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(crypto.randomUUID());
+    await page.locator("[data-register]").click();
+    await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
     await page.locator("[value=register]").click();
     const pinnedRequest = page.locator("#set-edit-text");
     await pinnedRequest.fill(t("Đổi kệ màn hình, rộng 80 cm", "Replace the monitor shelf, width 80 cm"));
@@ -296,6 +302,8 @@ test("Studio proposal is accessible at phone and desktop widths in both themes",
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
+  await page.locator("[data-register]").click();
+  await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
   await page.locator("[value=register]").click();
   await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
   for (const [width, theme] of [[360, "light"], [360, "dark"], [390, "light"], [390, "dark"], [1440, "light"], [1440, "dark"]] as const) {
@@ -341,6 +349,8 @@ for (const lang of ["vi", "en"]) {
     await page.getByRole("button", { name: en ? "Sign in" : "Đăng nhập", exact: true }).click();
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(crypto.randomUUID());
+    await page.locator("[data-register]").click();
+    await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
     await page.locator("[value=register]").click();
     const prompt = async (request: string) => {
       await page.locator("#set-edit-text").fill(request);
@@ -426,6 +436,8 @@ test("trusted Vietnamese IME input submits only on plain Enter", async ({ page, 
   await page.getByRole("button", { name: "Đăng nhập để nhờ zen chỉnh bộ sản phẩm" }).click();
   await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
+  await page.locator("[data-register]").click();
+  await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
   await page.locator("[value=register]").click();
   const prompt = page.locator("#set-edit-text");
   await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeFocused();
@@ -479,6 +491,8 @@ for (const check of ["cancellation", "contrast"]) {
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(crypto.randomUUID());
+    await page.locator("[data-register]").click();
+    await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
     await page.locator("[value=register]").click();
     const text = page.locator("#set-edit-text");
     await text.fill("fixture style");

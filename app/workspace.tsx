@@ -2,9 +2,8 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { authInput } from "../lib/forms/commerce";
+import AccountForm from "./account-form";
 import { Dialog, DialogTitle, DialogClose, StudioDialogContent } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Button } from "../components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast, Toaster } from "@/components/ui/toast";
@@ -44,7 +43,7 @@ import dynamic from "next/dynamic";
 import type { Report } from "../lib/reports";
 
 import { labels as names, type Scene } from "../lib/model";
-import { upload, signIn, signOut } from "./actions";
+import { upload, signOut } from "./actions";
 
 import "./dir-g.css";
 import "./studio-g.css";
@@ -196,17 +195,14 @@ export default function Workspace({
     loginTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setLoginOpen(true);
   }
-  const [error, setError] = useState(false);
+  const [register, setRegister] = useState(false);
+  const loginId = loginInstance.current;
   const [lang, setLang] = useState<number>(initialLang);
-  const credentials = useForm({
-    resolver: zodResolver(authInput(lang ? "en" : "vi").pick({ email: true, password: true })),
-  });
   function closeLogin() {
     loginInstance.current++;
     setLoginOpen(false);
     pendingPhoto.current = null;
-    credentials.reset();
-    setError(false);
+    setRegister(false);
   }
   const { dark, next, setTheme } = useAppearance();
 
@@ -1252,8 +1248,8 @@ export default function Workspace({
         <Dialog open={loginOpen} onOpenChange={open => { if (!open) closeLogin(); }}>
           <StudioDialogContent container={studio} finalFocus={loginTrigger} className="account-dialog">
           <div className="split">
-            <DialogTitle className="studio-dialog-title"><ZenMark state={error ? "blocked" : "idle"} />
-              {user ? t("Tài khoản", "Account") : t("Đăng nhập", "Sign in")}
+            <DialogTitle className="studio-dialog-title"><ZenMark state="idle" />
+              {user ? t("Tài khoản", "Account") : register ? t("Tạo tài khoản", "Create account") : t("Đăng nhập", "Sign in")}
             </DialogTitle>
             <DialogClose render={<Button variant="zen" type="button" className="icon" />} aria-label={t("Đóng", "Close")}>
               <X />
@@ -1276,84 +1272,27 @@ export default function Workspace({
               </Button>
             </>
           ) : (
-            <form
-              onSubmit={credentials.handleSubmit(async (values, event) => {
-                const submitter = (event?.nativeEvent as SubmitEvent).submitter;
-                const data = new FormData();
-                data.set("email", values.email);
-                data.set("password", values.password);
-                data.set("mode", submitter instanceof HTMLButtonElement ? submitter.value : "login");
-                const instance = loginInstance.current;
-                const photo = afterLogin === "photo" ? pendingPhoto.current : null;
-                const result = await signIn(data);
-                if (!result && instance !== loginInstance.current) return;
-                setError(!result);
-                if (!result) {
-                  credentials.setFocus("email");
-                  react("blocked");
-                }
-                if (result) {
-                  loginTrigger.current = accountButton.current;
-                  setUser(result);
-                  if (result.role !== "buyer") location.assign("/?lang=" + t("vi", "en") + "&theme=" + (dark ? "dark" : "light"));
-                  else if (instance !== loginInstance.current) {
-                    // The cookie was set, but the dismissed dialog no longer owns an action.
-                    closeLogin();
-                    return;
-                  } else if (afterLogin === "cart" || afterLogin === "buy")
-                    setBag({
-                      items:
-                        afterLogin === "buy"
-                          ? items.map(({ sku, price }) => ({ sku, price }))
-                          : null,
-                    });
+            <AccountForm key={loginId} en={!!lang} register={register} switchMode={setRegister} onSuccess={result => {
+              const instance = loginId;
+              const photo = afterLogin === "photo" ? pendingPhoto.current : null;
+              loginTrigger.current = accountButton.current;
+              setUser(result);
+              if (result.role !== "buyer") location.assign((result.role === "admin" ? "/admin" : "/seller/inventory") + "?lang=" + t("vi", "en") + "&theme=" + (dark ? "dark" : "light"));
+              else if (instance !== loginInstance.current) {
+                // The cookie was set, but the dismissed dialog no longer owns an action.
+                closeLogin();
+                return;
+              } else if (afterLogin === "cart" || afterLogin === "buy")
+                setBag({
+                  items:
+                    afterLogin === "buy"
+                      ? items.map(({ sku, price }) => ({ sku, price }))
+                      : null,
+                });
 
-
-                  if (result.role === "buyer" && photo) void readPhoto(photo);
-                  closeLogin();
-                }
-              }, () => { setError(true); react("blocked"); })}
-            >
-              <label>
-                Email
-                <Input className="h-auto transition-none aria-invalid:ring-0"
-                  type="email"
-                  autoComplete="username"
-                  {...credentials.register("email")}
-                  aria-invalid={error || undefined}
-                  aria-describedby={error ? "signin-error" : undefined}
-                  required
-                  maxLength={254}
-                />
-              </label>
-              <label>
-                {t("Mật khẩu", "Password")}
-                <Input className="h-auto transition-none aria-invalid:ring-0"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  minLength={10}
-                  maxLength={128}
-                  {...credentials.register("password")}
-                  aria-invalid={error || undefined}
-                  aria-describedby={error ? "signin-error" : undefined}
-                />
-              </label>
-              {error && (
-                <p id="signin-error" className="form-error" role="alert">
-                  {t(
-                    "Vui lòng kiểm tra lại email và mật khẩu. Mật khẩu cần từ 10 đến 128 ký tự.",
-                    "Please check your email and password. Passwords must be 10–128 characters.",
-                  )}
-                </p>
-              )}
-              <Button variant="zen" type="submit" disabled={credentials.formState.isSubmitting} className="buy" name="mode" value="login">
-                {t("Đăng nhập", "Sign in")}
-              </Button>
-              <Button variant="zen" type="submit" disabled={credentials.formState.isSubmitting} name="mode" value="register">
-                {t("Tạo tài khoản", "Create account")}
-              </Button>
-            </form>
+              if (result.role === "buyer" && photo) void readPhoto(photo);
+              closeLogin();
+            }} />
           )}
           </StudioDialogContent>
         </Dialog>

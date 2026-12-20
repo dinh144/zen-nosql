@@ -108,6 +108,8 @@ test("signing in keeps the comparison and the selected catalogue category", asyn
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Email").fill(email);
   await dialog.getByLabel("Mật khẩu").fill(password);
+  await dialog.locator("[data-register]").click();
+  await dialog.locator("[name=confirmation]").fill(password);
   await dialog.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
   await expect(page).toHaveURL(comparison);

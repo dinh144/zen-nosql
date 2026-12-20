@@ -9,6 +9,7 @@ import { authenticate, current, logout } from "../lib/auth";
 import { qaEnabled } from "../lib/assistant/qa-contract";
 import Workspace from "./workspace";
 import { pageTitle } from "./page-title";
+import { authErrors, type AuthError } from "../lib/forms/commerce";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   return { ...pageTitle(await searchParams, "Studio", "Studio"), title: "zen · Studio" };
@@ -30,10 +31,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   if (theme === "light" || theme === "dark") returnQuery.set("theme", theme);
   if (requestedOffer) returnQuery.set("offer", requestedOffer);
   const returnUrl = "/?" + returnQuery;
+  const register = signIn === "register";
+  const reason = invalid && Object.hasOwn(authErrors, invalid) ? invalid as AuthError : undefined;
   async function login(data: FormData) {
     "use server";
     const result = await authenticate(data);
-    redirect(result ? returnUrl : returnUrl + "&invalid=1");
+    if ("error" in result) redirect(returnUrl + (data.get("mode") === "register" ? "&signIn=register" : "") + "&invalid=" + result.error);
+    redirect(result.account.role === "buyer" ? returnUrl : roleHome(result.account.role, { lang, theme }));
   }
 
   async function signOut() {
@@ -49,12 +53,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       </form>
     </noscript>}
     {!account && <noscript>
-      <form action={login} className="studio-no-script">
+      <form action={login} className="studio-no-script" noValidate>
+        <h2>{register ? en ? "Create account" : "Tạo tài khoản" : en ? "Sign in" : "Đăng nhập"}</h2>
         <label>Email<input type="email" autoComplete="username" name="email" required maxLength={254} /></label>
-        <label>{en ? "Password" : "Mật khẩu"}<input type="password" name="password" autoComplete="current-password" required minLength={10} maxLength={128} /></label>
-        {invalid === "1" && <p role="alert">{en ? "Check your email and password." : "Kiểm tra lại email và mật khẩu."}</p>}
-        <button type="submit" name="mode" value="login">{en ? "Sign in" : "Đăng nhập"}</button>
-        <button type="submit" name="mode" value="register">{en ? "Create account" : "Tạo tài khoản"}</button>
+        <label>{en ? "Password" : "Mật khẩu"}<input type="password" name="password" autoComplete={register ? "new-password" : "current-password"} required minLength={10} maxLength={128} /></label>
+        {register && <><p>{authErrors.password[en ? 1 : 0]}</p><label>{en ? "Confirm password" : "Nhập lại mật khẩu"}<input type="password" name="confirmation" autoComplete="new-password" required maxLength={128} /></label></>}
+        {reason && <p role="alert">{authErrors[reason][en ? 1 : 0]}</p>}
+        <button type="submit" name="mode" value={register ? "register" : "login"}>{register ? en ? "Create account" : "Tạo tài khoản" : en ? "Sign in" : "Đăng nhập"}</button>
+        <a href={register ? returnUrl : returnUrl + "&signIn=register"}>{register ? en ? "Sign in" : "Đăng nhập" : en ? "Create account" : "Tạo tài khoản"}</a>
       </form>
     </noscript>}
     <Workspace

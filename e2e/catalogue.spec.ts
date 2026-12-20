@@ -90,6 +90,8 @@ test("assistant sign-in on direct Studio load updates Studio account and cart", 
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => ({ id: v.id, nodes: v.nodes.map(node => ({ target: node.target, html: node.html, summary: node.failureSummary })) }))).toEqual([]);
   await login.locator("[name=email]").fill(email);
   await login.locator("[name=password]").fill(crypto.randomUUID());
+  await login.locator("[data-register]").click();
+  await login.locator("[name=confirmation]").fill(await login.locator("[name=password]").inputValue());
   await login.locator("[value=register]").click();
   await expect(login).toHaveCount(0);
   expect(await page.evaluate(() => (window as Window & { studioMarker?: boolean }).studioMarker)).toBe(true);
@@ -123,6 +125,8 @@ test("assistant clears partial results on failed streams and accepts retries", a
   const login = page.locator("dialog[open]");
   await login.locator("[name=email]").fill(email);
   await login.locator("[name=password]").fill(crypto.randomUUID());
+  await login.locator("[data-register]").click();
+  await login.locator("[name=confirmation]").fill(await login.locator("[name=password]").inputValue());
   await login.locator("[value=register]").click();
   await expect(login).toHaveCount(0);
   await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
@@ -153,6 +157,8 @@ test("buyer streams assistant results and adds a product", async ({ page, email 
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.fill("[name=email]", email);
   await page.fill("[name=password]", crypto.randomUUID());
+  await page.locator("[data-register]").click();
+  await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
   await page.click("[value=register]");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.goto("/cart");
@@ -220,6 +226,8 @@ test("assistant keeps overlapping product batches with their answers", async ({ 
   const login = page.locator("dialog[open]");
   await login.locator("[name=email]").fill(email);
   await login.locator("[name=password]").fill(crypto.randomUUID());
+  await login.locator("[data-register]").click();
+  await login.locator("[name=confirmation]").fill(await login.locator("[name=password]").inputValue());
   await login.locator("[value=register]").click();
   await expect(login).toHaveCount(0);
   await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
@@ -246,6 +254,8 @@ for (const lang of ["vi", "en"]) for (const theme of ["light", "dark"]) {
     const login = page.locator("dialog[open]");
     await login.locator("[name=email]").fill(email);
     await login.locator("[name=password]").fill(crypto.randomUUID());
+    await login.locator("[data-register]").click();
+    await login.locator("[name=confirmation]").fill(await login.locator("[name=password]").inputValue());
     await login.locator("[value=register]").click();
     await expect(login).toHaveCount(0);
     await page.getByRole("button", { name: lang === "vi" ? "Hỏi zen" : "Ask zen", exact: true }).click();
@@ -297,6 +307,8 @@ test("assistant bounds history and clears it between buyer sessions", async ({ p
   const login = page.locator("dialog[open]");
   await login.locator("[name=email]").fill(email);
   await login.locator("[name=password]").fill(crypto.randomUUID());
+  await login.locator("[data-register]").click();
+  await login.locator("[name=confirmation]").fill(await login.locator("[name=password]").inputValue());
   await login.locator("[value=register]").click();
   await expect(login).toHaveCount(0);
   await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
@@ -325,6 +337,8 @@ test("assistant bounds history and clears it between buyer sessions", async ({ p
     const secondLogin = page.locator("dialog[open]");
     await secondLogin.locator("[name=email]").fill(secondEmail);
     await secondLogin.locator("[name=password]").fill(crypto.randomUUID());
+    await secondLogin.locator("[data-register]").click();
+    await secondLogin.locator("[name=confirmation]").fill(await secondLogin.locator("[name=password]").inputValue());
     await secondLogin.locator("[value=register]").click();
     await expect(secondLogin).toHaveCount(0);
     await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();

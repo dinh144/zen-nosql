@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { count, int32Max, message, sku, type FormLocale } from "./fields.ts";
 
+export const authErrors = {
+  email: ["Nhập địa chỉ email hợp lệ.", "Enter a valid email address."],
+  password: ["Mật khẩu phải có từ 10 đến 128 ký tự.", "Use 10 to 128 characters for your password."],
+  confirmation: ["Hai mật khẩu không khớp. Hãy nhập lại.", "The passwords do not match. Try again."],
+  registered: ["Email này đã được đăng ký. Hãy chuyển sang đăng nhập.", "This email is already registered. Switch to sign in."],
+  credentials: ["Email hoặc mật khẩu không đúng.", "Incorrect email or password."],
+} as const;
+export type AuthError = keyof typeof authErrors;
+
 export function authInput(locale: FormLocale = "vi") {
   const error = message(locale, "Kiểm tra lại email và mật khẩu.", "Check your email and password.");
   return z.object({

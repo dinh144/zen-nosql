@@ -141,6 +141,8 @@ test("buy pinned set, reserve and release without Stripe", async ({ page, email 
   await page.getByRole("button", { name: "Giỏ hàng", exact: true }).click();
   await page.fill("[name=email]", email);
   await page.fill("[name=password]", crypto.randomUUID());
+  await page.locator("[data-register]").click();
+  await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
   await page.click("[value=register]");
   const emptyCart = page.getByRole("dialog", { name: "Giỏ hàng" });
   await expect(emptyCart).toContainText("Đề xuất hiện tại của Studio");
@@ -240,6 +242,8 @@ test("live photo to hybrid set and stock reservation", async ({ page, email }) =
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.fill("[name=email]", email);
   await page.fill("[name=password]", crypto.randomUUID());
+  await page.locator("[data-register]").click();
+  await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
   await page.click("[value=register]");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.locator("input[type=file]").setInputFiles("public/desk.webp");
