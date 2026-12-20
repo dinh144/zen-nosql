@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/button";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { signIn } from "../actions";
 import type { Filters } from "./header";
+import "./sign-in.css";
 
 export default function CatalogueSignIn({ lang, theme, secondary = false, assistant = false }: Pick<Filters, "lang" | "theme"> & { secondary?: boolean; assistant?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -14,6 +15,10 @@ export default function CatalogueSignIn({ lang, theme, secondary = false, assist
     if (!account) {
       setError(true);
       dialog.current?.querySelector("input")?.focus();
+      return;
+    }
+    if (assistant && location.pathname === "/" && account.role === "buyer") {
+      location.reload();
       return;
     }
     // Setting the session cookie refreshes the current catalogue or comparison.

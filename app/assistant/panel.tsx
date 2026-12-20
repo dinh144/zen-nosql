@@ -77,6 +77,7 @@ export default function AssistantPanel({ buyer }: { buyer: boolean }) {
       if (!completed) throw new Error("incomplete stream");
     } catch {
       setMessages(current => current.slice(0, -2));
+      setSteps([]); setProducts([]);
       setNotice(t("Không thể trả lời lúc này. Vui lòng thử lại.", "Unable to answer right now. Please try again."));
     } finally { setPending(false); }
   }

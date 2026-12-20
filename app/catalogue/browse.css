@@ -35,15 +35,6 @@
 }
 .browse-ask { display: grid; gap: 8px; }
 .browse-signin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.browse-login { background: var(--g-surface); color: var(--g-ink); }
-.browse-login form, .browse-login label { display: grid; gap: 8px; }
-.browse-login form { margin-top: 16px; gap: 14px; }
-.browse-login input {
-  width: 100%; min-height: 44px; padding: 8px 12px; font-size: 16px;
-  border: 1px solid var(--g-line); border-radius: 10px; background: var(--g-canvas); color: inherit;
-}
-.browse-login button { min-height: 44px; }
-
 .browse[data-browsing=true] { margin-top: 0; }
 .browse-ask-guest { margin-block: 22px; padding: 16px; }
 .browse-ask-guest h2 { font-size: 18px; }

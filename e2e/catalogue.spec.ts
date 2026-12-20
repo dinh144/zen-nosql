@@ -39,7 +39,18 @@ test("English and the selected theme travel between Studio and catalogue", async
   await expect(page.getByRole("button", { name: "Light theme" })).toBeVisible();
   await page.getByRole("button", { name: "Ask zen", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("Sign in with a buyer account");
-  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => ({ id: v.id, nodes: v.nodes.map(node => node.html) }))).toEqual([]);
+  await page.getByRole("dialog").evaluate(async element => {
+    await Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished));
+  });
+  const violations = (await new AxeBuilder({ page }).analyze()).violations;
+  const details = await Promise.all(violations.flatMap(violation => violation.nodes.map(async node => ({
+    id: violation.id, target: node.target, html: node.html, summary: node.failureSummary,
+    colors: await page.locator(node.target.join(" ")).first().evaluate(element => {
+      const style = getComputedStyle(element);
+      return { color: style.color, background: style.backgroundColor };
+    }),
+  }))));
+  expect(details).toEqual([]);
 });
 
 test("catalogue flag hides the page and assistant when disabled", async ({ page }) => {
@@ -52,6 +63,67 @@ test("catalogue flag hides the page and assistant when disabled", async ({ page 
   await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
   await expect(page.locator(".offer-grid")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Hỏi zen" })).toHaveCount(0);
+});
+
+test("assistant sign-in on direct Studio load updates Studio account and cart", async ({ page, email }) => {
+  test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?theme=dark");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.getByRole("button", { name: "Ask zen", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sign in" }).click();
+  const login = page.locator("dialog[open]");
+  await expect(login.locator("form")).toHaveCSS("display", "grid");
+  for (const name of ["Close", "Create account"]) {
+    expect((await login.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => ({ id: v.id, nodes: v.nodes.map(node => ({ target: node.target, html: node.html, summary: node.failureSummary })) }))).toEqual([]);
+  await login.locator("[name=email]").fill(email);
+  await login.locator("[name=password]").fill(crypto.randomUUID());
+  await login.locator("[value=register]").click();
+  await expect(page.getByRole("button", { name: "Account", exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Account", exact: true }).first().click();
+  await expect(page.getByText(email)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-zen-buy-set]").click();
+  await expect(page.getByRole("dialog", { name: "Cart" })).toBeVisible();
+  await expect(page.locator("dialog[open]").locator("[name=password]")).toHaveCount(0);
+});
+
+test("assistant clears partial results on failed streams and accepts retries", async ({ page, email }) => {
+  test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
+  const citation = { _id: "fixture", name: "Partial product", category: "lamp", attributes: {}, seller: "zen", variants: [{ sku: "G0", price: 100000, available: 1 }] };
+  let count = 0;
+  const requests: { messages: { content: string }[] }[] = [];
+  await page.route("**/api/assistant/chat", async route => {
+    requests.push(JSON.parse(route.request().postData()!));
+    count++;
+    const partial = `event: step\ndata: ${JSON.stringify({ id: "1", tool: "partial-tool", pipeline: "hybrid", state: "done" })}\n\nevent: products\ndata: ${JSON.stringify({ items: [citation] })}\n\n`;
+    const body = count === 1 || count === 3 ? partial + (count === 1 ? 'event: error\ndata: {"message":"failed"}\n\n' : "") : 'event: delta\ndata: {"text":"Success"}\n\nevent: done\ndata: {}\n\n';
+    await route.fulfill({ contentType: "text/event-stream", body });
+  });
+  await page.goto("/catalogue");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).first().click();
+  const login = page.locator("dialog[open]");
+  await login.locator("[name=email]").fill(email);
+  await login.locator("[name=password]").fill(crypto.randomUUID());
+  await login.locator("[value=register]").click();
+  await expect(login).toHaveCount(0);
+  await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
+  const panel = page.getByRole("dialog");
+  for (let index = 1; index <= 4; index++) {
+    await panel.getByLabel("Câu hỏi", { exact: true }).fill(`Question ${index}`);
+    await panel.getByRole("button", { name: "Gửi câu hỏi" }).click();
+    if (index % 2) {
+      await expect(panel.getByRole("status")).toContainText("Không thể trả lời");
+      await expect(panel.getByText("Partial product")).toHaveCount(0);
+      await expect(panel.getByText("partial-tool")).toHaveCount(0);
+      await expect(panel.getByRole("button", { name: "Thêm vào giỏ" })).toHaveCount(0);
+    } else {
+      await expect(panel.locator("p").filter({ hasText: "zen: Success" })).toHaveCount(index / 2);
+      expect(requests[index - 1].messages.some(message => message.content === `Question ${index - 1}`)).toBe(false);
+    }
+  }
 });
 
 test("buyer streams assistant results and adds a product", async ({ page, email }) => {

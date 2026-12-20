@@ -1,0 +1,10 @@
+.browse-login { background: var(--g-surface); color: var(--g-ink); }
+.browse-login .browse-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.browse-login .browse-heading h2 { font-size: clamp(23px, 2.4vw, 34px); }
+.browse-login form, .browse-login label { display: grid; gap: 8px; }
+.browse-login form { margin-top: 16px; gap: 14px; }
+.browse-login input {
+  width: 100%; min-height: 44px; padding: 8px 12px; font-size: 16px;
+  border: 1px solid var(--g-line); border-radius: 10px; background: var(--g-canvas); color: inherit;
+}
+.browse-login button { min-height: 44px; }
