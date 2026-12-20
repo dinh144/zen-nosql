@@ -5,7 +5,7 @@ another class's sample students, and the members file holds student numbers,
 emails and phone numbers.
 Usage: ZEN_TASK_TEMPLATE=<teacher .docx> ZEN_MEMBERS=<members.json> python build_task_sheet.py
 members.json: [{"mssv": "...", "name": "...", "contact": "email / phone", "share": "50%",
-                "leader": true, "work": ["line", ...]}, ...]
+                "leader": true}, ...]
 """
 
 import json
@@ -19,6 +19,22 @@ from docx.text.paragraph import Paragraph
 
 HERE = Path(__file__).resolve().parent
 TOPIC = "Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)"
+LEADER_WORK = (
+    "Studio và danh mục",
+    "- Phân tích ảnh, sửa nhãn, ghim món và chỉnh ngân sách; thêm món trong Studio và hoàn tác.",
+    "- Tìm theo từ khóa, véc-tơ và ảnh; trợ lý cho người mua trả lời kèm mã sản phẩm.",
+    "Cơ sở dữ liệu và triển khai",
+    "- Lược đồ, chỉ mục MongoDB, dữ liệu thử và triển khai AWS.",
+    "- Đo lượng tử hóa: 50 truy vấn cục bộ.",
+)
+MEMBER_WORK = (
+    "Giỏ hàng và đơn hàng",
+    "- Thêm sản phẩm vào giỏ, báo giá, giữ và hủy giữ hàng; chuyển sang Stripe thử nghiệm.",
+    "Người bán",
+    "- Cập nhật tồn kho, phân trang và theo dõi đơn của cửa hàng.",
+    "Quản trị",
+    "- Doanh thu theo ngày, trung bình 7 ngày, chi phí AI và đối chiếu kết quả tìm kiếm.",
+)
 
 
 def set_text(paragraph, text):
@@ -51,6 +67,8 @@ def set_cell(cell, lines):
 def main():
     doc = Document(os.environ["ZEN_TASK_TEMPLATE"])
     members = json.loads(Path(os.environ["ZEN_MEMBERS"]).read_text())
+    assert len(members) == 2 and sum(member.get("leader") is True for member in members) == 1, "expected two members and one leader"
+    assert all(member["share"] == "50%" for member in members), "expected equal shares"
     p = doc.paragraphs
     assert p[0].text.startswith("BÁO CÁO BÀI TẬP LỚN") and p[7].text.startswith("BẢNG TỔNG HỢP"), "template changed"
     set_text(p[1], TOPIC)
@@ -61,15 +79,14 @@ def main():
         p[index]._p.getparent().remove(p[index]._p)
     table = doc.tables[0]
     rows = table.rows[1:]
-    assert len(rows) >= len(members), "template has fewer rows than members"
-    for row, member in zip(rows, members):
+    assert len(rows) == len(members), "unexpected number of template rows"
+    sample_text = {cell.text.strip() for row in rows for cell in row.cells[:2] if cell.text.strip()}
+    for row, member in zip(rows, members, strict=True):
         cells = row.cells
         set_cell(cells[0], [member["mssv"]])
         set_cell(cells[1], [member["name"]])
         set_cell(cells[2], [part.strip() for part in member["contact"].split("/")])
-        set_cell(cells[3], member["work"])
-    for row in rows[len(members):]:
-        row._tr.getparent().remove(row._tr)
+        set_cell(cells[3], LEADER_WORK if member.get("leader") is True else MEMBER_WORK)
     part = doc.part
     used = {el.get(qn("r:id")) for el in part.element.iter(qn("w:hyperlink"))}
     for rid, rel in list(part.rels.items()):
@@ -77,10 +94,9 @@ def main():
             del part.rels[rid]  # drop the sample students' mailto links
     doc.core_properties.author = doc.core_properties.last_modified_by = members[0]["name"]
     out = Path(os.environ.get("ZEN_REPORT_OUT", HERE)) / "phan-cong-nhiem-vu.docx"
+    text = "\n".join([paragraph.text for paragraph in doc.paragraphs] + [cell.text for row in table.rows for cell in row.cells])
+    assert all(sample not in text for sample in sample_text), "template sample left in task sheet"
     doc.save(out)
-    text = "\n".join([x.text for x in Document(out).paragraphs] + [c.text for r in Document(out).tables[0].rows for c in r.cells])
-    for sample in ("Vương", "Vinh Huy", "Tấn Bình", "kinh doanh sách", "171250533368", "171250533330", "Dinhvuong98", "Vinhhuy1999"):
-        assert sample not in text, f"template sample left: {sample}"
     print(out)
 
 
