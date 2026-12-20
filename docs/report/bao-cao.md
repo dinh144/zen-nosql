@@ -425,14 +425,14 @@ Kiểm thử: tests/schema.test.ts, tests/seller-orders.test.ts, tests/race.test
 
 **Nhóm 14 · Cơ sở dữ liệu phi quan hệ · 126CPQH02**
 
-Nhóm em cùng thực hiện sáu phần. Tỷ lệ trong mỗi hàng tính trên khối lượng công việc của riêng phần đó.
+Mỗi phần có một người phụ trách chính. Tổng khối lượng của đồ án chia đều cho hai thành viên.
 
-| Công việc | Nguyễn Hữu Định | Nguyễn Minh Tuệ |
-|----------|------|------|
-| Studio: nhận dạng ảnh, sửa nhãn, ghim món và điều chỉnh ngân sách | 50% | 50% |
-| Danh mục: tìm kiếm từ khóa, vector và hỏi đáp | 50% | 50% |
-| Hạ tầng và kiểm thử: replica set, lược đồ và dữ liệu thử | 50% | 50% |
-| Giỏ hàng và đơn: báo giá, giữ hàng và thanh toán thử | 50% | 50% |
-| Người bán: cập nhật kho, xem đơn và phân trang | 50% | 50% |
-| Quản trị: thống kê doanh thu và chi phí AI | 50% | 50% |
-| Toàn bộ đồ án | 50% | 50% |
+| Công việc | Người phụ trách |
+|----------|------|
+| Studio: nhận dạng ảnh, sửa nhãn, ghim món và điều chỉnh ngân sách | Nguyễn Hữu Định |
+| Danh mục: tìm kiếm từ khóa, vector và hỏi đáp | Nguyễn Hữu Định |
+| Cơ sở dữ liệu và triển khai: lược đồ, chỉ mục, dữ liệu thử và AWS | Nguyễn Hữu Định |
+| Giỏ hàng và đơn: báo giá, giữ hàng và thanh toán thử | Nguyễn Minh Tuệ |
+| Người bán: cập nhật kho, xem đơn và phân trang | Nguyễn Minh Tuệ |
+| Quản trị: thống kê doanh thu và chi phí AI | Nguyễn Minh Tuệ |
+| Toàn bộ đồ án | Định 50% · Tuệ 50% |
