@@ -41,9 +41,9 @@ def card(name, title, lines, mono=False):
 card("opening", "Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)",
      ["Cơ sở dữ liệu phi quan hệ  ·  Nhóm 14", "Thao tác trên bản triển khai AWS với dữ liệu mẫu", "Stripe ở chế độ thử nghiệm · Không thanh toán"] if live else
      ["Cơ sở dữ liệu phi quan hệ  ·  Nhóm 14", "Quay trên cơ sở dữ liệu thử nghiệm cục bộ", "Không có phản hồi mô hình hoặc thanh toán trực tiếp"])
-card("10-recap", "Kết quả và giới hạn", ["Ảnh → Hỏi zen → giỏ hàng → giữ hàng → Stripe thử nghiệm",
+card("10-recap", "Kết quả và giới hạn", ["Ảnh › Hỏi zen › giỏ hàng › giữ hàng › Stripe thử nghiệm",
      "Tìm kiếm: từ khóa và véc-tơ Gemini. Voyage chỉ kiểm tra cục bộ.",
-     "Q1: 50 truy vấn cục bộ, không phải số liệu AWS.", "Không nhập thông tin thẻ hoặc thanh toán."] if live else ["Ảnh → danh mục → giỏ hàng → giữ và trả tồn kho",
+     "Q1: 50 truy vấn cục bộ, không phải số liệu AWS.", "Không nhập thông tin thẻ hoặc thanh toán."] if live else ["Ảnh › danh mục › giỏ hàng › giữ và trả tồn kho",
      "Giả lập: nhận dạng, trợ lý, véc-tơ truy vấn và nhánh ngữ nghĩa.",
      "Q1: phép đo lịch sử cục bộ, không phải số liệu triển khai.", "Không có giao dịch thanh toán."])
 mongo = [("product","Document sản phẩm",11),("indexes","Chỉ mục tìm kiếm",8),("fusion","Truy vấn kết hợp",14),

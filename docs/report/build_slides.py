@@ -38,7 +38,7 @@ slides = [
      "6:45–7:25 · Nếu hai đơn có cùng ngày giờ, dùng _id phân giải. Chỉ mục lines.seller, created, _id hỗ trợ thứ tự. Không trả thông tin người mua trong phép chiếu."),
     ("Admin và aggregation", ["$match theo cửa sổ bảy ngày UTC+7.", "$facet tách thống kê đơn và dòng; $unwind chỉ cho nhánh dòng."], "admin-report.jpg",
      "7:25–8:05 · Một đơn có nhiều sản phẩm vẫn chỉ tính một lần trong nhánh theo ngày. Mở hình báo cáo để chỉ rõ doanh thu, đơn giữ và chi phí AI."),
-    ("Kết quả đã ghi nhận", ["Seed: 5.000 sản phẩm, 100.000 đơn lịch sử.", "Explain trước đây: 100.001 → 20 document đọc cho truy vấn người bán.", "Bộ đo tìm kiếm: 11/12 truy vấn trúng top 3 ở mỗi phương pháp."], None,
+    ("Kết quả đã ghi nhận", ["Seed: 5.000 sản phẩm, 100.000 đơn lịch sử.", "Explain trước đây: số document đọc cho truy vấn người bán giảm từ 100.001 xuống 20.", "Bộ đo tìm kiếm: 11/12 truy vấn trúng top 3 ở mỗi phương pháp."], None,
      "8:05–8:45 · Dẫn docs/mongodb.md. Đây là mốc diễn tập với dữ liệu cụ thể, không khẳng định độ trễ hay chất lượng tương tự trên hệ thống khác."),
     ("Trình diễn và dự phòng", ["URL demo: " + location, "Ưu tiên dữ liệu giả lập cô lập khi không có mạng hoặc dịch vụ AI."], None,
      "8:45–9:25 · Không dùng tài khoản thật trong phần trình diễn. Fixture là chế độ kiểm thử cục bộ, không chứng minh kết nối AI hoặc Stripe bên ngoài."),
