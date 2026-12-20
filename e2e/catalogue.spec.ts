@@ -183,6 +183,7 @@ test("buyer streams assistant results and adds a product", async ({ page, email 
   await expect(dialog.locator('[src*="example.invalid"], [href*="example.invalid"]')).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Không mở" })).toHaveCount(0);
   await expect(dialog).toContainText("Tìm sản phẩm");
+  await expect(dialog.getByText("Còn 1", { exact: true })).toHaveCount(process.env.ZEN_CHAT_SURFACE === "native" ? 0 : 1);
   await expect(dialog).not.toContainText(/search_products|hybrid|\*\*|\|/);
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
   await dialog.getByRole("button", { name: "Thêm vào giỏ" }).click();

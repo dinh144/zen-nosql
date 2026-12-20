@@ -8,7 +8,7 @@
 }
 
 .sheet [data-slot="sheet-close"] { width: 44px; height: 44px; }
-.sheet :is(h2, h3, p) { margin-block: 0; }
+.sheet :where(h2, h3, p, ul, ol) { margin-block: 0; }
 .sheet .title { font: 600 1.5rem/1.2 var(--font-serif); }
 .sheet .header {
   display: flex;
@@ -64,6 +64,17 @@
 .author { font: 600 1.25rem var(--font-serif); }
 .step { font-size: 0.8125rem; color: var(--muted-foreground); }
 .step svg { width: 1rem; height: 1rem; }
+.sheet[data-enhanced="true"] .step {
+  width: fit-content;
+  padding: 0.25rem 0.625rem;
+  background: var(--success);
+  color: var(--success-foreground);
+  border-radius: var(--radius-md);
+}
+.sheet[data-enhanced="true"] :is(.step[data-state="error"], .error) {
+  background: var(--destructive-subtle);
+  color: var(--destructive);
+}
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: var(--secondary); padding: 1rem; border-radius: var(--radius); }
 
 .composer { padding: 1rem var(--gutter) max(env(safe-area-inset-bottom), 1.25rem); }
