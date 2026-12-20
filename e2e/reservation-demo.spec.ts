@@ -65,9 +65,17 @@ test("one reservation follows the buyer, seller and admin and releases the same 
     const adminReport = "/admin?end=" + today;
     await adminPage.goto(adminReport);
     const baseline = await readHeld();
+    await sellerPage.goto("/seller/orders");
+    const feeds = [sellerPage, adminPage].map(page => page.getByRole("region", { name: "Cập nhật đơn hàng trực tiếp" }));
+    for (const feed of feeds) await expect(feed.getByRole("status")).toHaveText("Đang theo dõi đơn hàng");
     await buyerPage.goto("/cart");
     await buyerPage.getByRole("button", { name: "Giữ hàng ngay" }).click();
     await expect(buyerPage).toHaveURL(new RegExp("/orders/" + id));
+    for (const feed of feeds) {
+      const update = feed.getByRole("listitem").filter({ hasText: reference });
+      await expect(update).toContainText(line.name);
+      await expect(update).toContainText("Đã giữ hàng");
+    }
     expect(await orders.findOne({ _id: id })).toMatchObject({ state: "held", lines: [{ sku, qty: 1 }] });
     expect(await stock.findOne({ _id: sku })).toMatchObject({ available: 4, held: 1 });
     console.log("Reservation", reference, sku, "5/0 → 4/1");

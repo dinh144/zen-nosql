@@ -38,6 +38,32 @@ for (const started of [false, true]) {
   });
 }
 
+test("an unpaid reservation reopens and returns stock exactly once at expiry", async ({ page, email }) => {
+  test.skip(!fixtureMode, "Local fixture only");
+  const buyer = crypto.randomUUID();
+  const token = crypto.randomUUID();
+  await users.insertOne({ _id: buyer, email, role: "buyer", session: createHash("sha256").update(token).digest("hex"),
+    expires: new Date(Date.now() + 300000) });
+  await page.context().addCookies([{ name: "zen", value: token, url: "http://127.0.0.1:4419" }]);
+  const variant = (await products.findOne({ "variants.sku": "G0" }))!.variants.find(({ sku }) => sku === "G0")!;
+  const before = await inventory.findOne({ _id: variant.sku });
+  const cart = (await addSet(buyer, [variant]))!;
+  const order = await reserve(buyer, cart.revision);
+  const path = "/orders/" + order._id;
+  await page.goto(path);
+  await expect(page.getByRole("button", { name: "Thanh toán thử" })).toBeVisible();
+  await page.goto("/orders");
+  await page.locator(`a[href^="${path}"]`).first().click();
+  await expect(page.getByRole("button", { name: "Hủy giữ hàng" })).toBeVisible();
+  const deadline = new Date(order.created.getTime() + holdDuration + 1000);
+  await expireHold(order, deadline);
+  await expireHold(order, deadline);
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "Đã hết hạn giữ hàng" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thanh toán thử" })).toHaveCount(0);
+  expect(await inventory.findOne({ _id: variant.sku })).toMatchObject({ available: before!.available, held: before!.held });
+});
+
 async function deliver(request: APIRequestContext, type: string, id: string) {
   const data = JSON.stringify({ livemode: false, type, data: { object: { id } } });
   const time = Math.floor(Date.now() / 1000);
@@ -68,6 +94,8 @@ for (const [title, number] of [
     await page.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(crypto.randomUUID());
+    await page.locator("[data-register]").click();
+    await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
     await page.locator("[value=register]").click();
     await expect(page.getByText("Không thu tiền thật")).toBeVisible();
     await page.getByRole("button", { name: "Thanh toán thử" }).click();
