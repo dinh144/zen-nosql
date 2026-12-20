@@ -1,48 +1,88 @@
-"""Build the printable task sheet while the original teacher template is unavailable."""
+"""Fill the teacher's task-sheet template (printed and brought to the exam).
 
+The template and the members file stay outside the repo: the template carries
+another class's sample students, and the members file holds student numbers,
+emails and phone numbers.
+Usage: ZEN_TASK_TEMPLATE=<teacher .docx> ZEN_MEMBERS=<members.json> python build_task_sheet.py
+members.json: [{"mssv": "...", "name": "...", "contact": "email / phone", "share": "50%",
+                "leader": true, "work": ["line", ...]}, ...]
+"""
+
+import json
+from copy import deepcopy
 import os
 from pathlib import Path
 
 from docx import Document
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Cm, Pt
+from docx.oxml.ns import qn
+from docx.text.paragraph import Paragraph
 
 HERE = Path(__file__).resolve().parent
-doc = Document()
-section = doc.sections[0]
-section.page_width, section.page_height = Cm(21), Cm(29.7)
-section.top_margin = section.bottom_margin = Cm(2.1)
-section.left_margin = section.right_margin = Cm(2.3)
-normal = doc.styles["Normal"]
-normal.font.name = "Times New Roman"
-normal.font.size = Pt(12)
-normal.paragraph_format.space_after = Pt(8)
+TOPIC = "Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)"
 
-title = doc.add_heading("BÁO CÁO BÀI TẬP LỚN HỌC PHẦN NOSQL", 0)
-title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-doc.add_paragraph("Phân công nhiệm vụ · Nhóm 14 · Lớp 126CPQH02").alignment = WD_ALIGN_PARAGRAPH.CENTER
-doc.add_paragraph("Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)")
-doc.add_heading("Thành viên và tỷ lệ đóng góp", level=1)
-table = doc.add_table(rows=0, cols=3)
-table.style = "Table Grid"
-for values in (("MSSV", "Họ tên", "Tỷ lệ đóng góp"), ("………………", "Nguyễn Hữu Định", "50%"), ("………………", "Nguyễn Minh Tuệ", "50%")):
-    for cell, value in zip(table.add_row().cells, values):
-        cell.text = value
 
-doc.add_heading("Phân công theo nhóm công việc", level=1)
-table = doc.add_table(rows=0, cols=4)
-table.style = "Table Grid"
-for values in (
-    ("Nhóm công việc", "Nguyễn Hữu Định", "Nguyễn Minh Tuệ", "Phạm vi"),
-    ("Studio", "50%", "50%", "Ảnh, nhãn, ghim và ngân sách"),
-    ("Danh mục", "50%", "50%", "Chỉ mục tìm kiếm và hỏi đáp"),
-    ("Hạ tầng và kiểm thử", "50%", "50%", "Replica set, schema và kiểm thử"),
-    ("Giỏ hàng và đơn", "50%", "50%", "Giữ hàng và thanh toán thử"),
-    ("Người bán", "50%", "50%", "Danh mục, tồn kho, dòng bán"),
-    ("Quản trị", "50%", "50%", "Đơn, doanh thu, chi phí AI"),
-):
-    for cell, value in zip(table.add_row().cells, values):
-        cell.text = value
+def set_text(paragraph, text):
+    # Hyperlinked runs (the sample emails) are not in paragraph.runs, so clear the XML directly.
+    first = paragraph._p.find(".//" + qn("w:r"))
+    style = deepcopy(first.find(qn("w:rPr"))) if first is not None and first.find(qn("w:rPr")) is not None else None
+    for child in list(paragraph._p):
+        if child.tag in (qn("w:r"), qn("w:hyperlink")):
+            paragraph._p.remove(child)
+    run = paragraph.add_run(text)
+    if style is not None:
+        run._r.insert(0, style)
 
-doc.add_paragraph("Chữ ký sinh viên: …………………………")
-doc.save(Path(os.environ.get("ZEN_REPORT_OUT", HERE)) / "phan-cong-nhiem-vu.docx")
+
+def set_cell(cell, lines):
+    """Rewrite a cell; lines starting with '- ' reuse the template's bulleted paragraph, others its plain one."""
+    paragraphs = cell.paragraphs
+    bullet = next((x._p for x in paragraphs if x._p.find(".//" + qn("w:numPr")) is not None), None)
+    plain = next((x._p for x in paragraphs if x._p.find(".//" + qn("w:numPr")) is None), paragraphs[0]._p)
+    anchor = paragraphs[0]._p
+    for line in lines:
+        is_item = line.startswith("- ") and bullet is not None
+        new = deepcopy(bullet if is_item else plain)
+        anchor.addprevious(new)
+        set_text(Paragraph(new, cell), line[2:] if is_item else line)
+    for paragraph in paragraphs:
+        paragraph._p.getparent().remove(paragraph._p)
+
+
+def main():
+    doc = Document(os.environ["ZEN_TASK_TEMPLATE"])
+    members = json.loads(Path(os.environ["ZEN_MEMBERS"]).read_text())
+    p = doc.paragraphs
+    assert p[0].text.startswith("BÁO CÁO BÀI TẬP LỚN") and p[7].text.startswith("BẢNG TỔNG HỢP"), "template changed"
+    set_text(p[1], TOPIC)
+    member_lines = [3, 4, 5]
+    for index, member in zip(member_lines, members, strict=False):
+        set_text(p[index], member["name"] + (" (nhóm trưởng)" if member.get("leader") else "") + f" ({member['share']})")
+    for index in member_lines[len(members):] + [6]:
+        p[index]._p.getparent().remove(p[index]._p)
+    table = doc.tables[0]
+    rows = table.rows[1:]
+    assert len(rows) >= len(members), "template has fewer rows than members"
+    for row, member in zip(rows, members):
+        cells = row.cells
+        set_cell(cells[0], [member["mssv"]])
+        set_cell(cells[1], [member["name"]])
+        set_cell(cells[2], [part.strip() for part in member["contact"].split("/")])
+        set_cell(cells[3], member["work"])
+    for row in rows[len(members):]:
+        row._tr.getparent().remove(row._tr)
+    part = doc.part
+    used = {el.get(qn("r:id")) for el in part.element.iter(qn("w:hyperlink"))}
+    for rid, rel in list(part.rels.items()):
+        if rel.reltype.endswith("/hyperlink") and rid not in used:
+            del part.rels[rid]  # drop the sample students' mailto links
+    doc.core_properties.author = doc.core_properties.last_modified_by = members[0]["name"]
+    out = Path(os.environ.get("ZEN_REPORT_OUT", HERE)) / "phan-cong-nhiem-vu.docx"
+    doc.save(out)
+    text = "\n".join([x.text for x in Document(out).paragraphs] + [c.text for r in Document(out).tables[0].rows for c in r.cells])
+    for sample in ("Vương", "Vinh Huy", "Tấn Bình", "kinh doanh sách", "171250533368", "171250533330", "Dinhvuong98", "Vinhhuy1999"):
+        assert sample not in text, f"template sample left: {sample}"
+    print(out)
+
+
+if __name__ == "__main__":
+    main()
