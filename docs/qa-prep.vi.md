@@ -59,6 +59,6 @@ Theo phụ lục, điền câu hỏi và câu trả lời ngắn theo ba mục s
 ## Đối chiếu khi thầy hỏi bằng chứng
 
 - **Trực tuyến W2, 20/12/2026:** đã đối chiếu câu hỏi chuột, thẻ `G1444`, giỏ và số tiền Stripe; dừng trước nhập thẻ. Chưa xác nhận thanh toán, webhook hoặc ngữ nghĩa trực tuyến. Mã W3 không phải biên bản kiểm tra lại site.
-- **Cục bộ:** benchmark Q1 và kiểm thử fixture trả lời các câu hỏi khác nhau. `pnpm demo:local` là phương án dự phòng; trưởng nhóm kiểm lại các khác biệt trước giờ. Không lấy kết quả giả lập làm bằng chứng về độ chính xác của mô hình, tốc độ AWS hay thanh toán thật.
+- **Cục bộ:** `pnpm demo:local` mở bản dự phòng ở `http://127.0.0.1:4420/`, dùng dữ liệu mẫu `goc_e2e` và mongot trên laptop. Có thể kiểm tra `$rankFusion` bằng véc-tơ đã lưu. Hỏi zen trực tuyến, tìm bằng ảnh mới, Voyage và Stripe không nằm trong phần diễn tập này. Không dùng kết quả giả lập hay số đo Q1 để suy ra độ chính xác của mô hình, tốc độ AWS hoặc thanh toán thật.
 - **Phạm vi đã giao:** khách duyệt danh mục/xem chi tiết/so sánh; ảnh danh mục và chat cần người mua. Người bán xem đơn và sửa tồn của mình, không tạo listing. Lệnh tự do là trong Studio, không phải trong giỏ.
 - **Kịch bản thao tác:** `docs/demo-5min.vi.md` hoặc `docs/demo-10min.vi.md`. Khi chạy Stripe test, chỉ chủ demo tự nhập thẻ test; chuyển hướng thành công không đồng nghĩa đã trả tiền.

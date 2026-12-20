@@ -12,7 +12,7 @@
 | 2 · Người bán `u1` | `/seller/orders?lang=vi`, `/seller/inventory?lang=vi`. Để trang đơn mở từ đầu; kiểm vùng **Cập nhật đơn hàng trực tiếp** và **Đang theo dõi đơn hàng** nếu đã kết nối. |
 | 3 · Quản trị `u0` | `/admin?lang=vi`, `/admin?lang=vi#mongodb-evidence`. Để tab báo cáo mở từ đầu nếu muốn cho thấy luồng đơn mới. |
 
-Chuẩn bị ảnh/video W2 đã loại dữ liệu riêng và bản cục bộ trước giờ. `pnpm demo:local` chạy từ gốc repo; dùng địa chỉ lệnh báo, không đưa các phiên AWS sang cục bộ. Trưởng nhóm sẽ kiểm tra khác biệt về cổng, tài khoản, dữ liệu, tính năng và Stripe. Dữ liệu và dịch vụ giả lập ở bản cục bộ không xác nhận độ liên quan, xếp hạng hay thanh toán trên AWS.
+Chuẩn bị ảnh/video đã loại dữ liệu riêng. Trước giờ, bật MongoDB và mongot cục bộ, kiểm tra dữ liệu mẫu trong `goc_e2e` và `.env` trỏ về máy này. Từ gốc repo chạy `pnpm demo:local`. Lệnh chờ khóa, kiểm tra dữ liệu rồi biên dịch; đợi `Ready` và mở `http://127.0.0.1:4420/` trong ba hồ sơ riêng. Không dùng lại phiên AWS. Đăng ký người mua thử hoặc dùng tài khoản cục bộ; đăng nhập người bán và quản trị bằng mật khẩu mẫu riêng đã chuẩn bị. Nhấn `Ctrl+C` để dừng, không xóa dữ liệu.
 
 ## Điều khiển đồng hồ
 
@@ -36,5 +36,5 @@ Chuẩn bị ảnh/video W2 đã loại dữ liệu riêng và bản cục bộ 
 
 - Không bấm **Hủy giữ hàng**, **Mở lại Stripe**, lưu tồn kho hoặc **Thử giữ đồng thời** trên site trong kịch bản này. Nếu được hỏi về hoàn tác và tranh chấp, dùng ảnh W2 `20-admin-mongodb-evidence.png`, `27-admin-last-unit-race.png` hoặc minh họa trên bản cục bộ đã diễn tập, không thử lặp trên site.
 - Ảnh W2 sẵn để chuyển theo đoạn: `11-studio-upload-progress.png`, `13-studio-matched.png`, `25-studio-second-lamp-preview.png`, `06-image-item-all.png`, `05-chat-answer-1.png`, `08-stripe-amount-only.png`, `09-order-after-checkout.png`, `18-seller-orders-next.png`, `19-admin-report-today.png`, `21-admin-ranking-comparison.png`. Gọi đúng là bằng chứng trực tuyến W2, không giả là thao tác vừa chạy.
-- Mất mạng/site hoặc cả ba vai lỗi: chuyển `pnpm demo:local` nếu đã mở sẵn; nếu chưa, chiếu ảnh/video theo thứ tự trên. Không mất thời gian chữa tài khoản hay tạo thêm đơn trước lớp.
+- Mất mạng/site hoặc cả ba vai lỗi: nếu đã mở bản cục bộ, cho xem `/catalogue?category=mouse`, `/seller/inventory`, `/seller/orders`, rồi vào `/admin` bấm **Chạy kiểm tra** để thấy `$rankFusion` với véc-tơ đã lưu của G4. Không dùng bản này để chứng minh Hỏi zen trực tuyến, tìm bằng ảnh mới, Voyage hay thanh toán Stripe; chiếu bản ghi cho các bước đó. Nếu chưa mở sẵn, dùng ngay ảnh/video.
 - Nhãn được đối chiếu mã `310a5eb`; mốc trực tuyến là W2 ngày 20/12/2026, kiểm tra lại W3 chưa có trong bộ bằng chứng này. Không khẳng định số hạng/điểm `semantic` từ nhãn “kết hợp”, dấu gạch hay chỉ mục sẵn sàng. Không trình diễn tìm kiếm nhiều chế độ cho khách, tạo listing của seller hoặc lệnh tự do trong giỏ; đó chưa phải tính năng đã giao.
