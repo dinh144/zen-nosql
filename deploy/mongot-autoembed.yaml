@@ -17,6 +17,7 @@ server:
     tls:
       mode: disabled
 embedding:
+  isAutoEmbeddingViewWriter: true
   queryKeyFile: /run/search/voyage-query
   indexingKeyFile: /run/search/voyage-index
   providerEndpoint: https://api.voyageai.com/v1/embeddings
