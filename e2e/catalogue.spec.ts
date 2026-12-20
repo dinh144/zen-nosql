@@ -82,6 +82,7 @@ test("assistant sign-in on direct Studio load updates Studio account and cart", 
   await page.getByRole("button", { name: "Ask zen", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Sign in" }).click();
   const login = page.locator("dialog[open]");
+  await expect(page.locator('[data-slot="sheet-content"]')).toHaveCSS("opacity", "1");
   await expect(login.locator("form")).toHaveCSS("display", "grid");
   for (const name of ["Close", "Create account"]) {
     expect((await login.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
