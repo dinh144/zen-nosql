@@ -27,7 +27,7 @@ test.each([false, true])("the Haiku preload makes no outbound provider calls (ca
       await assert.rejects(vertex, /Outbound HTTP blocked/);
     }
     const vision = await fetch("https://api.anthropic.com/v1/messages", {
-      body: JSON.stringify({ output_config: { format: { schema: { properties: { slots: {} } } } } }),
+      body: JSON.stringify({ model: "claude-sonnet-5-5", output_config: { format: { schema: { properties: { slots: {} } } } } }),
     });
     assert.equal(vision.status, 200);
     await assert.rejects(fetch("https://api.anthropic.com/v1/messages", {

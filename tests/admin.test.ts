@@ -21,8 +21,8 @@ test("Vietnam midnight window separates held amounts from paid sales and AI call
     })));
     await usage.insertOne({ _id: id, buyer: id, model: "test", operation: "photo", input: 1, output: 2, costUSD: 0.01, created: start });
     const report = await adminReport(now);
-    expect(report.days[0]).toEqual({ date: "2000-02-01", count: 1, held: 0, amount: 40, reserved: 0 });
-    expect(report.days[6]).toEqual({ date: "2000-02-07", count: 1, held: 1, amount: 40, reserved: 200 });
+    expect(report.days[0]).toEqual({ date: "2000-02-01", count: 1, held: 0, amount: 40, reserved: 0, movingAverage: 2 / 7, cumulative: 1 });
+    expect(report.days[6]).toEqual({ date: "2000-02-07", count: 1, held: 1, amount: 40, reserved: 200, movingAverage: 2 / 7, cumulative: 2 });
     expect(report.top).toHaveLength(1);
     expect(report.top[0].count).toBe(8);
     expect(report.shops[0].amount).toBe(80);

@@ -45,7 +45,7 @@ test("empty weeks still contain seven zero-filled Vietnam calendar dates", async
 
 test("rolling and cumulative counts respect lookback, local midnight, and Stripe filtering", async () => {
   const fixture = (time: string, state: Order["state"] = "paid", stripeTest = false): Order => ({
-    _id: `report-${time}`, buyer: "report-buyer", created: new Date(`2000-${time}+07:00`), state, stripeTest, total: 10,
+    _id: `report-${time}`, buyer: "report-buyer", created: new Date(`2004-${time}+07:00`), state, stripeTest, total: 10,
     lines: [{ sku: "report-sku", name: "Report fixture", price: 10, qty: 1, category: "desk", seller: "U1", image: "/desk.webp" }],
   });
   const rows = [
@@ -56,14 +56,14 @@ test("rolling and cumulative counts respect lookback, local midnight, and Stripe
   ];
   try {
     await orders.insertMany(rows);
-    const now = new Date("2000-03-01T12:00:00+07:00");
-    const filtered = await adminReport(now, "2000-03-01", true);
+    const now = new Date("2004-03-01T12:00:00+07:00");
+    const filtered = await adminReport(now, "2004-03-01", true);
     expect(filtered.days.map(day => day.count)).toEqual([1, 0, 0, 0, 0, 0, 1]);
     expect(filtered.days.map(day => day.movingAverage)).toEqual([3, 2, 2, 2, 2, 2, 2].map(count => count / 7));
     expect(filtered.days.map(day => day.cumulative)).toEqual([1, 1, 1, 1, 1, 1, 2]);
     expect(filtered.days[1]).toMatchObject({ held: 1, amount: 0, reserved: 10 });
     expect(filtered.tests).toMatchObject({ count: 1, amount: 10 });
-    const included = await adminReport(now, "2000-03-01");
+    const included = await adminReport(now, "2004-03-01");
     expect(included.days[2]).toMatchObject({ count: 1, amount: 10, movingAverage: 3 / 7, cumulative: 2 });
     expect(included.days.at(-1)).toMatchObject({ movingAverage: 3 / 7, cumulative: 3 });
   } finally {
