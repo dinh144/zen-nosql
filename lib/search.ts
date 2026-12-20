@@ -13,22 +13,27 @@ type RankingOptions = {
   extraBranches?: Partial<Record<ExtraBranch, Document[]>>;
 };
 
-let semanticReadiness: { expires: number; ready: Promise<boolean> } | undefined;
+export type SemanticIndexStatus = "not-configured" | "not-ready" | "unavailable" | "ready";
+let semanticReadiness: { expires: number; status: Promise<SemanticIndexStatus> } | undefined;
 
-async function semanticBranch({ category, attributes }: Slot) {
+export async function semanticIndexStatus(): Promise<SemanticIndexStatus> {
+  if (process.env.ZEN_AUTOEMBED !== "1") return "not-configured";
   const now = Date.now();
   if (!semanticReadiness || now >= semanticReadiness.expires) {
-    const ready = (async () => {
+    const status = (async (): Promise<SemanticIndexStatus> => {
       try {
         const index: Document | null = await products.listSearchIndexes(semanticIndex.name, { timeoutMS: 1000 }).next();
-        return index?.status === "READY" && index.queryable === true;
+        return index?.status === "READY" && index.queryable === true ? "ready" : "not-ready";
       } catch {
-        return false;
+        return "unavailable";
       }
     })();
-    semanticReadiness = { expires: now + 60_000, ready };
+    semanticReadiness = { expires: now + 60_000, status };
   }
-  if (!(await semanticReadiness.ready)) return;
+  return semanticReadiness.status;
+}
+
+export function semanticBranch({ category, attributes }: Slot) {
   return [{ $vectorSearch: {
     index: semanticIndex.name, path: "description", model: semanticModel,
     query: { text: attributes + " " + labels[category][1] }, filter: { category }, numCandidates: 400, limit: 40,
@@ -97,12 +102,23 @@ export function productEvidence(product: Product): OfferEvidence {
   return { finish: product.attributes?.finish, feature, featureValue: product.attributes?.[feature] };
 }
 
-export type FusionDetails = { details?: { inputPipelineName: string; rank?: unknown; inputPipelineRawScore?: unknown }[] };
+export type FusionDetails = { details?: { inputPipelineName: string; rank?: unknown; value?: unknown; inputPipelineRawScore?: unknown; details?: unknown }[] };
+
+const finite = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : undefined;
 
 export function branchEvidence(details: FusionDetails | undefined, branch: string) {
   const detail = details?.details?.find(detail => detail.inputPipelineName === branch);
-  const finite = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : undefined;
   return { rank: finite(detail?.rank), score: finite(detail?.inputPipelineRawScore) };
+}
+
+export function semanticEvidence(details: FusionDetails | undefined, fusion: "rank" | "score") {
+  const detail = details?.details?.find(detail => detail.inputPipelineName === "semantic");
+  if (fusion === "score") {
+    const score = finite(detail?.inputPipelineRawScore);
+    return { rank: null, score: score === 0 && !Array.isArray(detail?.details) ? null : score ?? null };
+  }
+  const rank = finite(detail?.rank);
+  return rank !== undefined && rank > 0 ? { rank, score: finite(detail?.value) ?? null } : { rank: null, score: null };
 }
 
 type SearchRow = Product & {
@@ -233,7 +249,6 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
 }) {
   const token = await (options?.token ?? adc().catch(() => null));
   const setEdit = options?.finishes !== undefined;
-  const autoEmbed = process.env.ZEN_AUTOEMBED === "1";
   let hybrid = slots.length > 0;
   const groups = await Promise.all(
     slots.map(async (slot, index) => {
@@ -272,7 +287,7 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
         .toArray();
       const [rows, cheap, exact] = await Promise.all([
         (async (): Promise<SearchRow[]> => {
-          const semantic = autoEmbed ? await semanticBranch(slot) : undefined;
+          const semantic = await semanticIndexStatus() === "ready" ? semanticBranch(slot) : undefined;
           const cropBranch = crop ? [{ $vectorSearch: {
             index: "multimodal", path: "embedding2", queryVector: crop, filter: { category: slot.category },
             limit: 40, ...(setEdit ? { exact: true } : { numCandidates: 400 }),

@@ -170,7 +170,7 @@ test.each([
   }
 });
 
-test("admin evidence exposes only counters and ranks from the live query", async () => {
+test("admin evidence exposes search metadata and counters without seller identifiers", async () => {
   const result = await mongoEvidence();
   expect(result.sourceSku).toBe("G4");
   expect(result.plan?.index).toBe("lines.seller_1_created_-1");
@@ -184,6 +184,7 @@ test("admin evidence exposes only counters and ranks from the live query", async
   if (result.retrieval) {
     expect(result.retrieval.winningSku).toBe(result.sku);
     if (!result.retrieval.hybrid) expect(result.retrieval.visual).toBeNull();
+    if (result.index === "not-configured") expect(result.retrieval).toMatchObject({ semantic: null, semanticScore: null });
   }
 });
 

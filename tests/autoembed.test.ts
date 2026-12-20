@@ -3,24 +3,35 @@ import type { Document } from "mongodb";
 import type { Slot } from "../lib/model.ts";
 
 const { aggregate, createIndex, listIndexes, list, next, embed } = vi.hoisted(() => ({
-  aggregate: vi.fn<(pipeline: Document[]) => { toArray(): Promise<Document[]> }>(),
+  aggregate: vi.fn<(pipeline: Document[]) => { toArray(): Promise<Document[]>; next?(): Promise<Document | null> }>(),
   createIndex: vi.fn(), listIndexes: vi.fn(), list: vi.fn(), next: vi.fn(), embed: vi.fn(),
 }));
 
 vi.mock("../lib/db.ts", () => ({
   products: {
     aggregate, listSearchIndexes: listIndexes, createSearchIndex: createIndex,
+    findOne: async () => ({ ...slot, attributes: { finish: "white", shape: "dome" }, category: "lamp", embedding2: [1] }),
     find: () => ({ sort: () => ({ limit: () => ({ toArray: async () => [] }) }) }),
   },
   inventory: { find: () => ({ toArray: async () => [] }) },
+  client: { withSession: async () => { throw Error("No stock fixture"); } },
   noVectors: { embedding: 0, embedding2: 0 },
 }));
 vi.mock("../lib/embed.ts", () => ({ adc: async () => "fixture", embed }));
+vi.mock("../lib/seller-orders.ts", () => ({ sellerOrders: vi.fn(), sellerOrderPage: vi.fn(), sellerOrderCursor: vi.fn() }));
 
 const slot: Slot = { category: "mouse", attributes: "graphite claw grip", box: [0, 0, 1, 1], uncertain: false };
 const row = (name: string) => ({ ...slot, images: [], variants: [], details: { details: [{ inputPipelineName: name, rank: 1 }] } });
-const results = (...rows: Document[]) => ({ toArray: async () => rows });
+const results = (...rows: Document[]) => ({ toArray: async () => rows, next: async () => rows[0] ?? null });
 const ready = { name: "semantic", status: "READY", queryable: true };
+
+const adminHit = (_id: string, ...details: Document[]) => ({ _id, sku: _id, name: "Fixture mouse", details: { details } });
+const adminRank = (inputPipelineName: string, rank: number | "NA", value?: number) => ({
+  inputPipelineName, rank, ...(rank !== "NA" && { value, weight: 1, details: [] }),
+});
+const adminScore = (inputPipelineName: string, inputPipelineRawScore: number, value: number, matched = true) => ({
+  inputPipelineName, inputPipelineRawScore, value, weight: 1, ...(matched && { details: [] }),
+});
 
 beforeEach(() => {
   vi.resetModules();
@@ -36,6 +47,86 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+test.each(["not-configured", "not-ready", "unavailable"] as const)("admin uses exactly two branches when semantic is %s", async index => {
+  if (index === "not-configured") vi.stubEnv("ZEN_AUTOEMBED", "0");
+  if (index === "not-ready") next.mockResolvedValue({ ...ready, queryable: false });
+  if (index === "unavailable") next.mockRejectedValue(Error("fixture listSearchIndexes denied"));
+  aggregate.mockImplementation(pipeline => pipeline[0].$scoreFusion
+    ? results(adminHit("P1", adminScore("visual", 0.75, 0.9))) : results(adminHit("P1", adminRank("visual", 2))));
+  const { compareSearch, mongoEvidence } = await import("../lib/evidence.ts");
+  expect(await compareSearch("admin")).toMatchObject({ index, rankSemantic: "not-run", scoreSemantic: "not-run", fallback: false });
+  expect(await mongoEvidence()).toMatchObject({ index, semantic: "not-run", retrieval: { semantic: null, semanticScore: null } });
+  expect(listIndexes).toHaveBeenCalledTimes(index === "not-configured" ? 0 : 1);
+  const fusions = aggregate.mock.calls.flatMap(([pipeline]) => [pipeline[0].$rankFusion ?? pipeline[0].$scoreFusion].filter(Boolean));
+  expect(fusions).toHaveLength(3);
+  for (const fusion of fusions) {
+    expect(Object.keys(fusion.input.pipelines)).toEqual(["words", "visual"]);
+    expect(fusion.combination.weights).toEqual({ words: 1, visual: 1 });
+  }
+});
+
+test("admin reads native semantic ranks and raw scores, not normalized scores or missing-branch zeros", async () => {
+  aggregate.mockImplementation(pipeline => {
+    const stage = pipeline[0];
+    if (stage.$rankFusion) return results(
+      adminHit("P1", adminRank("words", 1), adminRank("visual", 3), adminRank("semantic", 5, 0.875)),
+      adminHit("P2", adminRank("words", 2), adminRank("semantic", "NA")),
+    );
+    if (stage.$scoreFusion) return results(
+      adminHit("P3", adminScore("semantic", 0.875, 0.5)),
+      adminHit("P4", adminScore("semantic", 0, 0)),
+      adminHit("P2", adminScore("semantic", 0, 0, false)),
+    );
+    return results(adminHit("P2"));
+  });
+  const { compareSearch, mongoEvidence } = await import("../lib/evidence.ts");
+  expect(await compareSearch("admin")).toMatchObject({ index: "ready", rankSemantic: "contributed", scoreSemantic: "contributed",
+    hybrid: [{ sku: "P1", semantic: 5, semanticScore: 0.875 }, { sku: "P2", semantic: null, semanticScore: null }],
+    scoreFusion: [{ sku: "P3", semantic: null, semanticScore: 0.875 }, { sku: "P4", semanticScore: 0 }, { sku: "P2", semanticScore: null }],
+  });
+  expect(await mongoEvidence()).toMatchObject({ index: "ready", semantic: "contributed",
+    retrieval: { winningSku: "P1", semantic: 5, semanticScore: 0.875 } });
+  expect(embed).toHaveBeenCalledExactlyOnceWith("graphite claw grip Mouse", "fixture", "RETRIEVAL_QUERY", "admin", "comparison");
+  const fusions = aggregate.mock.calls.flatMap(([pipeline]) => [pipeline[0].$rankFusion ?? pipeline[0].$scoreFusion].filter(Boolean));
+  expect(fusions).toHaveLength(3);
+  for (const [index, fusion] of fusions.entries()) {
+    expect(Object.keys(fusion.input.pipelines)).toEqual(["words", "visual", "semantic"]);
+    expect(fusion.combination.weights).toEqual({ words: 1, visual: 1, semantic: 1 });
+    const stage = fusion.input.pipelines.semantic[0];
+    expect(stage).toMatchObject({ $vectorSearch: { index: "semantic", model: "voyage-4-lite", path: "description",
+      query: { text: expect.stringMatching(index === 2 ? / Lamp$/ : /^graphite claw grip Mouse$/) },
+      filter: { category: index === 2 ? "lamp" : "mouse" } } });
+  }
+});
+
+test("admin distinguishes semantic failure from no contribution and preserves required fusion", async () => {
+  aggregate.mockImplementation(pipeline => {
+    const stage = pipeline[0];
+    if (stage.$rankFusion?.input.pipelines.semantic) throw Error("fixture semantic query failure");
+    if (stage.$rankFusion) return results(adminHit("P1", adminRank("words", 1), adminRank("visual", 2)));
+    if (stage.$scoreFusion) return results(adminHit("P2", adminScore("visual", 0.75, 0.9), adminScore("semantic", 0, 0, false)));
+    return results(adminHit("P2"));
+  });
+  const { compareSearch, mongoEvidence } = await import("../lib/evidence.ts");
+  expect(await compareSearch("admin")).toMatchObject({ index: "ready", rankSemantic: "fallback", scoreSemantic: "no-contribution",
+    fallback: false, hybrid: [{ sku: "P1", visual: 2, semantic: null }], scoreFusion: [{ sku: "P2", semanticScore: null }] });
+  expect(await mongoEvidence()).toMatchObject({ index: "ready", semantic: "fallback",
+    retrieval: { winningSku: "P1", hybrid: true, visual: 2, semantic: null, semanticScore: null } });
+  expect(aggregate.mock.calls.filter(([pipeline]) => pipeline[0].$rankFusion).map(([pipeline]) =>
+    Object.keys(pipeline[0].$rankFusion.input.pipelines))).toEqual([
+    ["words", "visual", "semantic"], ["words", "visual"], ["words", "visual", "semantic"], ["words", "visual"],
+  ]);
+});
+
+test("admin reports a ready semantic index without attempting fusion when Vertex is unavailable", async () => {
+  embed.mockRejectedValue(Error("fixture Vertex failure"));
+  aggregate.mockReturnValue(results(adminHit("P1")));
+  const { compareSearch } = await import("../lib/evidence.ts");
+  expect(await compareSearch("admin")).toMatchObject({ index: "ready", rankSemantic: "not-run", scoreSemantic: "not-run",
+    fallback: true, hybrid: null, scoreFusion: null, keywords: [{ sku: "P1", words: 1 }] });
+  expect(aggregate).toHaveBeenCalledOnce();
 });
 
 test.each(["0", undefined])("disabled (%s) neither installs the index nor probes it", async flag => {

@@ -13,6 +13,10 @@ test.afterAll(() => client.close());
 
 async function expectComparison(page: Page, en: boolean) {
   const rankings = page.locator(".market-rankings");
+  if (process.env.ZEN_AUTOEMBED !== "1") {
+    await expect(page.locator(".market-proof")).toContainText(en ? "Semantic index · not configured" : "Chỉ mục ngữ nghĩa · chưa cấu hình");
+    await expect(rankings).not.toContainText(en ? "Raw semantic score" : "Điểm gốc ngữ nghĩa");
+  }
   await expect(rankings.getByRole("heading")).toHaveText([en ? "Keyword only" : "Chỉ từ khóa", "$rankFusion", "$scoreFusion"]);
   if (process.env.ZEN_E2E_FIXTURE_HAIKU === "1" && !process.env.BASELINE_VECTOR) {
     await expect(rankings.locator("li")).toHaveCount(3);
@@ -21,6 +25,9 @@ async function expectComparison(page: Page, en: boolean) {
   } else {
     await expect(rankings.locator("li")).toHaveCount(9, { timeout: 30000 });
     await expect(rankings).toContainText(en ? /Raw scores:.*Vector \d+/ : /Điểm gốc:.*Véc-tơ \d+/);
+    if (process.env.ZEN_AUTOEMBED !== "1") {
+      await expect(rankings.getByText(en ? "Weights · Keyword 1 · Vertex 1" : "Trọng số · Từ khóa 1 · Vertex 1", { exact: true })).toHaveCount(2);
+    }
   }
 }
 
@@ -89,6 +96,9 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await expect(rotating).toHaveCSS("transform", /^matrix/);
     await expect(page.locator(".market-readout")).toContainText("Source SKU · G4");
     await expect(page.locator(".market-readout")).toContainText("Winning SKU");
+    if (process.env.ZEN_AUTOEMBED !== "1") {
+      await expect(page.locator(".market-readout")).toContainText("Semantic index · not configured");
+    }
     await expect(page.getByRole("heading", { name: "Recent shop orders · explain" })).toBeVisible();
     const cursor = page.locator(".market-cursor-plan");
     await expect(cursor).toContainText("lines.seller_1_created_-1__id_-1");

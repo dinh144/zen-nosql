@@ -10,6 +10,8 @@ import { useReducedMotion } from "motion/react";
 import { Database, RefreshCw } from "lucide-react";
 import { compare, inspect, race } from "./actions";
 import { categories, labels, type Category } from "../../lib/model";
+import type { SemanticIndexStatus } from "../../lib/search";
+import type { SemanticRun } from "../../lib/evidence";
 import { localTime } from "../order-states";
 
 export default function Evidence({ en }: { en: boolean }) {
@@ -22,6 +24,21 @@ export default function Evidence({ en }: { en: boolean }) {
   const pendingIcon = reduceMotion ? <RefreshCw size={16} aria-hidden="true" />
     : <AnimatedRefresh size={16} aria-hidden="true" animate animation="rotate" />;
   const t = (vi: string, english: string) => en ? english : vi;
+  const indexLabel = (index: SemanticIndexStatus) => ({
+    "not-configured": t("chưa cấu hình", "not configured"),
+    "not-ready": t("chưa sẵn sàng để truy vấn", "not ready for queries"),
+    unavailable: t("không xác minh được trạng thái", "readiness could not be verified"),
+    ready: t("sẵn sàng để truy vấn", "ready for queries"),
+  })[index];
+  const semanticLabel = (state: SemanticRun) => ({
+    "not-run": t("Không chạy nhánh ngữ nghĩa.", "The semantic branch did not run."),
+    fallback: t("Không dùng được kết quả ngữ nghĩa; đã thử lại không có nhánh này.", "Semantic results were unavailable; retried without this branch."),
+    contributed: t("Nhánh ngữ nghĩa có đóng góp vào kết quả hiển thị.", "The semantic branch contributed to the displayed results."),
+    "no-contribution": t("Đã chạy nhánh ngữ nghĩa, nhưng không thấy đóng góp vào kết quả hiển thị.", "The semantic branch ran, but no contribution was reported for the displayed results."),
+  })[state];
+  const weights = (state: SemanticRun) => t("Trọng số", "Weights") + ` · ${t("Từ khóa", "Keyword")} 1 · Vertex 1`
+    + (state === "contributed" || state === "no-contribution" ? ` · ${t("Ngữ nghĩa", "Semantic")} 1` : "");
+  const indexStatus = (index: SemanticIndexStatus) => <p>{t("Chỉ mục ngữ nghĩa", "Semantic index")} · {indexLabel(index)}</p>;
   const [result, run, pending] = useActionState(inspect, undefined);
   const [comparison, search, searching] = useActionState(compare, undefined);
   const [stock, compete, racing] = useActionState(race, undefined);
@@ -48,6 +65,8 @@ export default function Evidence({ en }: { en: boolean }) {
         <div className="market-readout">
           <div>
             <h3>{t("Tìm sản phẩm", "Product search")} · {result.sku}</h3>
+            {indexStatus(result.index)}
+            {result.index === "ready" && <p>{semanticLabel(result.semantic)}</p>}
             {result.retrieval ? <>
               <p>{t("Mã nguồn", "Source SKU")} · {result.sourceSku}</p>
               <p>{t("Mã đứng đầu", "Winning SKU")} · {result.retrieval.winningSku}</p>
@@ -57,6 +76,9 @@ export default function Evidence({ en }: { en: boolean }) {
               <strong>{result.retrieval.hybrid ? "$rankFusion" : t("Chỉ từ khóa", "Keyword only")}</strong>
               <p>{t("Hạng từ khóa", "Keyword rank")} · {result.retrieval.words ?? "—"}</p>
               <p>{t("Hạng véc-tơ", "Vector rank")} · {result.retrieval.visual ?? "—"}</p>
+              {result.retrieval.hybrid && <p>{weights(result.semantic)}</p>}
+              {result.semantic === "contributed" && <p>{t("Hạng ngữ nghĩa", "Semantic rank")} · {number(result.retrieval.semantic)}<br />
+                {t("Điểm gốc ngữ nghĩa", "Raw semantic score")} · {score(result.retrieval.semanticScore)}</p>}
               {!result.retrieval.hybrid && <p>{t("Dùng tìm kiếm từ khóa thay cho tìm kiếm kết hợp.", "Fallback to keyword search.")}</p>}
             </> : <p>{t("Không có kết quả. Dùng G4 để thử kho.", "No result. Using G4 for the stock test.")}</p>}
           </div>
@@ -114,8 +136,8 @@ export default function Evidence({ en }: { en: boolean }) {
       <div className="market-row market-compare">
         <div>
           <h3>{t("So sánh thứ hạng", "Compare rankings")}</h3>
-          <p>{t("Hai cách kết hợp dùng chung véc-tơ mới do Vertex tạo từ nhãn tìm kiếm. Từ khóa và véc-tơ có trọng số bằng nhau. $scoreFusion chuẩn hóa điểm về khoảng 0–1.",
-            "Both fusion methods share one fresh Vertex vector from the search label. Keyword and vector results have equal weight. $scoreFusion scales scores to 0–1.")}</p>
+          <p>{t("Hai cách kết hợp dùng chung véc-tơ mới do Vertex tạo từ nhãn tìm kiếm. Khi chỉ mục ngữ nghĩa sẵn sàng, hệ thống thử thêm nhánh ngữ nghĩa. $scoreFusion chuẩn hóa điểm về khoảng 0–1.",
+            "Both fusion methods share one fresh Vertex vector from the search label. When the semantic index is ready, the system tries adding the semantic branch. $scoreFusion scales scores to 0–1.")}</p>
         </div>
       </div>
       <ValidatedForm kind="comparison" lang={en ? "en" : "vi"} action={search} className="market-search" pending={searching}>
@@ -149,14 +171,20 @@ export default function Evidence({ en }: { en: boolean }) {
         {comparison === null && <p>{fallback}</p>}
         {comparison && !searching && <>
           <p>“{comparison.query}” · {localTime(comparison.observedAt, en)}</p>
+          {indexStatus(comparison.index)}
           {comparison.fallback && <p>{comparison.keywords?.length
             ? t("Không có kết quả kết hợp. Dùng kết quả từ khóa.", "Fusion fallback. Using keyword results.")
             : t("Chưa nhận được kết quả từ khóa hoặc kết hợp.", "No keyword or fusion results were returned.")}</p>}
           <div className="market-rankings">
             {(["keywords", "hybrid", "scoreFusion"] as const).map(method => {
               const hits = comparison[method];
+              const semantic = method === "hybrid" ? comparison.rankSemantic : comparison.scoreSemantic;
               return <div key={method}>
                 <h4>{method === "keywords" ? t("Chỉ từ khóa", "Keyword only") : method === "hybrid" ? "$rankFusion" : "$scoreFusion"}</h4>
+                {method !== "keywords" && <>
+                  {hits?.length ? <p>{weights(semantic)}</p> : null}
+                  {comparison.index === "ready" && <p>{semanticLabel(semantic)}</p>}
+                </>}
                 {!hits ? <p>{method === "keywords" ? fallback : t("Chưa tạo được véc-tơ hoặc chưa chạy được tìm kiếm kết hợp.",
                   "Could not create the vector or combine the search results.")}</p>
                   : !hits.length ? <p>{t("Không có kết quả", "No results")}</p>
@@ -164,6 +192,10 @@ export default function Evidence({ en }: { en: boolean }) {
                     <b>{hit.sku}</b> · {hit.name}
                     {method === "hybrid" && <small>{t("Từ khóa", "Keyword")} {hit.words ?? "—"} · {t("Véc-tơ", "Vector")} {hit.visual ?? "—"}</small>}
                     {method === "scoreFusion" && <small>{t("Điểm gốc", "Raw scores")}: {t("Từ khóa", "Keyword")} {score(hit.wordsScore)} · {t("Véc-tơ", "Vector")} {score(hit.visualScore)}</small>}
+                    {(semantic === "contributed" || semantic === "no-contribution") && method !== "keywords" && <small>
+                      {method === "hybrid" && <>{t("Hạng ngữ nghĩa", "Semantic rank")} {number(hit.semantic)} · </>}
+                      {t("Điểm gốc ngữ nghĩa", "Raw semantic score")} {score(hit.semanticScore)}
+                    </small>}
                   </li>)}</ol>}
               </div>;
             })}

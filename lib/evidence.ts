@@ -1,7 +1,7 @@
 import { client, inventory, products } from "./db.ts";
 import { Conflict, holdUnits } from "./checkout.ts";
 import { sellerOrderCursor, sellerOrderPage, sellerOrders } from "./seller-orders.ts";
-import { branchEvidence, ranking, type FusionDetails } from "./search.ts";
+import { branchEvidence, ranking, semanticBranch, semanticEvidence, semanticIndexStatus, type FusionDetails } from "./search.ts";
 import { adc, embed } from "./embed.ts";
 import { features, labels, type Category, type Slot } from "./model.ts";
 
@@ -45,12 +45,29 @@ export async function previewHold(sku: string) {
 }
 
 type Hit = { sku: string; details?: FusionDetails };
+export type SemanticRun = "not-run" | "fallback" | "contributed" | "no-contribution";
+
+async function tryFusion<HitWithEvidence extends { semantic: number | null; semanticScore: number | null }>(
+  enabled: boolean, run: (withSemantic: boolean) => Promise<HitWithEvidence[] | null>,
+): Promise<{ hits: HitWithEvidence[] | null; semantic: SemanticRun }> {
+  if (enabled) {
+    const hits = await run(true).catch(() => null);
+    if (hits) return { hits, semantic: hits.some(hit => hit.semantic !== null || hit.semanticScore !== null)
+      ? "contributed" : "no-contribution" };
+  }
+  return { hits: await run(false).catch(() => null), semantic: enabled ? "fallback" : "not-run" };
+}
+
+function fusionOptions(slot: Slot, fusion: "rank" | "score", withSemantic: boolean) {
+  return { fusion, weights: { words: 1, visual: 1, ...(withSemantic && { semantic: 1 }) },
+    extraBranches: withSemantic ? { semantic: semanticBranch(slot) } : undefined };
+}
 
 export async function compareSearch(admin: string, attributes = "graphite claw grip", category: Category = "mouse") {
   const slot: Slot = { category, attributes, uncertain: false, box: [0, 0, 1, 1] };
   const query = slot.attributes + " " + labels[slot.category][1];
-  const run = async (vector?: number[], fusion?: "rank" | "score") => {
-    const stages = ranking(slot, vector, !!vector, "sku", { fusion, weights: { words: 1, visual: 1 } });
+  const run = async (vector?: number[], fusion: "rank" | "score" = "rank", withSemantic = false) => {
+    const stages = ranking(slot, vector, !!vector, "sku", fusionOptions(slot, fusion, withSemantic));
     const rows = await products.aggregate<Hit & { name: string }>([
       ...stages,
       { $limit: 3 },
@@ -60,9 +77,14 @@ export async function compareSearch(admin: string, attributes = "graphite claw g
     const hits = rows.map((hit, i) => {
       const words = branchEvidence(hit.details, "words");
       const visual = branchEvidence(hit.details, "visual");
+      const semantic = semanticEvidence(withSemantic ? hit.details : undefined, fusion);
       return { sku: hit.sku, name: hit.name, words: vector ? words.rank ?? null : i + 1,
-        visual: visual.rank ?? null, wordsScore: words.score ?? null, visualScore: visual.score ?? null };
+        visual: visual.rank ?? null, wordsScore: words.score ?? null, visualScore: visual.score ?? null,
+        semantic: semantic.rank, semanticScore: semantic.score };
     });
+    if (!vector) return hits;
+    if (fusion === "rank") return withSemantic || hits.some(hit => hit.visual !== null) ? hits : null;
+    if (withSemantic) return hits;
     if (fusion !== "score" || hits.some(hit => hit.visualScore !== null && hit.visualScore !== 0)) return hits;
     const firstStage = stages[0];
     const visualStage = "$scoreFusion" in firstStage ? firstStage.$scoreFusion?.input.pipelines.visual?.[0] : undefined;
@@ -70,40 +92,52 @@ export async function compareSearch(admin: string, attributes = "graphite claw g
     const visualHits = await products.aggregate([visualStage, { $limit: 1 }, { $project: { _id: 1 } }], { maxTimeMS: 6000 }).toArray();
     return visualHits.length ? hits : null;
   };
-  const vector = adc().then(token => embed(query, token, "RETRIEVAL_QUERY", admin, "comparison")).catch(() => null);
-  const [keywords, fused, scoreFusion] = await Promise.all([
-    run().catch(() => null),
-    vector.then(values => values ? run(values, "rank") : null).catch(() => null),
-    vector.then(values => values ? run(values, "score") : null).catch(() => null),
+  const keywordHits = run().catch(() => null);
+  const [vector, index] = await Promise.all([
+    adc().then(token => embed(query, token, "RETRIEVAL_QUERY", admin, "comparison")).catch(() => null),
+    semanticIndexStatus(),
   ]);
-  const hybrid = fused?.some(hit => hit.visual !== null) ? fused : null;
-  return { query, keywords, hybrid, scoreFusion, fallback: !hybrid && !scoreFusion, observedAt: new Date() };
+  const fuse = (fusion: "rank" | "score") => vector
+    ? tryFusion(index === "ready", enabled => run(vector, fusion, enabled))
+    : { hits: null, semantic: "not-run" as const };
+  const [keywords, rank, score] = await Promise.all([keywordHits, fuse("rank"), fuse("score")]);
+  return { query, keywords, hybrid: rank.hits, scoreFusion: score.hits, fallback: !rank.hits?.length && !score.hits?.length,
+    index, rankSemantic: rank.semantic, scoreSemantic: score.semantic, observedAt: new Date() };
 }
 
 const sourceSku = "G4";
 
 async function retrieveEvidence() {
-  const sample = await products.findOne({ "variants.sku": sourceSku },
-    { projection: { category: 1, attributes: 1, embedding2: 1 } });
-  if (!sample) return null;
+  const [sample, index] = await Promise.all([products.findOne({ "variants.sku": sourceSku },
+    { projection: { category: 1, attributes: 1, embedding2: 1 } }), semanticIndexStatus()]);
+  if (!sample) return { hit: null, index, semantic: "not-run" as const };
   const slot: Slot = {
     category: sample.category, attributes: sample.attributes.finish + " " + sample.attributes[features[sample.category]],
     uncertain: false, box: [0, 0, 1, 1],
   };
   const project = { _id: 0, sku: { $first: "$variants.sku" }, seller: 1 };
+  let semantic: SemanticRun = "not-run";
   if (sample.embedding2) {
-    const hit = await products.aggregate<Hit & { seller: string }>([
-      ...ranking(slot, sample.embedding2, true, "sku"),
-      { $limit: 1 },
-      { $project: { ...project, details: { $meta: "scoreDetails" } } },
-    ], { maxTimeMS: 4000 }).next().catch(() => null);
-    if (hit) return { sku: hit.sku, seller: hit.seller, hybrid: true,
-      words: branchEvidence(hit.details, "words").rank ?? null, visual: branchEvidence(hit.details, "visual").rank ?? null };
+    const fused = await tryFusion(index === "ready", async enabled => {
+      const hit = await products.aggregate<Hit & { seller: string }>([
+        ...ranking(slot, sample.embedding2, true, "sku", fusionOptions(slot, "rank", enabled)),
+        { $limit: 1 },
+        { $project: { ...project, details: { $meta: "scoreDetails" } } },
+      ], { maxTimeMS: 4000 }).next();
+      if (!hit) return [];
+      const detail = semanticEvidence(enabled ? hit.details : undefined, "rank");
+      return [{ sku: hit.sku, seller: hit.seller, hybrid: true,
+        words: branchEvidence(hit.details, "words").rank ?? null, visual: branchEvidence(hit.details, "visual").rank ?? null,
+        semantic: detail.rank, semanticScore: detail.score }];
+    });
+    semantic = fused.semantic;
+    if (fused.hits?.length) return { hit: fused.hits[0], index, semantic };
   }
   const hit = await products.aggregate<Hit & { seller: string }>([
     ...ranking(slot, undefined, false, "sku"), { $limit: 1 }, { $project: project },
   ], { maxTimeMS: 4000 }).next().catch(() => null);
-  return hit && { sku: hit.sku, seller: hit.seller, hybrid: false, words: 1, visual: null };
+  return { hit: hit && { sku: hit.sku, seller: hit.seller, hybrid: false, words: 1, visual: null,
+    semantic: null, semanticScore: null }, index, semantic };
 }
 
 function planDetails(explain: Awaited<ReturnType<ReturnType<typeof sellerOrders>["explain"]>> | null) {
@@ -135,7 +169,7 @@ async function cursorEvidence(seller: string) {
 }
 
 export async function mongoEvidence() {
-  const hit = await retrieveEvidence();
+  const { hit, index, semantic } = await retrieveEvidence();
   const sku = hit?.sku ?? sourceSku;
   const seller = hit?.seller ?? (await products.findOne(
     { "variants.sku": sku }, { projection: { seller: 1 } },
@@ -149,7 +183,9 @@ export async function mongoEvidence() {
   return {
     sourceSku, sku, stock, observedAt: new Date(),
     afterRollback: afterRollback ? { available: afterRollback.available, held: afterRollback.held } : null,
-    retrieval: hit ? { winningSku: hit.sku, hybrid: hit.hybrid, words: hit.words, visual: hit.visual } : null,
+    index, semantic,
+    retrieval: hit ? { winningSku: hit.sku, hybrid: hit.hybrid, words: hit.words, visual: hit.visual,
+      semantic: hit.semantic, semanticScore: hit.semanticScore } : null,
     plan: planDetails(plan),
     cursorPlan: planDetails(cursorPlan),
   };
