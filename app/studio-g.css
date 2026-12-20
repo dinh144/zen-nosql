@@ -813,3 +813,18 @@
     outline-color: Highlight;
   }
 }
+
+.app.studio-g .studio:not(:has(.source)) .intro h1 { font-family: 'Lora Variable', Georgia, serif; font-weight: 540; letter-spacing: -.047em; line-height: 1.04; }
+.app.studio-g .intro button { background: #fbe58f; border-color: transparent; color: #271f09; }
+.app.studio-g .photo .dir-g-marker { box-shadow: 0 0 0 5px #ffffff36, 0 3px 12px #1d150f61; }
+.app.studio-g .board .studio-g-set { padding: 16px; border-radius: 24px; }
+.app.studio-g .board .product { border-radius: 16px; border-color: transparent; }
+.app.studio-g .board .product[data-pinned=true] { border-color: var(--g-accent); }
+.app.studio-g .board .offer img { border-radius: 12px; }
+.app.studio-g .board .boardTitle h2 { font: 650 20px/1.15 'Lora Variable', Georgia, serif; }
+.app.studio-g .board .offer b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.app.studio-g .board .pin { z-index: 1; }
+@media (min-width: 901px) {
+  .app.studio-g .board .checkout { border-radius: 24px; padding: 20px; }
+  .app.studio-g .studio:not(:has(.source)) .intro h1 span { display: block; }
+}
