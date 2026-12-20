@@ -1,4 +1,5 @@
 import { OrderOne } from "@/components/commercn/orders/order-01";
+import "./history.css";
 import { Empty } from "@/components/ui/empty";
 import { pageTitle } from "../page-title";
 import { recentOrders } from "../../lib/purchases";
@@ -21,7 +22,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<P
   const rows = await recentOrders(buyer._id).toArray();
   return (
     <BuyerPage params={query} path="/orders" title={t("Đơn hàng gần đây", "Recent orders")}>
-      <div className="dir-g-panel">
+      <div className={rows.length ? "order-history" : "dir-g-panel"}>
         {rows.length ? rows.map((order) => (
           <OrderOne key={order._id} href={{ pathname: "/orders/" + order._id, query }}
             orderData={{
