@@ -132,11 +132,12 @@ test("assistant clears partial results on failed streams and accepts retries", a
     await panel.getByRole("button", { name: "Gửi câu hỏi" }).click();
     if (index % 2) {
       await expect(panel.getByRole("status")).toContainText("Không thể trả lời");
+      await expect(panel.getByRole("textbox")).toHaveValue(`Question ${index}`);
       await expect(panel.getByText("Partial product")).toHaveCount(0);
       await expect(panel.getByText("partial-tool")).toHaveCount(0);
       await expect(panel.getByRole("button", { name: "Thêm vào giỏ" })).toHaveCount(0);
     } else {
-      await expect(panel.locator("p").filter({ hasText: "zen: Success" })).toHaveCount(index / 2);
+      await expect(panel.getByText("Success", { exact: true })).toHaveCount(index / 2);
       expect(requests[index - 1].messages.some(message => message.content === `Question ${index - 1}`)).toBe(false);
     }
   }
@@ -145,8 +146,9 @@ test("assistant clears partial results on failed streams and accepts retries", a
 test("buyer streams assistant results and adds a product", async ({ page, email }) => {
   test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
   const citation = { _id: "fixture", name: "Đèn mẫu", category: "lamp", attributes: {}, seller: "zen", variants: [{ sku: "G0", price: 100000, available: 1 }] };
+  const text = "**Đèn phù hợp.**\n\n| Mẫu | Giá |\n| --- | --- |\n| G0 | 100.000 ₫ |\n\n- [Chi tiết](https://example.invalid)\n- ![Ảnh](https://example.invalid) <button>Không mở</button>";
   await page.route("**/api/assistant/chat", route => route.fulfill({ contentType: "text/event-stream", body:
-    `event: step\ndata: ${JSON.stringify({ id: "1", tool: "search_products", pipeline: "hybrid", state: "done" })}\n\nevent: delta\ndata: ${JSON.stringify({ text: "Đèn phù hợp." })}\n\nevent: products\ndata: ${JSON.stringify({ items: [citation] })}\n\nevent: done\ndata: {}\n\n` }));
+    `event: step\ndata: ${JSON.stringify({ id: "1", tool: "search_products", pipeline: "hybrid", state: "done" })}\n\nevent: delta\ndata: ${JSON.stringify({ text })}\n\nevent: products\ndata: ${JSON.stringify({ items: [citation] })}\n\nevent: done\ndata: {}\n\n` }));
   await page.goto("/");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.fill("[name=email]", email);
@@ -155,17 +157,25 @@ test("buyer streams assistant results and adds a product", async ({ page, email 
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.goto("/cart");
   await expect(page.getByText("Giỏ hàng đang trống")).toBeVisible();
-  await page.getByRole("button", { name: "Hỏi zen" }).click();
+  const trigger = page.getByRole("button", { name: "Hỏi zen" });
+  await trigger.press("Enter");
+  await expect(page.getByLabel("Câu hỏi", { exact: true })).toBeFocused();
   await page.getByLabel("Câu hỏi", { exact: true }).fill("Tìm đèn");
   await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Đèn phù hợp.");
-  await expect(dialog).toContainText("search_products");
+  await expect(dialog.locator("strong").filter({ hasText: "Đèn phù hợp." })).toBeVisible();
+  await expect(dialog.getByRole("cell", { name: "100.000 ₫" })).toBeVisible();
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.locator('[src*="example.invalid"], [href*="example.invalid"]')).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Không mở" })).toHaveCount(0);
+  await expect(dialog).toContainText("Tìm sản phẩm");
+  await expect(dialog).not.toContainText(/search_products|hybrid|\*\*|\|/);
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
   await dialog.getByRole("button", { name: "Thêm vào giỏ" }).click();
   await expect(dialog.getByRole("status")).toContainText("Đã thêm vào giỏ hàng.");
-  await dialog.getByRole("button", { name: "Đóng" }).click();
+  await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
   await expect(page.getByText("Giỏ hàng đang trống")).toHaveCount(0);
   await expect(page.getByRole("spinbutton")).toHaveValue("1");
   await expect(page.getByRole("button", { name: "Giữ hàng ngay" }).first()).toBeEnabled();
@@ -219,8 +229,8 @@ test("assistant keeps overlapping product batches with their answers", async ({ 
     await panel.getByRole("button", { name: "Gửi câu hỏi" }).click();
     await expect(panel.getByText(question === "First question" ? "Answer 1" : "Answer 2", { exact: false })).toBeVisible();
   }
-  const first = panel.locator("p").filter({ hasText: "zen: Answer 1" }).locator("..");
-  const second = panel.locator("p").filter({ hasText: "zen: Answer 2" }).locator("..");
+  const first = panel.locator('[data-role="assistant"]').filter({ hasText: "Answer 1" });
+  const second = panel.locator('[data-role="assistant"]').filter({ hasText: "Answer 2" });
   await expect(first.locator("article")).toHaveCount(2);
   for (const sku of ["G0", "G1", "G2", "G3"]) await expect(first.getByRole("link", { name: sku, exact: true })).toHaveCount(1);
   await expect(second.locator("article")).toHaveCount(1);

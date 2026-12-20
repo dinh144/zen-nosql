@@ -2,18 +2,33 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PromptInput, PromptInputSubmit, PromptInputTextarea } from "@/components/ai-elements/prompt-input";
-import { Shimmer } from "@/components/ai-elements/shimmer";
 import type { Citation } from "@/lib/assistant/qa-contract";
 import { addAssistantLine } from "./actions";
 import { categories, validSku } from "@/lib/model";
 import CatalogueSignIn from "../catalogue/sign-in";
+import { priceFormatter } from "../catalogue/display";
+import styles from "./panel.module.css";
+
+const Answer = dynamic(() => import("./answer"));
+
+function toolLabel(tool: string, translate: (vi: string, en: string) => string) {
+  switch (tool) {
+    case "search_products": return translate("Tìm sản phẩm", "Search products");
+    case "filter_products": return translate("Lọc theo giá", "Filter by price");
+    case "cheapest_products": return translate("Tìm giá thấp nhất", "Find the lowest price");
+    case "product_details": return translate("Kiểm tra thông tin sản phẩm", "Check product details");
+    case "show_products": return translate("Chọn sản phẩm", "Select products");
+    default: return translate("Tra cứu sản phẩm", "Check the catalogue");
+  }
+}
 
 type Message = { role: "user" | "assistant"; content: string; products?: Citation[] };
-type Step = { id: string; tool: string; pipeline: string; state: "running" | "done" | "error" };
+type Step = { id: string; tool: string; state: "running" | "done" | "error" };
 
 export default function AssistantPanel({ buyer }: { buyer: boolean }) {
   const pathname = usePathname();
@@ -22,12 +37,14 @@ export default function AssistantPanel({ buyer }: { buyer: boolean }) {
   const theme = search.get("theme") === "dark" ? "dark" : search.get("theme") === "light" ? "light" : "system";
   const preferences = new URLSearchParams({ lang, theme }).toString();
   const t = (vi: string, en: string) => lang === "vi" ? vi : en;
+  const price = priceFormatter(lang === "en");
   const [messages, setMessages] = useState<Message[]>([]);
   const [steps, setSteps] = useState<Step[]>([]);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [question, setQuestion] = useState("");
   const transcript = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const followReply = useRef(true);
 
   useLayoutEffect(() => {
@@ -102,39 +119,44 @@ export default function AssistantPanel({ buyer }: { buyer: boolean }) {
     } catch {
       setMessages(current => current.slice(0, -2));
       setSteps([]);
+      setQuestion(draft => draft || text);
       setNotice(t("Không thể trả lời lúc này. Vui lòng thử lại.", "Unable to answer right now. Please try again."));
     } finally { setPending(false); }
   }
 
   return <Sheet>
     <SheetTrigger render={<Button className="m-5 transition-transform" />}>{t("Hỏi zen", "Ask zen")}</SheetTrigger>
-    <SheetContent className="w-full sm:max-w-lg data-starting-style:opacity-100 data-ending-style:opacity-100" aria-describedby="assistant-description" closeLabel={t("Đóng", "Close")}>
+    <SheetContent initialFocus={buyer ? composer : undefined} className="data-[side=right]:w-full data-[side=right]:sm:max-w-lg data-starting-style:opacity-100 data-ending-style:opacity-100" aria-describedby="assistant-description" closeLabel={t("Đóng", "Close")}>
       <SheetHeader><SheetTitle>{t("Hỏi zen", "Ask zen")}</SheetTitle>
         <SheetDescription id="assistant-description">{t("Tìm sản phẩm phù hợp với bạn.", "Find products that fit your needs.")}</SheetDescription></SheetHeader>
       {!buyer ? <div className="px-4"><p>{t("Đăng nhập bằng tài khoản người mua để hỏi zen.", "Sign in with a buyer account to ask zen.")}</p><CatalogueSignIn lang={lang} theme={theme} assistant /></div> : <>
-        <div ref={transcript} className="flex-1 overflow-y-auto px-4 space-y-4" aria-live="polite" tabIndex={0} role="region" aria-label={t("Lịch sử hội thoại", "Conversation history")}
+        <div ref={transcript} className={`${styles.history} flex-1 overflow-y-auto px-4 space-y-4`} aria-live="polite" aria-busy={pending} tabIndex={0} role="region" aria-label={t("Lịch sử hội thoại", "Conversation history")}
           onScroll={({ currentTarget }) => {
             followReply.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 1;
           }}>
-          {messages.map((message, index) => <div key={index} className="space-y-4"><p className="whitespace-pre-wrap break-words"><strong>{message.role === "user" ? t("Bạn", "You") : "zen"}:</strong> {message.content}</p>
-          {message.products?.map(product => <article key={product._id} className="rounded-lg border p-3 space-y-2">
-            {product.image && <img src={product.image} alt="" className="h-24 w-24 rounded object-cover" />}
-            <h3 className="font-semibold">{product.name}</h3><p>{product.seller}</p>
+          {messages.map((message, index) => <div key={index} className="space-y-2" data-role={message.role}>
+          {message.role === "user" ? <p className="whitespace-pre-wrap"><strong>{t("Bạn", "You")}:</strong> {message.content}</p> : <>
+            <strong>zen</strong>
+            {index === messages.length - 1 && steps.map(step => <p key={step.id} className="text-sm text-muted-foreground">{toolLabel(step.tool, t)} · {step.state === "running" ? t("Đang xử lý", "Running") : step.state === "done" ? t("Hoàn tất", "Done") : t("Lỗi", "Error")}</p>)}
+            {message.content && <Answer text={message.content} tableLabel={t("Bảng so sánh", "Comparison table")} />}
+          </>}
+          {message.products?.map(product => <article key={product._id} className={styles.product}>
+            {product.image && <img src={product.image} alt="" className="size-14 rounded-md object-cover" />}
+            <div><h3 className="font-semibold">{product.name}</h3><p className="text-muted-foreground">{product.seller}</p></div>
             {product.variants.map(variant => <div key={variant.sku} className="flex flex-wrap items-center gap-2">
               <Link className="underline" href={"/products/" + encodeURIComponent(variant.sku) + "?" + preferences}>{variant.sku}</Link>
-              <span>{new Intl.NumberFormat(lang === "vi" ? "vi-VN" : "en-US").format(variant.price)} ₫</span>
+              <span className="tabular-nums">{price(variant.price)}</span>
               <Button disabled={!variant.available} onClick={async () => {
                 try { setNotice(await addAssistantLine(variant.sku) ? t("Đã thêm vào giỏ hàng.", "Added to cart.") : t("Không thể thêm sản phẩm. Vui lòng kiểm tra tồn kho.", "Could not add this item. Check stock and try again.")); }
                 catch { setNotice(t("Không thể thêm sản phẩm. Vui lòng thử lại.", "Could not add this item. Please try again.")); }
-              }}>{t("Thêm vào giỏ", "Add to cart")}</Button>
+              }}>{variant.available === null ? t("Chưa rõ tồn kho", "Stock unknown") : variant.available === 0 ? t("Hết hàng", "Out of stock") : t("Thêm vào giỏ", "Add to cart")}</Button>
             </div>)}
           </article>)}</div>)}
-          {steps.map(step => <span key={step.id} className="inline-block rounded-full border px-2 py-1 text-xs">{step.tool} · {step.pipeline} · {step.state === "running" ? t("Đang xử lý", "Running") : step.state === "done" ? t("Hoàn tất", "Done") : t("Lỗi", "Error")}</span>)}
-          {pending && <Shimmer>{t("Đang tìm câu trả lời…", "Finding an answer…")}</Shimmer>}
+          {pending && !messages.at(-1)?.content && !steps.length && <p>{t("Đang tìm câu trả lời…", "Finding an answer…")}</p>}
           {notice && <p role="status">{notice}</p>}
         </div>
         <PromptInput className="p-4 [&_[data-slot=input-group]]:!opacity-100" onSubmit={({ text }) => ask(text)}>
-          <PromptInputTextarea className="bg-popover text-popover-foreground dark:bg-popover" aria-label={t("Câu hỏi", "Question")} value={question} onChange={event => setQuestion(event.target.value)} maxLength={400} />
+          <PromptInputTextarea ref={composer} className="bg-popover text-popover-foreground dark:bg-popover" aria-label={t("Câu hỏi", "Question")} value={question} onChange={event => setQuestion(event.target.value)} maxLength={400} />
           <PromptInputSubmit disabled={pending || !question.trim()} aria-label={t("Gửi câu hỏi", "Send question")} />
         </PromptInput>
       </>}

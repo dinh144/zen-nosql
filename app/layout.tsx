@@ -28,8 +28,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
     <html lang={lang} suppressHydrationWarning>
       <body>
         <ZenTheme>
-          {children}
           {qaEnabled() && <Suspense><AssistantPanel key={account?.role === "buyer" ? account._id : "guest"} buyer={account?.role === "buyer"} /></Suspense>}
+          {children}
           <Suspense><RouteFocus /></Suspense>
         </ZenTheme>
       </body>
