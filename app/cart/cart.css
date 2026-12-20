@@ -1,7 +1,10 @@
 .purchases .purchase-cart-summary { background: var(--g-selected); }
 .purchase-cart-summary > strong { border-bottom: 1px solid var(--g-rule); padding-bottom: 14px; }
 .purchase-cart-grid .purchase-line { padding-block: 12px; gap: 16px; }
-.purchase-cart-grid .purchase-line img { width: clamp(70px, 10vw, 144px); height: auto; aspect-ratio: 1; padding: 0; object-fit: cover; }
+.purchase-cart-grid .purchase-line img {
+  width: clamp(70px, 10vw, 144px); height: auto; aspect-ratio: 1; padding: 0; object-fit: cover;
+  background: #efe7d6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23665640' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M4 9 16 3l12 6v14l-12 6-12-6zM4 9l12 6 12-6M16 15v14M10 6l12 6v5'/%3E%3C/svg%3E") center / 34% no-repeat;
+}
 .purchase-cart-grid .purchase-line b { font-size: clamp(15px, 1.4vw, 20px); }
 .purchase-cart-grid .purchase-stock { padding-top: 16px; border-top: 1px solid var(--g-rule); }
 .purchase-cart-grid .purchase-edit[value=update] { background: var(--g-accent); color: var(--g-on-accent); }
