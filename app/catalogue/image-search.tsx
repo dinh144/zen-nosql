@@ -21,11 +21,12 @@ export default function ImageSearch({ locale }: { locale: string }) {
   const vi = locale !== "en";
   const t = (v: string, e: string) => vi ? v : e;
   const money = priceFormatter(!vi);
+  const error = invalid ? "invalid" : filename ? undefined : state.error;
   const options = [{ value: "", label: t("Tất cả", "All categories") },
     ...categories.map(value => ({ value, label: labels[value][vi ? 0 : 1] }))];
   return <section id="image-search" className="browse-ask dir-g-panel" aria-labelledby="image-search-title">
     <h2 id="image-search-title">{t("Tìm bằng ảnh", "Search by image")}</h2>
-    <form action={action} onReset={() => setFilename("")} onSubmit={event => {
+    <form action={action} noValidate onReset={() => setFilename("")} onSubmit={event => {
       const file = new FormData(event.currentTarget).get("image");
       const bad = !(file instanceof File) || !file.size || file.size > 512 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type);
       setInvalid(bad);
@@ -37,6 +38,7 @@ export default function ImageSearch({ locale }: { locale: string }) {
           <ImagePlus aria-hidden="true" />
           <span aria-hidden="true">{filename || t("Chọn ảnh", "Choose image")}</span>
           <input id="image-search-file" name="image" type="file" accept="image/jpeg,image/png,image/webp" required
+            aria-invalid={error === "invalid"} aria-describedby={error === "invalid" ? "image-feedback" : undefined}
             onChange={event => { setFilename(event.target.files?.[0]?.name ?? ""); setInvalid(false); }} />
         </div>
       </div>
@@ -49,9 +51,9 @@ export default function ImageSearch({ locale }: { locale: string }) {
       </div>
       <Button variant="zen" className="dir-g-button" type="submit" disabled={pending}><Search aria-hidden="true" />{pending ? t("Đang tìm…", "Searching…") : t("Tìm bằng ảnh", "Search by image")}</Button>
     </form>
-    <div role="status" aria-live="polite">
-      {(invalid || state.error) && <p>{invalid || state.error === "invalid" ? t("Ảnh không hợp lệ hoặc vượt quá 512 KB.", "The image is invalid or exceeds 512 KB.") : state.error === "auth" ? t("Vui lòng đăng nhập bằng tài khoản người mua.", "Please sign in as a buyer.") : t("Không thể tìm kiếm lúc này. Vui lòng thử lại.", "Search is unavailable. Please try again.")}</p>}
-      {!invalid && state.results && (state.results.length ? <>
+    <div id="image-feedback" role="status" aria-live="polite">
+      {error && <p>{error === "invalid" ? t("Ảnh không hợp lệ hoặc vượt quá 512 KB.", "The image is invalid or exceeds 512 KB.") : error === "auth" ? t("Vui lòng đăng nhập bằng tài khoản người mua.", "Please sign in as a buyer.") : t("Không thể tìm kiếm lúc này. Vui lòng thử lại.", "Search is unavailable. Please try again.")}</p>}
+      {!invalid && !filename && state.results && (state.results.length ? <>
         <h3>{t("Sản phẩm tương tự", "Similar products")}</h3>
         <ul>{state.results.map(item => <li key={item.id}>
           <BuyerLink href={"/products/" + encodeURIComponent(item.sku) + "?" + query}>

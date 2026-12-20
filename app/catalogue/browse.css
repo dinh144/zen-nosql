@@ -1,9 +1,12 @@
 .browse, .offer-view { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.browse { margin-top: 40px; scroll-margin-top: 18px; }
+.catalogue-title { padding-block: clamp(24px, 3.5vw, 48px) 20px; }
+.catalogue-title h1 { font-size: clamp(32px, 4.3vw, 60px); letter-spacing: -.04em; }
+.browse { margin-top: 28px; scroll-margin-top: 18px; }
 .browse-signin, .browse-note, .browse-heading > span { color: var(--g-muted); }
 .browse-note { margin-top: 22px; font-size: 13px; }
 .browse-heading, .browse-price { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.browse-heading h2 { font-size: clamp(23px, 2.4vw, 34px); }
+.browse-heading h2 { font-size: clamp(23px, 2.4vw, 32px); letter-spacing: -.03em; }
+.browse-heading > span { font-size: 13px; }
 .browse nav { display: flex; flex-wrap: wrap; gap: 7px; margin: 17px 0 24px; }
 .browse nav a {
   padding: 10px 15px; font-size: 13px; font-weight: 650;
@@ -12,26 +15,32 @@
 .browse nav a:hover { border-color: var(--g-line); }
 .browse nav a[aria-current] { background: var(--g-accent); color: var(--g-on-accent); }
 .browse-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.browse-card { display: flex; flex-direction: column; padding: 12px; gap: 6px; }
+.browse-card { display: flex; flex-direction: column; padding: 14px; gap: 5px; }
 .browse-card:hover { border-color: var(--g-focus); }
 .browse-card img, .offer-view img {
   background: #f3f0e8; width: 100%; aspect-ratio: 1.75; object-fit: contain;
   padding: 12px; border-radius: 12px; margin-bottom: 6px;
 }
+.browse-card img { object-fit: cover; padding: 0; aspect-ratio: 1.35; }
 .browse-card .browse-heading { font-size: 18px; flex-wrap: nowrap; }
+.browse-card .browse-price { border-top: 1px solid var(--g-rule); }
+.browse-card .browse-price b { font-size: 16px; }
 .browse-spec, .browse-shop, .browse-price small { font-size: 13px; color: var(--g-muted); }
 .browse-price { margin-top: auto; padding-top: 10px; }
 @media (max-width: 960px) {
   .browse-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
-  .browse { margin-top: 28px; }
+  .browse { margin-top: 20px; }
   .browse-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .browse-card { padding: 9px; }
-  .browse-card img { aspect-ratio: 1.2; }
+  .browse-card img { aspect-ratio: 1; }
+  .browse-heading > span { font-size: 12px; }
   .browse-card .browse-heading { font-size: 15px; }
   .browse nav a { padding: 10px 12px; }
   .browse-price { gap: 4px; }
+  .browse-card .browse-price { order: 1; padding-top: 5px; border: 0; margin-top: 0; }
+  .browse-shop, .browse-spec, .browse-stock { order: 2; }
 }
 .browse-ask { display: grid; gap: 8px; }
 .browse-signin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

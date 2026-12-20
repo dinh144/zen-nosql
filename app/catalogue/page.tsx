@@ -54,15 +54,14 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
     <Scene className="dir-g" lang={query.lang} data-view="catalogue">
       <CatalogueHeader query={query} role={account?.role} />
       <div className="dir-g-shell">
-        <div className="dir-g-page-title" data-browsing={account?.role !== "buyer"}>
+        <div className="dir-g-page-title catalogue-title" data-browsing={account?.role !== "buyer"}>
           <h1>{t("Khám phá sản phẩm", "Browse products")}</h1>
-          <p>{t("Tra cứu giá, mã sản phẩm và thông số trong danh mục của zen.", "Look up prices, SKUs and specifications in the zen catalogue.")}</p>
         </div>
         {account?.role === "buyer" && <ImageSearch locale={query.lang} />}
         <section className="browse" data-browsing={account?.role !== "buyer"} id="browse" aria-labelledby="browse-title">
           <div className="browse-heading">
-            <h2 id="browse-title">{t("Sản phẩm trong danh mục", "Catalogue products")}</h2>
-            <span>{t("Còn hàng trước · Giá tăng dần trong từng nhóm", "In stock first · Lowest price within each group")}</span>
+            <h2 id="browse-title">{labels[category][vi ? 0 : 1]}</h2>
+            <span>{t("Ưu tiên còn hàng · Giá từ thấp đến cao trong mỗi nhóm", "In stock first · Lowest price within each group")}</span>
           </div>
           <CategoryTabs label={t("Loại sản phẩm", "Product categories")}>
             {categories.map((item) => (

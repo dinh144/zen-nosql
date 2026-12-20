@@ -37,6 +37,9 @@ test("buyer searches images with keyboard and receives accessible results", asyn
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "Ask zen" })).toBeFocused();
   await expect(section.getByText("Choose image", { exact: true })).toBeVisible();
+  await section.getByRole("button", { name: "Search by image" }).press("Enter");
+  await expect(section.getByRole("status")).toContainText("invalid or exceeds");
+  await expect(section.getByLabel(/Product image/)).toHaveAttribute("aria-invalid", "true");
   const picker = page.waitForEvent("filechooser", { timeout: 5000 });
   await section.getByLabel(/Product image/).press("Enter");
   await (await picker).setFiles([]);
@@ -53,6 +56,8 @@ test("buyer searches images with keyboard and receives accessible results", asyn
   await page.keyboard.press("Enter");
   await expect(section.getByRole("status")).toContainText("invalid or exceeds");
   await section.getByLabel(/Product image/).setInputFiles("public/item-0.webp");
+  await expect(section.locator("#image-feedback")).toBeEmpty();
+  await expect(section.getByLabel(/Product image/)).toHaveAttribute("aria-invalid", "false");
   await section.getByLabel(/Product category/).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("option", { name: "Lamp", exact: true }).press("Enter");
@@ -62,6 +67,7 @@ test("buyer searches images with keyboard and receives accessible results", asyn
   if (process.env.BASELINE_VECTOR) {
     const result = section.getByRole("status").locator("a").first();
     await expect(result).toBeVisible();
+    await expect(section.getByText("Choose image", { exact: true })).toBeVisible();
     await expect(result).toHaveAttribute("href", /lang=en&theme=dark/);
     expect((await new AxeBuilder({ page }).include("#image-search").analyze()).violations).toEqual([]);
     await page.getByRole("button", { name: "Ask zen" }).click();
