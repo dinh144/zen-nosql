@@ -203,12 +203,14 @@
   border-radius: var(--radius-md);
 }
 .app.studio-g .uploaded .source .tag .tag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app.studio-g .uploaded .source .tag[data-compact=true] { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+.app.studio-g .uploaded .source .tag[data-compact=true] .tag-name { display: none; }
 .studio-detection-box { position: absolute; pointer-events: none; border: 2px solid #fff4cc; border-radius: 8px; box-shadow: 0 0 0 1px #241d15; animation: studio-detect 400ms ease both; }
 @keyframes studio-detect { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .studio-detection-box { animation: none; } }
 .studio-progress { display: grid; gap: 4px; margin-top: 8px; }
 .account-dialog > .link { display: block; margin-block: 10px; }
-.app.studio-g .uploaded .photoTools { inset: 8px 8px auto auto; }
+.app.studio-g .uploaded .photoTools { position: static; justify-self: end; margin: 6px var(--g-edge); }
 
 .app.studio-g .studio .board {
   display: contents;

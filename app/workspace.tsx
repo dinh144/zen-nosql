@@ -615,6 +615,8 @@ export default function Workspace({
     </div>
   );
 
+  const markerLayout = scene && sourceSize.width && sourceSize.height
+    ? chipLayout(scene.slots.map(slot => slot.box), sourceSize.width, sourceSize.height) : null;
   const photo = (
     <div className={"photo" + (scene ? " uploaded" : "")} ref={photoRef}>
       {selectedChange && <div className="studio-photo-preview" id="studio-photo-proposal">
@@ -640,14 +642,19 @@ export default function Workspace({
               <Button variant="zen" type="button"
                 className="tag dir-g-marker"
                 key={i}
+                data-compact={markerLayout?.[i].compact}
                 data-selected={activeSlot === i}
                 data-proposed={previewMarker === i}
                 data-proposal-cue={!!markerChange(i)}
                 aria-pressed={markerChange(i) ? previewMarker === i : undefined}
-                aria-label={markerChange(i) ? undefined : (i + 1) + " " + names[category][lang]}
+                aria-label={(i + 1) + " " + names[category][lang] + (markerChange(i) ? " · " + proposalCue + " · " + markerChange(i)?.item.name : "")}
                 style={{
-                  left: sourceSize.width ? chipLayout(scene.slots.map(slot => slot.box), sourceSize.width, sourceSize.height)[i].x : (box[0] + box[2]) * sourceSize.width / 2,
-                  top: sourceSize.height ? chipLayout(scene.slots.map(slot => slot.box), sourceSize.width, sourceSize.height)[i].y : (box[1] + box[3]) * sourceSize.height / 2,
+                  left: markerLayout?.[i].x ?? (box[0] + box[2]) * sourceSize.width / 2,
+                  top: markerLayout?.[i].y ?? (box[1] + box[3]) * sourceSize.height / 2,
+                  width: markerLayout?.[i].width,
+                  height: markerLayout?.[i].height,
+                  minWidth: markerLayout?.[i].width,
+                  minHeight: markerLayout?.[i].height,
                 }}
                 onClick={event => {
                   if (markerChange(i)) return showChange(i, event.currentTarget);

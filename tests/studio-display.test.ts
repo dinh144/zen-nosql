@@ -20,9 +20,19 @@ test("finds the cheapest set respecting shared stock and pins", () => {
   expect(cheapestSet([slot([shared]), slot([shared])], [])).toBeNull();
 });
 
-test("lays out overlapping detection chips without overlap", () => {
-  const positions = chipLayout(Array.from({ length: 8 }, () => [0.4, 0.4, 0.6, 0.6]), 390, 320);
-  for (const [index, first] of positions.entries()) for (const second of positions.slice(index + 1)) {
-    expect(Math.abs(first.x - second.x) >= 128 || Math.abs(first.y - second.y) >= 40).toBe(true);
-  }
-});
+test.each([[390, 320, 8], [390, 165, 8], [390, 78, 4], [900, 600, 4], [100, 15, 8]])(
+  "contains and separates %i by %i detection chips", (width, height, count) => {
+    const positions = chipLayout(Array.from({ length: count }, () => [0.4, 0.4, 0.6, 0.6]), width, height);
+    for (const [index, first] of positions.entries()) {
+      const chipWidth = first.width;
+      const chipHeight = first.height;
+      expect(first.x - chipWidth / 2).toBeGreaterThanOrEqual(0);
+      expect(first.x + chipWidth / 2).toBeLessThanOrEqual(width);
+      expect(first.y - chipHeight / 2).toBeGreaterThanOrEqual(0);
+      expect(first.y + chipHeight / 2).toBeLessThanOrEqual(height);
+      for (const second of positions.slice(index + 1)) {
+        expect(Math.abs(first.x - second.x) >= chipWidth || Math.abs(first.y - second.y) >= chipHeight).toBe(true);
+      }
+    }
+  },
+);

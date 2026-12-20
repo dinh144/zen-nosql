@@ -25,9 +25,16 @@ export function cheapestSet(slots: SetSlot[], pins: (Offer | null)[]) {
 }
 
 export function chipLayout(boxes: number[][], width: number, height: number) {
-  const chipWidth = 128, chipHeight = 40, gap = 4;
-  const columns = Math.max(1, Math.floor(width / (chipWidth + gap)));
-  const rows = Math.max(1, Math.floor(height / (chipHeight + gap)));
+  let gap = 4;
+  const fits = (chipWidth: number, chipHeight: number) =>
+    Math.floor((width + gap) / (chipWidth + gap)) * Math.floor((height + gap) / (chipHeight + gap)) >= boxes.length;
+  const compact = !fits(128, 44);
+  const fitsCompact = fits(44, 44);
+  if (!fitsCompact) gap = 0;
+  const chipWidth = compact ? (fitsCompact ? 44 : Math.min(44, width / boxes.length)) : 128;
+  const chipHeight = compact ? Math.min(44, height) : 44;
+  const columns = Math.max(1, Math.floor((width + gap) / (chipWidth + gap)));
+  const rows = Math.max(1, Math.floor((height + gap) / (chipHeight + gap)));
   const used = new Set<number>();
   return boxes.map(box => {
     const targetX = (box[0] + box[2]) * width / 2;
@@ -37,8 +44,8 @@ export function chipLayout(boxes: number[][], width: number, height: number) {
       y: Math.min(height - chipHeight / 2, chipHeight / 2 + Math.floor(index / columns) * (chipHeight + gap)),
     })).filter(candidate => !used.has(candidate.index));
     candidates.sort((a, b) => (a.x - targetX) ** 2 + (a.y - targetY) ** 2 - (b.x - targetX) ** 2 - (b.y - targetY) ** 2);
-    const selected = candidates[0] ?? { index: used.size, x: chipWidth / 2, y: chipHeight / 2 + used.size * (chipHeight + gap) };
+    const selected = candidates[0];
     used.add(selected.index);
-    return { x: selected.x, y: selected.y };
+    return { x: selected.x, y: selected.y, compact, width: chipWidth, height: chipHeight };
   });
 }

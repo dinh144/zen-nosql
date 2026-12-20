@@ -341,6 +341,48 @@ test("a buyer can reopen an older photo privately and return to the sample", asy
   }
 });
 
+test("uploaded photo markers stay inside the image and remain hit-testable", async ({ page }) => {
+  const { mkdir, writeFile, unlink } = await import("node:fs/promises");
+  const sharp = (await import("sharp")).default;
+  const scenes = db.collection<import("../lib/model").Scene>("scenes");
+  const ids: string[] = [];
+  await mkdir(".photos", { recursive: true });
+  try {
+    await login(page);
+    for (const [width, height, count, viewport] of [[1000, 424, 8, 390], [1000, 200, 4, 390], [1000, 667, 4, 1440]]) {
+      const id = crypto.randomUUID();
+      ids.push(id);
+      await writeFile(".photos/" + id, await sharp({ create: { width, height, channels: 3, background: "#806040" } }).jpeg().toBuffer(), { flag: "wx" });
+      const box = viewport === 1440 ? [0.87, 0, 0.98, 0.08] : [0.4, 0.4, 0.6, 0.6];
+      await scenes.insertOne({ _id: id, buyer, created: new Date(), slots: Array.from({ length: count }, () => ({ category: "lamp" as const, attributes: "lamp", box, uncertain: false })) });
+      await page.setViewportSize({ width: viewport, height: viewport === 390 ? 844 : 900 });
+      await page.goto("/?scene=" + id + "&lang=en");
+      const markers = page.locator(".photo.uploaded .source .tag");
+      await expect(markers).toHaveCount(count);
+      await expect(markers.first()).toBeVisible();
+      const geometry = await markers.evaluateAll(elements => {
+        const source = elements[0].parentElement!.getBoundingClientRect();
+        return elements.map(element => {
+          const rect = element.getBoundingClientRect();
+          const hit = document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+          return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+            contained: rect.left >= source.left - 0.5 && rect.right <= source.right + 0.5 && rect.top >= source.top - 0.5 && rect.bottom <= source.bottom + 0.5,
+            hit: hit === element || element.contains(hit), label: element.getAttribute("aria-label") };
+        });
+      });
+      for (const [index, marker] of geometry.entries()) {
+        expect(marker.contained).toBe(true);
+        expect(marker.hit).toBe(true);
+        expect(marker.label).toContain(`${index + 1} Lamp`);
+        for (const other of geometry.slice(index + 1)) expect(marker.right <= other.left || other.right <= marker.left || marker.bottom <= other.top || other.bottom <= marker.top).toBe(true);
+      }
+    }
+  } finally {
+    await scenes.deleteMany({ _id: { $in: ids }, buyer });
+    await Promise.all(ids.map(id => unlink(".photos/" + id).catch(() => undefined)));
+  }
+});
+
 test("a buyer can remove a mistaken label and rematch with one keyboard action", async ({ page }) => {
   test.setTimeout(60000);
   const { mkdir, writeFile, unlink } = await import("node:fs/promises");
