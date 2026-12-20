@@ -115,6 +115,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             <SalesChart days={days} en={en} />
             <details className="market-sales-data">
               <summary>{t("Xem bảng số liệu theo ngày", "View daily figures")}</summary>
+              <div className="market-daily" tabIndex={0} role="region" aria-label={t("Số liệu theo ngày", "Daily figures")}>
               <Table aria-label={t("Đơn đã thanh toán theo ngày", "Paid orders by day")}>
                 <TableHeader><TableRow>
                   <TableHead>{t("Ngày", "Date")}</TableHead>
@@ -131,6 +132,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                   </TableRow>)}
                 </TableBody>
               </Table>
+              </div>
             </details>
           </section>
           <section className="dir-g-panel market-balance">

@@ -72,6 +72,9 @@
 .market-divider { margin-block: 16px; }
 .market-sales-chart { width: 100%; height: 154px; margin-top: 8px; }
 .market-sales-data td { color: var(--g-ink); }
+.market-daily { overflow-x: auto; }
+.market-daily [data-slot="table-container"] { overflow: visible; }
+.market-daily:focus-visible { outline: 2px solid var(--g-focus); outline-offset: 3px; }
 .market-sales-data summary { cursor: pointer; min-height: 44px; align-content: center; color: var(--g-muted); }
 .market-sales-data :is(th, td):last-child { text-align: end; }
 

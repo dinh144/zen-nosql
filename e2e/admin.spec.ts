@@ -19,7 +19,10 @@ async function expectComparison(page: Page, en: boolean) {
     ? ["0.91", "1.00", "29.55", "25.10", "19,599,360", "15,634,432"]
     : ["0,91", "1,00", "29,55", "25,10", "19.599.360", "15.634.432"]);
   const rankings = page.locator(".market-rankings");
+  const results = page.locator(".market-search + div");
+  await expect(results).toContainText(en ? "may match the category alone" : "có thể chỉ khớp loại sản phẩm");
   if (process.env.ZEN_AUTOEMBED !== "1") {
+    await expect(results).toContainText(en ? "Voyage unavailable" : "Voyage không khả dụng");
     await expect(page.locator(".market-proof")).toContainText(en ? "Semantic index · not configured" : "Chỉ mục ngữ nghĩa · chưa cấu hình");
     await expect(rankings).not.toContainText(en ? "Raw semantic score" : "Điểm gốc ngữ nghĩa");
   }
@@ -83,6 +86,14 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.getByText("View daily figures", { exact: true }).click();
     await expect(page.getByRole("table", { name: "Paid orders by day" })).toBeVisible();
     await expect(page.locator(".market-sales-data time").first()).toHaveText("24/02");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.keyboard.press("Tab");
+    const daily = page.getByRole("region", { name: "Daily figures" });
+    await expect(daily).toBeFocused();
+    await expect(daily).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => daily.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByRole("link", { name: "Refresh" })).toHaveAttribute("href", /end=2000-03-01/);
     await expect(page.getByText(/This checks the search indexes/)).toBeVisible();
     await page.getByRole("button", { name: "Run last-unit race" }).click();
@@ -104,6 +115,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await expect(page.locator(".market-readout")).toContainText("Winning SKU");
     if (process.env.ZEN_AUTOEMBED !== "1") {
       await expect(page.locator(".market-readout")).toContainText("Semantic index · not configured");
+      await expect(page.locator(".market-readout")).toContainText("Voyage unavailable");
     }
     await expect(page.getByRole("heading", { name: "Recent shop orders · explain" })).toBeVisible();
     const cursor = page.locator(".market-cursor-plan");
@@ -161,6 +173,8 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await expect(race).toContainText("Đã xóa mã thử");
       await page.getByRole("button", { name: "So sánh trực tiếp" }).click();
       await expectComparison(page, false);
+      await page.locator(".market-sales-data summary").press("Enter");
+      await expect(page.getByRole("region", { name: "Số liệu theo ngày" })).toBeVisible();
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
         await page.evaluate(() => { window.scrollTo(0, 0); return document.fonts.ready; });

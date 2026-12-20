@@ -32,14 +32,17 @@ export default function Evidence({ en }: { en: boolean }) {
     ready: t("sẵn sàng để truy vấn", "ready for queries"),
   })[index];
   const semanticLabel = (state: SemanticRun) => ({
-    "not-run": t("Không chạy nhánh ngữ nghĩa.", "The semantic branch did not run."),
-    fallback: t("Không dùng được kết quả ngữ nghĩa; đã thử lại không có nhánh này.", "Semantic results were unavailable; retried without this branch."),
-    contributed: t("Nhánh ngữ nghĩa có đóng góp vào kết quả hiển thị.", "The semantic branch contributed to the displayed results."),
-    "no-contribution": t("Đã chạy nhánh ngữ nghĩa, nhưng không thấy đóng góp vào kết quả hiển thị.", "The semantic branch ran, but no contribution was reported for the displayed results."),
+    "not-run": t("Không chạy tìm kiếm bằng Voyage.", "Voyage did not run."),
+    fallback: t("Voyage không khả dụng. Đã thử lại không dùng Voyage.", "Voyage unavailable. Retried without Voyage."),
+    contributed: t("Voyage có đóng góp vào kết quả hiển thị.", "Voyage contributed to the displayed results."),
+    "no-contribution": t("Đã chạy Voyage nhưng không ghi nhận đóng góp vào kết quả hiển thị.", "Voyage ran but no contribution was reported for the displayed results."),
   })[state];
   const weights = (state: SemanticRun) => t("Trọng số", "Weights") + ` · ${t("Từ khóa", "Keyword")} 1 · Vertex 1`
     + (state === "contributed" || state === "no-contribution" ? ` · ${t("Ngữ nghĩa", "Semantic")} 1` : "");
-  const indexStatus = (index: SemanticIndexStatus) => <p>{t("Chỉ mục ngữ nghĩa", "Semantic index")} · {indexLabel(index)}</p>;
+  const indexStatus = (index: SemanticIndexStatus) => <p>
+    <strong>{index === "ready" ? "Voyage" : t("Voyage không khả dụng", "Voyage unavailable")}</strong>
+    {" · "}{t("Chỉ mục ngữ nghĩa", "Semantic index")} · {indexLabel(index)}
+  </p>;
   const [result, run, pending] = useActionState(inspect, undefined);
   const [comparison, search, searching] = useActionState(compare, undefined);
   const [stock, compete, racing] = useActionState(race, undefined);
@@ -173,6 +176,9 @@ export default function Evidence({ en }: { en: boolean }) {
         {comparison && !searching && <>
           <p>“{comparison.query}” · {localTime(comparison.observedAt, en)}</p>
           {indexStatus(comparison.index)}
+          {!!(comparison.keywords?.length || comparison.hybrid?.length || comparison.scoreFusion?.length) &&
+            <p>{t("Kết quả có thể chỉ khớp loại sản phẩm. Thứ hạng không xác nhận các đặc điểm bạn nhập.",
+              "Results may match the category alone. Ranking does not verify the attributes you entered.")}</p>}
           {comparison.fallback && <p>{comparison.keywords?.length
             ? t("Không có kết quả kết hợp. Dùng kết quả từ khóa.", "Fusion fallback. Using keyword results.")
             : t("Chưa nhận được kết quả từ khóa hoặc kết hợp.", "No keyword or fusion results were returned.")}</p>}
