@@ -49,7 +49,7 @@
 
 .market-compare { margin-top: 20px; border-top: 1px solid var(--g-rule); padding-top: 16px; }
 .market-compare h3 { font-size: 17px; }
-.market-rankings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; font-size: 14px; }
+.market-rankings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; font-size: 14px; }
 .market-rankings ol { list-style: decimal; padding-left: 20px; }
 .market-rankings li { margin-top: 8px; }
 .market-rankings small { display: block; }
@@ -64,6 +64,7 @@
 }
 @media (max-width: 520px) {
   .market-search > div { width: 100%; }
+  .market-rankings { grid-template-columns: 1fr; }
 }
 .market-kpi { border: 0; padding-top: 3px; }
 .market-kpi [data-slot="kpi-value"] { font-size: clamp(24px, 3vw, 38px); font-weight: 650; }

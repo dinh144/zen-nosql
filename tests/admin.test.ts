@@ -1,8 +1,10 @@
 import { afterAll, expect, test, vi } from "vitest";
-import { client, orders, usage, inventory } from "../lib/db.ts";
+import { client, orders, usage, inventory, products } from "../lib/db.ts";
 import { adminReport } from "../lib/reports.ts";
 import * as embeddings from "../lib/embed.ts";
 import { compareSearch, mongoEvidence, previewHold } from "../lib/evidence.ts";
+import { ranking, searchEvidence } from "../lib/search.ts";
+import type { Product, Slot } from "../lib/model.ts";
 
 afterAll(() => client.close());
 
@@ -78,8 +80,83 @@ test("each ranking comparison embeds fresh text and never substitutes a stored v
     expect(first.query).toBe("orange dome Lamp");
     expect(first.fallback).toBe(true);
     expect(first.hybrid).toBeNull();
+    expect(first.scoreFusion).toBeNull();
     expect(second.hybrid).toBeNull();
+    expect(second.scoreFusion).toBeNull();
   } finally {
+    token.mockRestore();
+    embed.mockRestore();
+  }
+});
+
+const slot: Slot = { category: "mouse", attributes: "graphite", uncertain: false, box: [0, 0, 1, 1] };
+
+test("ranking keeps legacy inputs and applies weights to active branches only", () => {
+  const words = ranking(slot);
+  const vector = [0.5];
+  const crop = [{ $vectorSearch: { index: "multimodal", queryVector: vector } }];
+  const semantic = [{ $vectorSearch: { index: "semantic", query: { text: "graphite" } } }];
+  expect(ranking(slot, undefined, true, false, { fusion: "score" })).toEqual(words);
+  expect(ranking(slot, vector)[0]).toMatchObject({ $rankFusion: { input: { pipelines: {
+    words, visual: [{ $vectorSearch: { index: "multimodal", queryVector: vector } }],
+  } } } });
+  expect(ranking(slot, undefined, true, false, { weights: { words: 2, visual: 5, crop: 0 }, extraBranches: { crop } })[0])
+    .toEqual({ $rankFusion: { input: { pipelines: { words, crop } }, combination: { weights: { words: 2, crop: 0 } }, scoreDetails: true } });
+  expect(ranking(slot, vector, true, "sku", { fusion: "score", weights: { visual: 3 }, extraBranches: { semantic } }))
+    .toMatchObject([
+      { $scoreFusion: { input: { normalization: "minMaxScaler", pipelines: { words: expect.any(Array), visual: expect.any(Array), semantic } },
+        combination: { method: "avg", weights: { visual: 3 } }, scoreDetails: true } },
+      { $sort: { score: { $meta: "score" }, "variants.sku": 1, _id: 1 } },
+      { $limit: 40 },
+    ]);
+});
+
+test("search evidence keeps branch ranks and raw scores distinct", () => {
+  const product: Product = { _id: "P1", seller: "shop", name: "Mouse", description: "Graphite mouse", category: "mouse",
+    attributes: { finish: "graphite" }, images: [], variants: [] };
+  expect(searchEvidence({ ...product, details: { details: [
+    { inputPipelineName: "words", rank: 2 }, { inputPipelineName: "visual", rank: "not found" },
+  ] } })).toMatchObject({ words: 2, finish: "graphite" });
+  const scored = searchEvidence({ ...product, details: { details: [
+    { inputPipelineName: "words", inputPipelineRawScore: null }, { inputPipelineName: "visual", inputPipelineRawScore: 0 },
+  ] } });
+  expect(scored).toMatchObject({ visualScore: 0 });
+  expect(scored).not.toHaveProperty("wordsScore");
+  expect(scored).not.toHaveProperty("visual");
+});
+
+test("comparison shares one vector and keeps score fusion when rank fusion fails", async () => {
+  const vector = Array<number>(768).fill(0.5);
+  const keywordHit = { sku: "K1", name: "Keyword result" };
+  const scoreHit = { sku: "S1", name: "Score result", details: { details: [
+    { inputPipelineName: "words", inputPipelineRawScore: 2 }, { inputPipelineName: "visual", inputPipelineRawScore: 0.75 },
+  ] } };
+  const token = vi.spyOn(embeddings, "adc").mockResolvedValue("test");
+  const embed = vi.spyOn(embeddings, "embed").mockResolvedValue(vector);
+  const keywordCursor = products.aggregate();
+  const scoreCursor = products.aggregate();
+  vi.spyOn(keywordCursor, "toArray").mockResolvedValue([keywordHit]);
+  vi.spyOn(scoreCursor, "toArray").mockResolvedValue([scoreHit]);
+  const aggregate = vi.spyOn(products, "aggregate").mockImplementation((pipeline = []) => {
+    const stage = pipeline[0];
+    if (stage.$rankFusion) throw new Error("rank fusion unavailable");
+    return stage.$scoreFusion ? scoreCursor : keywordCursor;
+  });
+  try {
+    const result = await compareSearch("admin");
+    expect(embed).toHaveBeenCalledOnce();
+    expect(aggregate).toHaveBeenCalledTimes(3);
+    const fusions = aggregate.mock.calls.flatMap(([pipeline]) => {
+      const stage = pipeline?.[0];
+      const fusion = stage?.$rankFusion ?? stage?.$scoreFusion;
+      return fusion ? [fusion] : [];
+    });
+    expect(fusions).toHaveLength(2);
+    for (const fusion of fusions) expect(fusion.input.pipelines.visual[0].$vectorSearch.queryVector).toBe(vector);
+    expect(result).toMatchObject({ fallback: false, hybrid: null,
+      keywords: [{ ...keywordHit, words: 1 }], scoreFusion: [{ sku: "S1", words: null, visual: null, wordsScore: 2, visualScore: 0.75 }] });
+  } finally {
+    aggregate.mockRestore();
     token.mockRestore();
     embed.mockRestore();
   }

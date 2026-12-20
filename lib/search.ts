@@ -5,8 +5,15 @@ import { adc, embed } from "./embed.ts";
 import { portrait } from "./portraits.ts";
 import type { Document } from "mongodb";
 
+type ExtraBranch = "crop" | "semantic";
+type RankingOptions = {
+  fusion?: "rank" | "score";
+  weights?: Partial<Record<"words" | "visual" | ExtraBranch, number>>;
+  extraBranches?: Partial<Record<ExtraBranch, Document[]>>;
+};
+
 // Studio proposals break score ties before truncating either result list.
-export function ranking(slot: Slot, vector?: number[], scoreDetails = false, stable: boolean | "sku" = false) {
+export function ranking(slot: Slot, vector?: number[], scoreDetails = false, stable: boolean | "sku" = false, options?: RankingOptions) {
   const { category, attributes } = slot;
   const tie = stable === "sku" ? { "variants.sku": 1, _id: 1 } : { _id: 1 };
   const words = [
@@ -29,31 +36,35 @@ export function ranking(slot: Slot, vector?: number[], scoreDetails = false, sta
     ...(stable ? [{ $sort: { score: { $meta: "searchScore" }, ...tie } }] : []),
     { $limit: 40 },
   ];
-  if (!vector) return words;
-  return [
-    {
-      $rankFusion: {
-        ...(scoreDetails && { scoreDetails: true }),
-        input: {
-          pipelines: {
-            words,
-            visual: [
-              {
-                $vectorSearch: {
-                  index: "multimodal",
-                  path: "embedding2",
-                  queryVector: vector,
-                  filter: { category },
-                  limit: 40,
-                  ...(stable === true ? { exact: true } : { numCandidates: 400 }),
-                },
-              },
-              ...(stable === "sku" ? [{ $sort: { score: { $meta: "vectorSearchScore" }, ...tie } }] : []),
-            ],
-          },
+  const { crop, semantic } = options?.extraBranches ?? {};
+  if (!vector && !crop?.length && !semantic?.length) return words;
+  const pipelines = {
+    words,
+    ...(vector && { visual: [
+      {
+        $vectorSearch: {
+          index: "multimodal",
+          path: "embedding2",
+          queryVector: vector,
+          filter: { category },
+          limit: 40,
+          ...(stable === true ? { exact: true } : { numCandidates: 400 }),
         },
       },
-    },
+      ...(stable === "sku" ? [{ $sort: { score: { $meta: "vectorSearchScore" }, ...tie } }] : []),
+    ] }),
+    ...(crop?.length && { crop }),
+    ...(semantic?.length && { semantic }),
+  };
+  const weights = Object.fromEntries(Object.entries(options?.weights ?? {})
+    .filter(([name, weight]) => Object.hasOwn(pipelines, name) && weight !== undefined));
+  const input = { pipelines };
+  const combination = Object.keys(weights).length ? { weights } : undefined;
+  return [
+    options?.fusion === "score"
+      ? { $scoreFusion: { input: { ...input, normalization: "minMaxScaler" }, combination: { method: "avg", ...combination },
+        ...(scoreDetails && { scoreDetails: true }) } }
+      : { $rankFusion: { input, ...(combination && { combination }), ...(scoreDetails && { scoreDetails: true }) } },
     ...(stable ? [{ $sort: { score: { $meta: "score" }, ...tie } }] : []),
     { $limit: 40 },
   ];
@@ -63,19 +74,26 @@ export function productEvidence(product: Product): OfferEvidence {
   return { finish: product.attributes?.finish, feature, featureValue: product.attributes?.[feature] };
 }
 
+export type FusionDetails = { details?: { inputPipelineName: string; rank?: unknown; inputPipelineRawScore?: unknown }[] };
+
+export function branchEvidence(details: FusionDetails | undefined, branch: string) {
+  const detail = details?.details?.find(detail => detail.inputPipelineName === branch);
+  const finite = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  return { rank: finite(detail?.rank), score: finite(detail?.inputPipelineRawScore) };
+}
+
 type SearchRow = Product & {
-  details?: { details?: { inputPipelineName: string; rank: number | string }[] };
+  details?: FusionDetails;
   source?: OfferEvidence["source"];
   lexicalRank?: number;
 };
 
 export function searchEvidence(row: SearchRow): OfferEvidence {
-  const rank = (branch: string) => {
-    const value = row.details?.details?.find(detail => detail.inputPipelineName === branch)?.rank;
-    return typeof value === "number" ? value : undefined;
-  };
+  const words = branchEvidence(row.details, "words");
+  const visual = branchEvidence(row.details, "visual");
   return Object.fromEntries(Object.entries({
-    ...productEvidence(row), source: row.source, words: row.lexicalRank ?? rank("words"), visual: rank("visual"),
+    ...productEvidence(row), source: row.source, words: row.lexicalRank ?? words.rank, visual: visual.rank,
+    wordsScore: words.score, visualScore: visual.score,
   }).filter(([, value]) => value !== undefined));
 }
 

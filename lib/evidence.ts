@@ -1,7 +1,7 @@
 import { client, inventory, products } from "./db.ts";
 import { Conflict, holdUnits } from "./checkout.ts";
 import { sellerOrderCursor, sellerOrderPage, sellerOrders } from "./seller-orders.ts";
-import { ranking } from "./search.ts";
+import { branchEvidence, ranking, type FusionDetails } from "./search.ts";
 import { adc, embed } from "./embed.ts";
 import { features, labels, type Category, type Slot } from "./model.ts";
 
@@ -44,33 +44,34 @@ export async function previewHold(sku: string) {
   });
 }
 
-type Hit = { sku: string; details?: { details: { inputPipelineName: string; rank?: number }[] } };
-
-function rank(hit: Hit, name: string) {
-  const value = hit.details?.details?.find(d => d.inputPipelineName === name)?.rank;
-  return typeof value === "number" ? value : null;
-}
+type Hit = { sku: string; details?: FusionDetails };
 
 export async function compareSearch(admin: string, attributes = "graphite claw grip", category: Category = "mouse") {
   const slot: Slot = { category, attributes, uncertain: false, box: [0, 0, 1, 1] };
   const query = slot.attributes + " " + labels[slot.category][1];
-  const run = async (vector?: number[]) => {
+  const run = async (vector?: number[], fusion?: "rank" | "score") => {
     const rows = await products.aggregate<Hit & { name: string }>([
-      ...ranking(slot, vector, !!vector, "sku"),
+      ...ranking(slot, vector, !!vector, "sku", { fusion, weights: { words: 1, visual: 1 } }),
       { $limit: 3 },
       { $project: { _id: 0, name: 1, sku: { $first: "$variants.sku" },
         ...(vector && { details: { $meta: "scoreDetails" } }) } },
     ], { maxTimeMS: 6000 }).toArray();
-    return rows.map((hit, i) => ({
-      sku: hit.sku, name: hit.name, words: vector ? rank(hit, "words") : i + 1, visual: rank(hit, "visual"),
-    }));
+    return rows.map((hit, i) => {
+      const words = branchEvidence(hit.details, "words");
+      const visual = branchEvidence(hit.details, "visual");
+      return { sku: hit.sku, name: hit.name, words: vector ? words.rank ?? null : i + 1,
+        visual: visual.rank ?? null, wordsScore: words.score ?? null, visualScore: visual.score ?? null };
+    });
   };
-  const [keywords, fused] = await Promise.all([
+  const vector = adc().then(token => embed(query, token, "RETRIEVAL_QUERY", admin, "comparison")).catch(() => null);
+  const [keywords, fused, scored] = await Promise.all([
     run().catch(() => null),
-    adc().then(token => embed(query, token, "RETRIEVAL_QUERY", admin, "comparison")).then(run).catch(() => null),
+    vector.then(values => values ? run(values, "rank") : null).catch(() => null),
+    vector.then(values => values ? run(values, "score") : null).catch(() => null),
   ]);
   const hybrid = fused?.some(hit => hit.visual !== null) ? fused : null;
-  return { query, keywords, hybrid, fallback: !hybrid?.length, observedAt: new Date() };
+  const scoreFusion = scored?.some(hit => hit.visualScore !== null) ? scored : null;
+  return { query, keywords, hybrid, scoreFusion, fallback: !hybrid && !scoreFusion, observedAt: new Date() };
 }
 
 const sourceSku = "G4";
@@ -90,7 +91,8 @@ async function retrieveEvidence() {
       { $limit: 1 },
       { $project: { ...project, details: { $meta: "scoreDetails" } } },
     ], { maxTimeMS: 4000 }).next().catch(() => null);
-    if (hit) return { sku: hit.sku, seller: hit.seller, hybrid: true, words: rank(hit, "words"), visual: rank(hit, "visual") };
+    if (hit) return { sku: hit.sku, seller: hit.seller, hybrid: true,
+      words: branchEvidence(hit.details, "words").rank ?? null, visual: branchEvidence(hit.details, "visual").rank ?? null };
   }
   const hit = await products.aggregate<Hit & { seller: string }>([
     ...ranking(slot, undefined, false, "sku"), { $limit: 1 }, { $project: project },

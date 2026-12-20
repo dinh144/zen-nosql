@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { createHash } from "node:crypto";
 import { MongoClient } from "mongodb";
@@ -10,6 +10,19 @@ const client = new MongoClient(process.env.MONGODB_URI!);
 const users = client.db(appDb.databaseName).collection<User>("users");
 
 test.afterAll(() => client.close());
+
+async function expectComparison(page: Page, en: boolean) {
+  const rankings = page.locator(".market-rankings");
+  await expect(rankings.getByRole("heading")).toHaveText([en ? "Keyword only" : "Chỉ từ khóa", "$rankFusion", "$scoreFusion"]);
+  if (process.env.ZEN_E2E_FIXTURE_HAIKU === "1" && !process.env.BASELINE_VECTOR) {
+    await expect(rankings.locator("li")).toHaveCount(3);
+    await expect(rankings.getByText(en ? "Could not create the vector or combine the search results."
+      : "Chưa tạo được véc-tơ hoặc chưa chạy được tìm kiếm kết hợp.", { exact: true })).toHaveCount(2);
+  } else {
+    await expect(rankings.locator("li")).toHaveCount(9, { timeout: 30000 });
+    await expect(rankings).toContainText(en ? /Raw scores:.*Vector \d+/ : /Điểm gốc:.*Véc-tơ \d+/);
+  }
+}
 
 test("admin alone can run the MongoDB check and review seven local days", async ({ page }) => {
   test.setTimeout(120000);
@@ -86,8 +99,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await page.getByLabel("Search label").fill("white dome");
     await page.getByRole("button", { name: "Compare live" }).click();
     await expect(page.getByText("“white dome Lamp”", { exact: false })).toBeVisible();
-    await expect(page.locator(".market-rankings li")).toHaveCount(6, { timeout: 30000 });
-    await expect(page.locator(".market-rankings")).toContainText(/Vector \d+/);
+    await expectComparison(page, true);
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       for (const theme of ["light", "dark"]) {
@@ -132,8 +144,7 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await expect(race).toContainText("Thành công 1 · Xung đột 1");
       await expect(race).toContainText("Đã xóa mã thử");
       await page.getByRole("button", { name: "So sánh trực tiếp" }).click();
-      await expect(page.locator(".market-rankings li")).toHaveCount(6, { timeout: 30000 });
-      await expect(page.locator(".market-rankings")).toContainText(/Véc-tơ \d+/);
+      await expectComparison(page, false);
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
         await page.evaluate(() => { window.scrollTo(0, 0); return document.fonts.ready; });

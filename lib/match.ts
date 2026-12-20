@@ -6,6 +6,8 @@ export type OfferEvidence = {
   source?: "hybrid" | "lexical" | "backfill";
   words?: number;
   visual?: number;
+  wordsScore?: number;
+  visualScore?: number;
 };
 export type Offer = Line & { available: number; score: number; evidence?: OfferEvidence };
 export type SetSlot = Slot & { offers: Offer[]; soldOut?: string[]; finishSoldOut?: boolean };

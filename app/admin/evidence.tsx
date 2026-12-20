@@ -14,8 +14,11 @@ import { localTime } from "../order-states";
 
 export default function Evidence({ en }: { en: boolean }) {
   const reduceMotion = useReducedMotion();
-  const localized = new Intl.NumberFormat(en ? "en-GB" : "vi-VN");
+  const locale = en ? "en-GB" : "vi-VN";
+  const localized = new Intl.NumberFormat(locale);
   const number = (value?: number | null) => value == null ? "—" : localized.format(value);
+  const scores = new Intl.NumberFormat(locale, { maximumSignificantDigits: 4 });
+  const score = (value: number | null) => value === null ? "—" : scores.format(value);
   const pendingIcon = reduceMotion ? <RefreshCw size={16} aria-hidden="true" />
     : <AnimatedRefresh size={16} aria-hidden="true" animate animation="rotate" />;
   const t = (vi: string, english: string) => en ? english : vi;
@@ -111,8 +114,8 @@ export default function Evidence({ en }: { en: boolean }) {
       <div className="market-row market-compare">
         <div>
           <h3>{t("So sánh thứ hạng", "Compare rankings")}</h3>
-          <p>{t("Mỗi lần chạy, Vertex tạo véc-tơ mới từ cùng nhãn dùng để tìm kiếm từ khóa.",
-            "Each comparison asks Vertex to create a new vector from the same label used for keyword search.")}</p>
+          <p>{t("Hai cách kết hợp dùng chung véc-tơ mới do Vertex tạo từ nhãn tìm kiếm. Từ khóa và véc-tơ có trọng số bằng nhau. $scoreFusion chuẩn hóa điểm về khoảng 0–1.",
+            "Both fusion methods share one fresh Vertex vector from the search label. Keyword and vector results have equal weight. $scoreFusion scales scores to 0–1.")}</p>
         </div>
       </div>
       <ValidatedForm kind="comparison" lang={en ? "en" : "vi"} action={search} className="market-search" pending={searching}>
@@ -148,24 +151,25 @@ export default function Evidence({ en }: { en: boolean }) {
           <p>“{comparison.query}” · {localTime(comparison.observedAt, en)}</p>
           {comparison.fallback && <p>{comparison.keywords?.length
             ? t("Không có kết quả kết hợp. Dùng kết quả từ khóa.", "Fusion fallback. Using keyword results.")
-            : t("Chưa nhận được kết quả từ khóa hoặc kết hợp.", "Neither search returned results.")}</p>}
+            : t("Chưa nhận được kết quả từ khóa hoặc kết hợp.", "No keyword or fusion results were returned.")}</p>}
           <div className="market-rankings">
-            {(["keywords", "hybrid"] as const).map(method => {
+            {(["keywords", "hybrid", "scoreFusion"] as const).map(method => {
               const hits = comparison[method];
               return <div key={method}>
-                <h4>{method === "keywords" ? t("Chỉ từ khóa", "Keyword only") : "$rankFusion"}</h4>
+                <h4>{method === "keywords" ? t("Chỉ từ khóa", "Keyword only") : method === "hybrid" ? "$rankFusion" : "$scoreFusion"}</h4>
                 {!hits ? <p>{method === "keywords" ? fallback : t("Chưa tạo được véc-tơ hoặc chưa chạy được tìm kiếm kết hợp.",
                   "Could not create the vector or combine the search results.")}</p>
                   : !hits.length ? <p>{t("Không có kết quả", "No results")}</p>
                   : <ol>{hits.map(hit => <li key={hit.sku}>
                     <b>{hit.sku}</b> · {hit.name}
                     {method === "hybrid" && <small>{t("Từ khóa", "Keyword")} {hit.words ?? "—"} · {t("Véc-tơ", "Vector")} {hit.visual ?? "—"}</small>}
+                    {method === "scoreFusion" && <small>{t("Điểm gốc", "Raw scores")}: {t("Từ khóa", "Keyword")} {score(hit.wordsScore)} · {t("Véc-tơ", "Vector")} {score(hit.visualScore)}</small>}
                   </li>)}</ol>}
               </div>;
             })}
           </div>
-          {comparison.hybrid?.length ? <p>{t("Các kết quả cùng điểm có cùng hạng. Dấu — nghĩa là sản phẩm không nằm trong 40 kết quả đầu của cách tìm đó.",
-            "Tied scores share a rank. A dash means the product was outside the top 40 for that search method.")}</p> : null}
+          {!comparison.fallback && <p>{t("Trong $rankFusion, các kết quả cùng điểm có cùng hạng. Dấu — nghĩa là cách tìm đó không trả về hạng hoặc điểm cho sản phẩm.",
+            "In $rankFusion, tied scores share a rank. A dash means that search method did not report a rank or score for the product.")}</p>}
         </>}
       </div>
     </section>
