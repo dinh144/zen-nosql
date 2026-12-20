@@ -11,6 +11,7 @@ import { current } from "../../lib/auth";
 import { shopCards, validCategory } from "../../lib/catalogue";
 import { categories, features, labels } from "../../lib/model";
 import CategoryTabs from "./category-tabs";
+import ImageSearch from "./image-search";
 import CatalogueSignIn from "./sign-in";
 import { CatalogueHeader, type Filters } from "./header";
 import { attribute, priceFormatter } from "./display";
@@ -56,6 +57,7 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
           <h1>{t("Khám phá sản phẩm", "Browse products")}</h1>
           <p>{t("Tra cứu giá, mã sản phẩm và thông số trong danh mục của zen.", "Look up prices, SKUs and specifications in the zen catalogue.")}</p>
         </div>
+        {account?.role === "buyer" && <ImageSearch locale={query.lang} />}
         <section className="browse" data-browsing={account?.role !== "buyer"} id="browse" aria-labelledby="browse-title">
           <div className="browse-heading">
             <h2 id="browse-title">{t("Sản phẩm trong danh mục", "Catalogue products")}</h2>
