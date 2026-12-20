@@ -31,6 +31,44 @@ async function login(page: Page) {
   await page.context().addCookies([{ url: page.url(), name: "zen", value: token }]);
 }
 
+test("budget minimum keeps checkout visible and preserves keyboard focus", async ({ page }) => {
+  test.setTimeout(120000);
+  await login(page);
+  for (const lang of ["vi", "en"]) for (const width of [320, 390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+    await page.goto("/?lang=" + lang);
+    const slider = page.getByRole("slider");
+    await slider.focus();
+    await slider.press("Home");
+    const checkout = page.locator(".board .checkout").first();
+    const minimum = checkout.locator(".studio-minimum-budget");
+    const action = minimum.getByRole("button");
+    await expect(action).toContainText(lang === "vi" ? "1.800.000" : "1,800,000");
+    const geometry = await checkout.evaluate(element => {
+      const total = element.querySelector(".total")!.getBoundingClientRect();
+      const button = element.querySelector(".buy")!.getBoundingClientRect();
+      const row = element.querySelector(".studio-minimum-budget")!.getBoundingClientRect();
+      return { total: [total.left, total.right, total.top, total.bottom], button: [button.left, button.right, button.top, button.bottom], row: [row.left, row.right, row.top, row.bottom] };
+    });
+    expect(geometry.total[1]).toBeLessThanOrEqual(geometry.button[0] + 1);
+    expect(geometry.row[2]).toBeGreaterThanOrEqual(Math.max(geometry.total[3], geometry.button[3]) - 1);
+    for (const selector of [".total strong", ".studio-g-details-link", ".buy", ".studio-minimum-budget button"]) {
+      await checkout.locator(selector).scrollIntoViewIfNeeded();
+      expect(await checkout.locator(selector).evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const hit = document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+        return !!hit && (element === hit || element.contains(hit));
+      }), selector).toBe(true);
+    }
+    await action.focus();
+    await action.press("Enter");
+    await expect(slider).toBeFocused();
+    await expect(slider).toHaveAttribute("aria-valuenow", "1800000");
+    await expect(checkout.locator(".buy")).toBeEnabled();
+    await expect(page.locator(".studio-budget-feedback").first()).toContainText(lang === "vi" ? "các món vẫn giữ nguyên" : "set unchanged");
+  }
+});
+
 async function capture(page: Page, path: string, name: string) {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });

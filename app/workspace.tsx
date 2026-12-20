@@ -493,8 +493,9 @@ export default function Workspace({
   }
 
   const total = totalPrice(items);
-  const minimumSet = total > budget ? cheapestSet(slots, pins) : null;
+  const minimumSet: Offer[] | null = total > budget ? cheapestSet(slots, pins) : null;
   const minimumTotal = minimumSet ? totalPrice(minimumSet) : null;
+  const minimumBudget = minimumTotal === null ? null : Math.max(1000000, Math.ceil(minimumTotal / 50000) * 50000);
   const [pinMotion, setPinMotion] = useState<{ index: number; selection: typeof pins } | null>(null);
   useEffect(() => {
     if (!pinMotion) return;
@@ -831,12 +832,13 @@ export default function Workspace({
       </Button>
       {minimumTotal !== null && <div className="studio-minimum-budget">
         <p>{t(`Bộ rẻ nhất còn hàng có tổng ${money(minimumTotal)}.`, `The cheapest available set totals ${money(minimumTotal)}.`)}</p>
-        {minimumTotal <= (scene ? 12000000 : 5000000) && <Button variant="zen" type="button" className="link" onClick={() => {
-          const nextBudget = Math.max(1000000, Math.ceil(minimumTotal / 50000) * 50000);
+        {minimumBudget !== null && minimumBudget <= (scene ? 12000000 : 5000000) && <Button variant="zen" type="button" className="link" onClick={() => {
+          const nextBudget = minimumBudget;
           invalidatePreview(); setBudget(nextBudget);
           setEdited({ slots, pins, budget: nextBudget, items: minimumSet!, undo: null });
-          setBudgetStatus("updated");
-        }}>{t("Đặt ngân sách theo bộ này", "Set budget to this amount")}</Button>}
+          setBudgetStatus(minimumSet!.length === items.length && minimumSet!.every((offer, i) => offer.sku === items[i].sku) ? "same" : "updated");
+          studio.current?.querySelector<HTMLElement>('.budget input[type="range"]')?.focus();
+        }}>{t(`Đặt ngân sách ${money(minimumBudget)}`, `Set budget to ${money(minimumBudget)}`)}</Button>}
       </div>}
     </div>
   );
@@ -995,9 +997,9 @@ export default function Workspace({
               </p>
               {(busy || matching || editBusy) && <div className="studio-progress" role="status">
                 <strong>{t("zen đang xử lý", "zen is working")}</strong>
-                {editBusy ? <span>{t("Đang tìm phương án…", "Finding options…")}</span> : <ol>
+                {editBusy ? <span>{t("Đang xử lý yêu cầu…", "Processing your request…")}</span> : <ol>
                   <li>{busy ? t("Đang gửi và phân tích ảnh…", "Uploading and analysing your photo…") : t("Đã phân tích ảnh", "Photo analysed")}</li>
-                  <li>{matching ? t("Đang lưu nhãn và tìm sản phẩm…", "Saving labels and finding products…") : t("Chờ kiểm tra nhãn và phối sản phẩm", "Review labels before matching products")}</li>
+                  <li>{matching ? t("Đang xử lý nhãn…", "Processing labels…") : t("Chờ kiểm tra nhãn và phối sản phẩm", "Review labels before matching products")}</li>
                 </ol>}
               </div>}
               {scene && (
