@@ -267,7 +267,7 @@ Hai cột kết hợp trong trang quản trị dùng chung véc-tơ truy vấn v
 
 Khi mở chi tiết từ thẻ danh mục, ảnh có thể chuyển tiếp giữa hai trang trên trình duyệt hỗ trợ. Người dùng chọn giảm chuyển động vẫn mở được chi tiết mà không cần hiệu ứng.
 
-**Nhánh ngữ nghĩa tùy chọn.** Chỉ mục semantic dùng autoEmbed với voyage-4-lite để tự tạo véc-tơ 256 chiều từ description, không thay embedding2. Trong thử nghiệm cục bộ với một tiến trình ghi, chỉ mục sẵn sàng sau 31,028 giây; truy vấn lọc loại đèn trả đúng ba đèn và không lẫn ghế. Trên bản W3 trực tuyến, chỉ mục chưa sẵn sàng do giới hạn lượt gọi dịch vụ. Bảng so sánh chỉ có hạng và điểm gốc của từ khóa và Gemini, không có số liệu Voyage. Nếu không có nhánh véc-tơ, hệ thống dùng từ khóa.
+**Nhánh ngữ nghĩa tùy chọn.** Chỉ mục semantic dùng autoEmbed với voyage-4-lite để tạo véc-tơ 256 chiều từ description, không thay embedding2. Khi thử cục bộ với một tiến trình ghi, chỉ mục sẵn sàng sau 31,028 giây; truy vấn lọc loại đèn trả đúng ba đèn. Ngày 21/12/2026, với cùng ví dụ chuột than chì trên W6 trực tuyến, có lần giao diện ghi nhận đóng góp của Voyage, có lần báo thử lại không dùng Voyage. Trạng thái chỉ mục không bảo đảm đóng góp. Mỗi cột kết hợp ghi kết quả của lần chạy đó. Khi bỏ Voyage, hệ thống vẫn có thể kết hợp từ khóa với Vertex.
 
 ---
 
@@ -438,9 +438,9 @@ Kiểm thử với hai người cùng đặt món cuối cho thấy chỉ một 
 
 MongoDB Manual: Data Modeling, Multikey Indexes, Transactions, TTL Indexes, Change Streams, $facet, $densify, $fill và $setWindowFields. MongoDB Search: $search, $vectorSearch, $rankFusion và $scoreFusion.
 
-Mã nguồn zen, bản f512c9f: lib/search.ts, lib/embed.ts, lib/image-search.ts, lib/assistant/tools.ts, lib/seller-orders.ts, lib/checkout.ts, lib/reports.ts và lib/order-feed.ts. Kết quả Q1: docs/quantization-bench.json; mã đo: scripts/quantization-bench.ts.
+Mã nguồn zen, bản ce50165: lib/search.ts, lib/embed.ts, lib/image-search.ts, lib/assistant/tools.ts, lib/seller-orders.ts, lib/checkout.ts, lib/reports.ts và lib/order-feed.ts. Kết quả Q1: docs/quantization-bench.json; mã đo: scripts/quantization-bench.ts.
 
-Kiểm tra trực tuyến ngày 20/12/2026: cả ba vai đăng nhập được; ảnh mẫu trả đèn G0 đầu tiên, giỏ một chuột G1444 khớp số tiền 120.000 ₫ trên Stripe thử. Nhóm không nhập thẻ. Ngày 21/12, kiểm thử cục bộ đạt 298 ca đơn vị và 98 ca trình duyệt; bỏ qua 6 ca có điều kiện, không có ca thất bại.
+Kiểm tra trực tuyến ngày 20/12/2026: cả ba vai đăng nhập được; ảnh mẫu trả đèn G0 đầu tiên, giỏ một chuột G1444 khớp số tiền 120.000 ₫ trên Stripe thử. Nhóm không nhập thẻ. Ngày 21/12, kiểm thử cục bộ đạt 302 ca đơn vị và 98 ca trình duyệt; bỏ qua 6 ca có điều kiện, không có ca thất bại.
 
 ---
 

@@ -2,7 +2,7 @@
 
 **13:00, thứ Hai 21/12/2026 · Phòng A104 · 126CPQH02**
 
-**Đề tài:** Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js). Thứ tự phụ trách theo phụ lục `docs/report/bao-cao.md:451`. Mã nguồn đối chiếu: `f512c9f`. Trả lời phần đầu trước; phần in nghiêng là mốc mở mã khi thầy hỏi sâu.
+**Đề tài:** Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js). Thứ tự phụ trách theo phụ lục `docs/report/bao-cao.md:451`. Mã nguồn đối chiếu: `ce50165`. Trả lời phần đầu trước; phần in nghiêng là mốc mở mã khi thầy hỏi sâu.
 
 ## Định · Studio
 
@@ -20,7 +20,7 @@
 
 **Tìm bằng ảnh khác Studio thế nào?** Danh mục tìm các mặt hàng gần ảnh truy vấn, tùy chọn lọc theo loại, không tách thành nhiều vùng. Studio dùng nhận dạng vùng trước khi truy xuất/chọn bộ, và có thể dùng crop của ảnh người mua. Ảnh mẫu trả `G0` ở lần W2; đó không phải phép đo chất lượng hay bảo đảm thứ hạng. *`app/catalogue/image-search.tsx:18`, `lib/image-search.ts`, `lib/search.ts:247`.*
 
-**`$rankFusion` khác `$scoreFusion`? Có chạy ngữ nghĩa trên site không?** Một bên gộp vị trí xếp hạng, bên kia gộp điểm sau chuẩn hóa; **Điểm gốc** là điểm từng nhánh, không phải điểm hợp nhất. Nếu không tạo được véc-tơ, có đường từ khóa; vẫn cần mongot. W3b trực tuyến chỉ có số liệu từ khóa và Vertex. Chỉ mục `semantic` chưa sẵn sàng do giới hạn lượt gọi. Trong thử nghiệm cục bộ dùng Voyage thật, autoEmbed với một tiến trình ghi đã trả đúng ba đèn, không lẫn ghế. Không suy ra điểm Voyage từ hạng của Gemini. *`lib/search.ts:19`, `lib/search.ts:44`, `lib/evidence.ts:66`, `app/admin/evidence.tsx:139`.*
+**`$rankFusion` khác `$scoreFusion`? Có chạy ngữ nghĩa trên site không?** Một bên gộp vị trí xếp hạng, bên kia gộp điểm sau chuẩn hóa; **Điểm gốc** là điểm từng nhánh, không phải điểm hợp nhất. Ngày 21/12/2026, cùng ví dụ chuột than chì, W6 trực tuyến có lần hiện Voyage đóng góp, lần khác hiện thử lại không dùng Voyage. Đọc **Lần chạy này** ở từng cột, không suy từ trạng thái chỉ mục. Không ghi nhận đóng góp khác với không chạy. Khi bỏ Voyage, hệ thống vẫn có thể kết hợp từ khóa và Vertex; nếu không tạo được véc-tơ thì còn đường từ khóa. Cả hai đều cần mongot. *`lib/search.ts:19`, `lib/search.ts:44`, `lib/evidence.ts:66`, `app/admin/evidence.tsx:139`.*
 
 **Chat biết chuột rẻ nhất thế nào? Có bịa giá không?** `cheapest_products` tra danh mục, nối tồn, lọc SKU còn bán rồi sắp theo giá, không chọn “rẻ nhất” từ một danh sách xếp hạng ngắn. `show_products` lấy thẻ SKU đã tra. Giá/tồn trên thẻ đến từ DB; văn bản mô hình vẫn cần đối chiếu, nhất là khi thiếu trích dẫn. SSE gửi tiến trình rồi câu trả lời; nhanh/chậm tùy lần, không cam kết chạy mượt từng chữ. *`lib/assistant/tools.ts:30`, `lib/assistant/tools.ts:99`, `lib/assistant/agent.ts:22`, `app/api/assistant/chat/route.ts`.*
 
