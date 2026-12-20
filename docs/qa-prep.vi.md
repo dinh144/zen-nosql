@@ -1,45 +1,64 @@
-# Vấn đáp bảo vệ đồ án NoSQL · Nhóm 14
+# zen · Vấn đáp bảo vệ đồ án NoSQL · Nhóm 14
 
 **13:00, thứ Hai 21/12/2026 · Phòng A104 · 126CPQH02**
 
-**Nguyễn Hữu Định và Nguyễn Minh Tuệ**
+**Đề tài:** Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js). Thứ tự phụ trách theo phụ lục `docs/report/bao-cao.md:424`. Mã nguồn đối chiếu: `310a5eb`. Trả lời phần đầu trước; phần in nghiêng là mốc mở mã khi thầy hỏi sâu.
 
-**Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)**
+## Định · Studio
 
-Các vị trí mã nguồn dưới đây trỏ tới bản sản phẩm `f777ecd`.
+**Từ ảnh tới bộ sản phẩm, AI làm phần nào?** Sonnet nhận dạng tối đa bốn vùng nổi bật thuộc danh mục cho phép, trả loại, mô tả và hộp tọa độ; ảnh mơ hồ có thể cần người dùng sửa nhãn. Tìm kiếm sinh ứng viên; mã ứng dụng kiểm tồn, ngân sách và ghim. Mô hình không đặt đơn. *`lib/vision.ts:44`, `lib/search.ts:247`, `lib/match.ts:33`.*
 
-| Câu hỏi | Trả lời ngắn | Mở mã |
-| --- | --- | --- |
-| Vì sao chọn MongoDB? | Mỗi sản phẩm được đọc cùng ảnh, thuộc tính và biến thể. BSON hỗ trợ nhúng các dữ liệu đó; Search nằm cạnh danh mục, còn replica set hỗ trợ giao dịch tồn kho. SQL vẫn là phương án phù hợp nếu cần nhiều phép nối tùy ý hoặc khóa ngoại được DB bảo đảm. | `lib/schema.ts:39`, `lib/search.ts:9`, `lib/checkout.ts:51` |
-| Tại sao không nhúng tồn kho và người bán? | Tồn cập nhật theo SKU với nhịp khác mô tả sản phẩm; nhiều sản phẩm dùng chung hồ sơ một cửa hàng. Đơn lại nhúng ảnh chụp dòng hàng để lưu giá lúc đặt. | `lib/schema.ts:20`, `lib/schema.ts:39`, `lib/schema.ts:65` |
-| Có schema không? | Có chín collection được kiểm tra strict. `pnpm schema` tạo collection hoặc dùng `collMod`; validator kiểm kiểu, trường bắt buộc, cấu trúc mảng và thuộc tính theo danh mục. | `lib/schema.ts:33`, `lib/schema.ts:116` |
-| Unique multikey có bảo đảm gì? | SKU không trùng giữa hai document sản phẩm. Unique multikey không tự chặn hai giá trị lặp trong cùng một document; đừng nhầm phạm vi. | `lib/schema.ts:126`, `lib/checkout.ts:59` |
-| Vì sao dùng con trỏ? | Truy vấn đã lọc theo `lines.seller`, sắp xếp giảm dần theo `created` rồi `_id`. Cặp khóa phân giải ngày trùng nhau; dùng mốc cuối trang và lấy thêm một dòng để phát hiện trang tiếp. | `lib/schema.ts:130`, `lib/seller-orders.ts:29` |
-| Người bán có thấy cả đơn của cửa hàng khác không? | Không. Ngoài lọc đơn có dòng của họ, phép chiếu chỉ trả các dòng của chính người bán; không trả thông tin người mua. | `lib/seller-orders.ts:6` |
-| Hai nhánh tìm kiếm làm gì? | `words` dùng danh mục và mô tả; `visual` dùng vector 256 chiều, cosine và lọc danh mục. `$rankFusion` kết hợp thứ hạng. Không có vector thì có đường từ khóa; tồn kho và giá phải được kiểm lại. | `lib/catalogue-indexes.ts:4`, `lib/search.ts:9`, `lib/search.ts:187` |
-| Hỏi đáp có bịa giá không? | Lấy ứng viên theo danh mục, đối chiếu kho và hiển thị dữ liệu trích dẫn từ DB. Khi thiếu bằng chứng, trả thông báo không đủ thông tin. | `lib/assistant/qa.ts:11` |
-| Hai tab cùng sửa giỏ thì sao? | Khi sửa báo giá, bộ lọc phải khớp cả buyer và `revision`; lần ghi thành công đổi revision. Xác nhận lại cùng revision trả đơn đã có thay vì giữ lần nữa. | `lib/purchases.ts:67`, `lib/checkout.ts:51` |
-| Vì sao phải dùng transaction? | Cập nhật tồn từng SKU và ghi đơn phải cùng thành công. Điều kiện `available >= qty` chặn giữ quá số lượng; khi hủy hoặc hết hạn, lượng giữ được trả lại trong transaction. | `lib/checkout.ts:46`, `lib/checkout.ts:86` |
-| TTL cho đơn hay phiên? Có change stream không? | Không. TTL chỉ dọn cache `studioIntents`; hạn phiên do truy vấn xác thực kiểm tra. Đơn giữ 45 phút và cần đối soát, đổi trạng thái và trả tồn kho thay vì xóa. Ứng dụng dùng lịch quét và webhook, không đăng ký change stream. | `lib/schema.ts:141`, `lib/set-intent-provider.ts:18`, `lib/auth.ts:11`, `instrumentation.ts:4`, `lib/expire-holds.ts:6` |
-| Tại sao admin không đếm lặp đơn nhiều dòng? | `$match` giới hạn cửa sổ bảy ngày Việt Nam. `$facet` để nhánh ngày đếm theo đơn; chỉ nhánh cửa hàng và SKU mới dùng `$unwind`. Đơn đang giữ không tính vào doanh thu đã thanh toán. | `lib/reports.ts:28`, `lib/reports.ts:44` |
-| Có thể kết luận fusion tốt hơn từ bảng đo không? | Chưa. Cả bốn phương án đạt 11/12 trong top 3 trên bộ đo lưu trước đây; thời gian không tính embedding và tra kho. Cần mẫu lớn hơn và nhiều truy vấn khó. | `docs/mongodb.md:100` |
+**Có tối ưu toàn cục không? Nếu ngân sách không đủ thì sao?** Không tối ưu trên toàn danh mục. Duyệt chính xác trong tập ứng viên khi có tối đa 4.096 tổ hợp; trên ngưỡng dùng cách chọn gần đúng rồi giảm chi phí. Món ghim được cố định, mỗi SKU phải đủ số lượng; nếu vượt ngân sách, chỉ rõ chênh lệch, không coi đó là bộ mua được. *`lib/match.ts:16`, `lib/match.ts:33`, `app/workspace.tsx:820`.*
 
-## Trình diễn trong mười phút
+**“Thêm một đèn nữa” khác “đổi đèn” thế nào?** Thêm một vị trí đèn, giữ đèn hiện tại nếu yêu cầu hợp lệ và còn đủ ngân sách/tồn; không tăng số lượng trong giỏ và không tự thay đèn cũ. Người mua xem đề xuất trước, rồi mới áp dụng hoặc hoàn tác. *`lib/set-intent.ts`, `lib/set-edits.ts`, `app/workspace.tsx:611`, `app/workspace.tsx:1179`.*
 
-1. Mở Studio và một document `products` đã chiếu bỏ trường không cần. Chỉ các biến thể nhúng và SKU tham chiếu tới kho.
-2. Tải ảnh mẫu, kiểm tra nhãn, ghim một món và đổi ngân sách. Trình bày đề xuất trước và sau, rồi xác nhận.
-3. Chỉ hai chỉ mục tìm kiếm và câu trả lời có trích dẫn. Nếu dùng số đo explain trên slide, nói rõ đó là lần đo lịch sử có ghi trong `docs/mongodb.md`.
-4. Dùng môi trường demo riêng để giữ và nhả một SKU. Minh họa `available`/`held` trước và sau. Nếu mở Stripe, chỉ dùng chế độ thử, không dùng thông tin cá nhân hoặc phương thức thanh toán thật.
-5. Đổi sang hai hồ sơ trình duyệt đã chuẩn bị cho seller và admin; chỉ phạm vi người bán, con trỏ và báo cáo theo ngày.
+**Có cần chờ MongoDB xóa cache để thử hết hạn không?** Không. TTL dọn `studioIntents` bất đồng bộ; ứng dụng tự kiểm `expiresAt` rồi bỏ kết quả cũ. Kiểm thử đưa hạn về quá khứ, số lượt gọi giả lập tăng từ 6 lên 7. Đó là kiểm hành vi ứng dụng, không đo độ trễ bộ dọn TTL. *`lib/schema.ts:144`, `lib/set-intent-provider.ts:21`, `tests/ai-usage.test.ts:195`.*
 
-## Dự phòng khi mất mạng hoặc nhà cung cấp lỗi
+## Định · Danh mục: từ khóa, vector và hỏi đáp
 
-Demo chính dùng cấu hình live của người trình bày. Dự phòng phải chuẩn bị **trước buổi bảo vệ** trên máy cục bộ có Node, Chromium, MongoDB replica set và mongot. Dùng `goc_e2e` trên một replica set riêng chỉ lắng nghe loopback; không sao chép hoặc kết nối `goc`. Cấu hình `MONGODB_URI` cục bộ trong môi trường riêng, chạy `MONGODB_DB=goc_e2e pnpm schema` và `MONGODB_DB=goc_e2e pnpm seed`, rồi `pnpm build`. Không nạp API key nhà cung cấp, ADC hay cấu hình Stripe thật.
+**Có những chỉ mục tìm kiếm nào?** `words` tìm trên mô tả với lọc loại. Nhánh truy vấn `visual` dùng chỉ mục `multimodal` trên `embedding2` 768 chiều (Gemini embedding 2, cosine), cùng không gian cho ảnh và chữ. `multimodal_float` dùng để so với bản lượng tử hóa scalar. 256 chiều của `embedding` là cấu hình cũ; `semantic` dùng Voyage 256 chiều riêng, tùy cấu hình, không thay `embedding2`. *`lib/catalogue-indexes.ts:5`, `lib/catalogue-indexes.ts:35`, `lib/search.ts:44`, `lib/embed.ts:7`.*
 
-```sh
-ZEN_TEST_USE_SEEDED_DB=1 ZEN_E2E_FIXTURE_HAIKU=1 \
-ZEN_INLINE_EDITS=1 ZEN_TEXT_EDITS=1 ZEN_CATALOGUE_QA=1 \
-pnpm e2e --headed e2e/buyer-handoff.spec.ts
-```
+**Tìm bằng ảnh khác Studio thế nào?** Danh mục tìm các mặt hàng gần ảnh truy vấn, tùy chọn lọc theo loại, không tách thành nhiều vùng. Studio dùng nhận dạng vùng trước khi truy xuất/chọn bộ, và có thể dùng crop của ảnh người mua. Ảnh mẫu trả `G0` ở lần W2; đó không phải phép đo chất lượng hay bảo đảm thứ hạng. *`app/catalogue/image-search.tsx:18`, `lib/image-search.ts`, `lib/search.ts:247`.*
 
-Playwright lo khởi động hai máy chủ nội bộ và kích hoạt fixture. `tests/setup-database.ts:38` dùng dữ liệu đã seed trực tiếp với cờ trên, nhưng vẫn đợi `words` và `visual` báo READY. `playwright.config.ts:8` bật bộ chặn mạng và cấu hình Stripe giả lập. Fixture kiểm tra kịch bản xác định trước, không chứng minh chất lượng AI live. Nếu mongot không sẵn sàng, trình bày bộ mẫu và sơ đồ/ảnh lưu, không tuyên bố vừa chạy luồng AI.
+**`$rankFusion` khác `$scoreFusion`? Có chạy ngữ nghĩa trên site không?** Một bên gộp vị trí xếp hạng, bên kia gộp điểm sau chuẩn hóa; **Điểm gốc** hiển thị là điểm từng nhánh, không phải điểm hợp nhất. Nếu không tạo được vector, có đường từ khóa; vẫn cần mongot. W2 xác nhận từ khóa + Vertex, không xác nhận hạng ngữ nghĩa. W3 có kiểm tra trạng thái và nhánh tùy chọn trong mã; không kết luận tham gia chỉ vì thấy “kết hợp”, trạng thái sẵn sàng hay dấu gạch. *`lib/search.ts:19`, `lib/search.ts:44`, `lib/evidence.ts:66`, `app/admin/evidence.tsx:139`.*
+
+**Chat biết chuột rẻ nhất thế nào? Có bịa giá không?** `cheapest_products` tra danh mục, nối tồn, lọc SKU còn bán rồi sắp theo giá, không chọn “rẻ nhất” từ một danh sách xếp hạng ngắn. `show_products` lấy thẻ SKU đã tra. Giá/tồn trên thẻ đến từ DB; văn bản mô hình vẫn cần đối chiếu, nhất là khi thiếu trích dẫn. SSE gửi tiến trình rồi câu trả lời; nhanh/chậm tùy lần, không cam kết chạy mượt từng chữ. *`lib/assistant/tools.ts:30`, `lib/assistant/tools.ts:99`, `lib/assistant/agent.ts:22`, `app/api/assistant/chat/route.ts`.*
+
+**Bảng 3.3 có chứng minh tìm lai tốt hơn không?** Không. Một truy vấn “orange dome”, 10 lượt mỗi cách sau khởi động, trung vị 13,14 ms từ khóa và 25,23 ms tìm lai. Dùng lại vector tổng hợp P1060 của cấu hình cũ, không đo tạo vector, không chấm độ đúng. Đây là phép đo khác với Q1 và khác so sánh trực tiếp trên site. *`docs/report/bao-cao.md:250`.*
+
+**Q1 cho thấy scalar có lợi hơn không?** Không trong phép đo này. Đây là 50 truy vấn cục bộ ngày 20/12/2026, không phải lưu lượng người dùng hay số đo AWS. Chuẩn là truy vấn float chính xác; bỏ ID sản phẩm nguồn và so độ trùng ID trong 10 kết quả đầu. Mười bảy truy vấn có điểm bằng nhau ở ranh giới hạng 10/11. Dung lượng cấp phát là đĩa, không phải RAM. *`docs/quantization-bench.json:1`, `scripts/quantization-bench.ts`, `app/admin/quantization.tsx:8`.*
+
+| Chỉ số Q1 | Scalar ANN | Float ANN |
+| --- | ---: | ---: |
+| Recall@10 theo ID | 91% | 100% |
+| Độ trễ p95 | 29,55 ms | 25,10 ms |
+| Dung lượng đĩa cấp phát | 19.599.360 byte | 15.634.432 byte |
+
+## Định · Cơ sở dữ liệu và triển khai
+
+**Vì sao MongoDB? Nhúng gì, tham chiếu gì?** Ảnh, thuộc tính và biến thể hay đọc cùng sản phẩm nên nhúng. Tồn `inventory` cập nhật độc lập theo SKU; cửa hàng dùng chung được tham chiếu. Đơn nhúng snapshot dòng hàng để giữ giá lúc đặt. BSON không có nghĩa là bỏ lược đồ; SQL vẫn hợp nếu trọng tâm là join tùy ý và khóa ngoại. *`lib/schema.ts:39`, `lib/schema.ts:68`, `docs/report/bao-cao.md:74`.*
+
+**Có validator không? Unique multikey đảm bảo gì?** `pnpm schema` tạo hoặc cập nhật validator cho chín collection: kiểu, trường bắt buộc và ràng buộc theo loại. Unique `variants.sku` chống trùng giữa các document sản phẩm, không tự chặn giá trị lặp trong mảng của cùng một document. *`lib/schema.ts:34`, `lib/schema.ts:119`, `lib/schema.ts:129`.*
+
+**Vì sao đo 20 đơn mà UI có 10? Có nhanh hơn 5.000 lần không?** Ngày 16/12/2026, trên 100.000 đơn seed ở `goc_e2e`, cùng bộ lọc cửa hàng/ngày và `limit(20)`, ép quét tự nhiên đọc 100.000 document; với chỉ mục đọc 20 và vẫn trả 20. Đó là tỷ lệ số tài liệu đọc, không phải thời gian. UI lấy 11 để hiện 10 và phát hiện trang sau; có thứ tự `created`, `_id` để tách ngày trùng. *`docs/report/bao-cao.md:166`, `lib/schema.ts:132`, `lib/seller-orders.ts:29`.*
+
+**Hai người tranh món cuối thì đo gì?** Kiểm chứng admin thử cùng điều kiện giữ kho trên một SKU thử: 1 thành công, 1 xung đột, `available = 0`, `held = 1`, rồi xóa SKU thử. Kiểm thử riêng mới đi hết đường đặt đơn, hoàn tác và gửi lại; không lấy ảnh cuộc đua làm chứng cứ Stripe đã trả tiền. *`tests/race.test.ts:8`, `tests/race.test.ts:26`, `lib/checkout.ts:46`.*
+
+**TTL dùng cho đơn hay phiên? Có Change Stream không?** Phiên kiểm hạn khi xác thực; TTL dùng cho cache lệnh Studio, không xóa đơn. Giữ hàng 45 phút, cần quét/đối soát và đổi trạng thái, hoàn tồn nếu chưa trả. Có MongoDB Change Stream trên đơn, phát SSE tới người bán/quản trị theo quyền; nó không thay cho đối soát Stripe. *`lib/auth.ts:11`, `lib/hold-duration.ts:1`, `lib/expire-holds.ts`, `lib/order-feed.ts:63`, `app/api/orders/feed/route.ts`.*
+
+**AWS gồm gì? Có chịu mất máy không?** Next.js nhận yêu cầu qua Caddy HTTPS; MongoDB replica set và mongot ở mạng Docker riêng trên một Lightsail. Replica set phục vụ giao dịch và Change Stream; một máy không phải sẵn sàng cao. Dữ liệu seed và đối chứng nằm ở môi trường thử riêng, không lấy số thử để khẳng định năng lực của site. *`docs/deploy.md:3`, `deploy/compose.yaml`, `docs/report/bao-cao.md:120`.*
+
+## Tuệ · Phần chừa để bổ sung
+
+Theo phụ lục, điền câu hỏi và câu trả lời ngắn theo ba mục sau:
+
+- **Giỏ hàng và đơn — báo giá, giữ hàng, thanh toán thử.** Mã để tra: `lib/purchases.ts:94`, `lib/checkout.ts:51`, `lib/stripe.ts:107`.
+- **Người bán — cập nhật kho, xem đơn, phân trang.** Mã để tra: `app/seller/inventory/actions.ts`, `lib/seller-orders.ts:6`.
+- **Quản trị — thống kê doanh thu và chi phí AI.** Mã để tra: `lib/reports.ts:42`, `lib/ai-usage.ts`.
+
+## Đối chiếu khi thầy hỏi bằng chứng
+
+- **Trực tuyến W2, 20/12/2026:** đã đối chiếu câu hỏi chuột, thẻ `G1444`, giỏ và số tiền Stripe; dừng trước nhập thẻ. Chưa xác nhận thanh toán, webhook hoặc ngữ nghĩa trực tuyến. Mã W3 không phải biên bản kiểm tra lại site.
+- **Cục bộ:** benchmark Q1 và kiểm thử fixture trả lời các câu hỏi khác nhau. `pnpm demo:local` là phương án dự phòng; trưởng nhóm kiểm lại các khác biệt trước giờ. Không lấy kết quả giả lập làm bằng chứng về độ chính xác của mô hình, tốc độ AWS hay thanh toán thật.
+- **Phạm vi đã giao:** khách duyệt danh mục/xem chi tiết/so sánh; ảnh danh mục và chat cần người mua. Người bán xem đơn và sửa tồn của mình, không tạo listing. Lệnh tự do là trong Studio, không phải trong giỏ.
+- **Kịch bản thao tác:** `docs/demo-5min.vi.md` hoặc `docs/demo-10min.vi.md`. Khi chạy Stripe test, chỉ chủ demo tự nhập thẻ test; chuyển hướng thành công không đồng nghĩa đã trả tiền.
