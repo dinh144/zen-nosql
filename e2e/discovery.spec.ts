@@ -128,6 +128,30 @@ test("signing in keeps the comparison and the selected catalogue category", asyn
   await expect(page.locator("main h1")).toBeFocused();
 });
 
+test("buyers reach chat by keyboard before the catalogue results", async ({ page, email }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("[name=email]").fill(email);
+  await dialog.locator("[name=password]").fill(crypto.randomUUID());
+  await dialog.locator("[value=register]").click();
+  await expect(dialog).toBeHidden();
+  await page.goto("/catalogue?lang=vi&category=mouse");
+  await expect(page.getByText("Chọn ảnh", { exact: true })).toBeVisible();
+  const trigger = page.getByRole("button", { name: "Hỏi zen" });
+  await expect(trigger).toBeVisible();
+  for (let stop = 0; stop < 12; stop++) {
+    await page.keyboard.press("Tab");
+    if (await trigger.evaluate(button => button === document.activeElement)) break;
+    await expect(page.locator(".browse-card:focus")).toHaveCount(0);
+  }
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
 test("guest can browse indexed categories and retain language and theme", async ({ page }) => {
   await page.goto("/catalogue?lang=en&theme=dark");
   const categories = page.getByRole("navigation", { name: "Product categories" });
