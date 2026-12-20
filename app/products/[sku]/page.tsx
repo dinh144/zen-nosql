@@ -83,7 +83,6 @@ export default async function ProductPage({ params, searchParams }: {
           {sameSpecs && <span>{t("Không có khác biệt về thông số được ghi nhận.", "The listed specifications are identical.")}</span>}
           <Link href={{ pathname: path, query }}>{t("Dừng so sánh", "Stop comparing")}</Link>
         </Alert>}
-        <p className="browse-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
         <div className="offer-grid">
           {offers.map((offer) => (
             <ProductDetailOne key={offer.sku}
@@ -116,6 +115,7 @@ export default async function ProductPage({ params, searchParams }: {
           </Compare>}
         </div>
         {second && first.image === second.image && <p className="browse-note">{t("Hai mã dùng chung ảnh minh họa.", "Both offers use the same sample image.")}</p>}
+        <p className="browse-note">{t("Sản phẩm hư cấu. Ảnh chỉ để minh họa.", "Fictional products. Images are illustrative.")}</p>
         <p className="browse-note">{t(
           "MongoDB · Tra cứu tối đa hai mã và ghép dữ liệu cửa hàng, kho hàng bằng $lookup.",
           "MongoDB · Up to two SKUs joined to shop and inventory records with $lookup.",
