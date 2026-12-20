@@ -9,13 +9,18 @@ import { PromptInput, PromptInputSubmit, PromptInputTextarea } from "@/component
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import type { Citation } from "@/lib/assistant/qa-contract";
 import { addAssistantLine } from "./actions";
+import { categories, validSku } from "@/lib/model";
+import CatalogueSignIn from "../catalogue/sign-in";
 
 type Message = { role: "user" | "assistant"; content: string };
 type Step = { id: string; tool: string; pipeline: string; state: "running" | "done" | "error" };
 
-export default function AssistantPanel({ buyer, lang }: { buyer: boolean; lang: "vi" | "en" }) {
+export default function AssistantPanel({ buyer }: { buyer: boolean }) {
   const pathname = usePathname();
   const search = useSearchParams();
+  const lang = search.get("lang") === "en" ? "en" : "vi";
+  const theme = search.get("theme") === "dark" ? "dark" : search.get("theme") === "light" ? "light" : "system";
+  const preferences = new URLSearchParams({ lang, theme }).toString();
   const t = (vi: string, en: string) => lang === "vi" ? vi : en;
   const [messages, setMessages] = useState<Message[]>([]);
   const [steps, setSteps] = useState<Step[]>([]);
@@ -30,11 +35,20 @@ export default function AssistantPanel({ buyer, lang }: { buyer: boolean; lang: 
     setMessages([...next, { role: "assistant", content: "" }]);
     setQuestion(""); setSteps([]); setProducts([]); setNotice(""); setPending(true);
     try {
-      const category = search.get("category") ?? undefined;
-      const sku = pathname.match(/^\/products\/([^/]+)/)?.[1];
+      const category = pathname === "/catalogue" ? search.get("category") ?? "lamp" : undefined;
+      const encodedSku = pathname.match(/^\/products\/([^/]+)$/)?.[1];
+      const sku = encodedSku ? decodeURIComponent(encodedSku) : undefined;
+      const page = { category: category && categories.some(item => item === category) ? category : undefined, sku: validSku(sku) ? sku : undefined };
+      const history = [...next];
+      let body = JSON.stringify({ messages: history, lang, page });
+      while (new TextEncoder().encode(body).length > 4096 && history.length > 1) {
+        history.shift();
+        while (history.length > 1 && history[0].role !== "user") history.shift();
+        body = JSON.stringify({ messages: history, lang, page });
+      }
       const response = await fetch("/api/assistant/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next, lang, page: { category, sku: sku && decodeURIComponent(sku) } }),
+        body,
       });
       if (!response.ok || !response.body) throw new Error("request failed");
       const reader = response.body.getReader();
@@ -62,28 +76,31 @@ export default function AssistantPanel({ buyer, lang }: { buyer: boolean; lang: 
       }
       if (!completed) throw new Error("incomplete stream");
     } catch {
+      setMessages(current => current.slice(0, -2));
       setNotice(t("Không thể trả lời lúc này. Vui lòng thử lại.", "Unable to answer right now. Please try again."));
     } finally { setPending(false); }
   }
 
   return <Sheet>
-    <SheetTrigger render={<Button className="fixed bottom-5 right-5 z-40 shadow-lg" />}>{t("Hỏi zen", "Ask zen")}</SheetTrigger>
-    <SheetContent className="w-full sm:max-w-lg" aria-describedby="assistant-description">
+    <SheetTrigger render={<Button className="m-5" />}>{t("Hỏi zen", "Ask zen")}</SheetTrigger>
+    <SheetContent className="w-full sm:max-w-lg" aria-describedby="assistant-description" closeLabel={t("Đóng", "Close")}>
       <SheetHeader><SheetTitle>{t("Hỏi zen", "Ask zen")}</SheetTitle>
         <SheetDescription id="assistant-description">{t("Tìm sản phẩm phù hợp với bạn.", "Find products that fit your needs.")}</SheetDescription></SheetHeader>
-      {!buyer ? <div className="px-4"><p>{t("Đăng nhập bằng tài khoản người mua để hỏi zen.", "Sign in with a buyer account to ask zen.")}</p><a className="underline" href="/">{t("Đến trang đăng nhập", "Go to sign in")}</a></div> : <>
+      {!buyer ? <div className="px-4"><p>{t("Đăng nhập bằng tài khoản người mua để hỏi zen.", "Sign in with a buyer account to ask zen.")}</p><CatalogueSignIn lang={lang} theme={theme} assistant /></div> : <>
         <div className="flex-1 overflow-y-auto px-4 space-y-4" aria-live="polite">
           {messages.map((message, index) => <p key={index} className="whitespace-pre-wrap"><strong>{message.role === "user" ? t("Bạn", "You") : "zen"}:</strong> {message.content}</p>)}
-          {steps.map(step => <span key={step.id} className="inline-block rounded-full border px-2 py-1 text-xs">{step.tool} · {step.pipeline} · {step.state}</span>)}
+          {steps.map(step => <span key={step.id} className="inline-block rounded-full border px-2 py-1 text-xs">{step.tool} · {step.pipeline} · {step.state === "running" ? t("Đang xử lý", "Running") : step.state === "done" ? t("Hoàn tất", "Done") : t("Lỗi", "Error")}</span>)}
           {pending && <Shimmer>{t("Đang tìm câu trả lời…", "Finding an answer…")}</Shimmer>}
           {products.map(product => <article key={product._id} className="rounded-lg border p-3 space-y-2">
             {product.image && <img src={product.image} alt="" className="h-24 w-24 rounded object-cover" />}
             <h3 className="font-semibold">{product.name}</h3><p>{product.seller}</p>
             {product.variants.map(variant => <div key={variant.sku} className="flex flex-wrap items-center gap-2">
-              <Link className="underline" href={"/products/" + encodeURIComponent(variant.sku)}>{variant.sku}</Link>
+              <Link className="underline" href={"/products/" + encodeURIComponent(variant.sku) + "?" + preferences}>{variant.sku}</Link>
               <span>{new Intl.NumberFormat(lang === "vi" ? "vi-VN" : "en-US").format(variant.price)} ₫</span>
-              <Button disabled={!variant.available} onClick={async () => setNotice(await addAssistantLine(variant.sku)
-                ? t("Đã thêm vào giỏ hàng.", "Added to cart.") : t("Không thể thêm sản phẩm. Vui lòng kiểm tra tồn kho.", "Could not add this item. Check stock and try again."))}>{t("Thêm vào giỏ", "Add to cart")}</Button>
+              <Button disabled={!variant.available} onClick={async () => {
+                try { setNotice(await addAssistantLine(variant.sku) ? t("Đã thêm vào giỏ hàng.", "Added to cart.") : t("Không thể thêm sản phẩm. Vui lòng kiểm tra tồn kho.", "Could not add this item. Check stock and try again.")); }
+                catch { setNotice(t("Không thể thêm sản phẩm. Vui lòng thử lại.", "Could not add this item. Please try again.")); }
+              }}>{t("Thêm vào giỏ", "Add to cart")}</Button>
             </div>)}
           </article>)}
           {notice && <p role="status">{notice}</p>}

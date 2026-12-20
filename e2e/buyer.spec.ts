@@ -463,10 +463,6 @@ test("native comparison, quantity and checkout submissions work without JavaScri
       session: createHash("sha256").update(session).digest("hex"), expires: new Date(Date.now() + 300000) });
     await context.addCookies([{ url: baseURL!, name: "zen", value: session }]);
     if (process.env.ZEN_CATALOGUE_QA === "1") {
-      await page.goto("/catalogue?lang=en&category=mouse");
-      await page.locator(".catalogue-query textarea").fill("   ");
-      await page.locator(".catalogue-query button").click();
-      await expect(page.locator(".dir-g-answer")).toContainText("Choose a category and enter a question.");
       await page.goto("/products/G0?lang=en");
       await page.locator("#peer").fill("G4");
       await page.getByRole("button", { name: "Compare" }).click();

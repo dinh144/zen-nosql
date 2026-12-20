@@ -29,7 +29,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
       <body>
         <ZenTheme>
           {children}
-          {qaEnabled() && <Suspense><AssistantPanel buyer={account?.role === "buyer"} lang={lang} /></Suspense>}
+          {qaEnabled() && <Suspense><AssistantPanel key={account?.role === "buyer" ? account._id : "guest"} buyer={account?.role === "buyer"} /></Suspense>}
           <Suspense><RouteFocus /></Suspense>
         </ZenTheme>
       </body>

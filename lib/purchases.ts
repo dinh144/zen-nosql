@@ -13,6 +13,7 @@ export async function addLine(buyer: string, sku: string) {
     const cart = await carts.findOne({ _id: buyer });
     const lines = cart?.lines ?? [];
     const existing = lines.find(line => line.sku === sku);
+    if (!existing && lines.length >= 50) return false;
     const quantity = (existing?.qty ?? 0) + 1;
     if (!await inventory.findOne({ _id: sku, available: { $gte: quantity } })) return false;
     const line = { ...offer, qty: quantity, name: product.name, category: product.category,

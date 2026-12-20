@@ -5,7 +5,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { signIn } from "../actions";
 import type { Filters } from "./header";
 
-export default function CatalogueSignIn({ lang, theme, secondary = false }: Filters & { secondary?: boolean }) {
+export default function CatalogueSignIn({ lang, theme, secondary = false, assistant = false }: Pick<Filters, "lang" | "theme"> & { secondary?: boolean; assistant?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const t = (vi: string, english: string) => lang === "vi" ? vi : english;
   const [error, setError] = useState(false);
@@ -34,7 +34,7 @@ export default function CatalogueSignIn({ lang, theme, secondary = false }: Filt
   }, []);
   return (
     <>
-      <Button variant="zen" type="button" className={secondary ? "browse-secondary-signin" : "dir-g-button"} onClick={(event) => {
+      <Button variant={assistant ? "default" : "zen"} type="button" className={assistant ? "mt-3" : secondary ? "browse-secondary-signin" : "dir-g-button"} onClick={(event) => {
         event.currentTarget.focus({ preventScroll: true });
         setError(false);
         dialog.current?.showModal();

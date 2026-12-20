@@ -5,6 +5,24 @@ import { totalPrice } from "../lib/match.ts";
 
 afterAll(() => client.close());
 
+test("addLine rejects a new item in a full cart but permits increments", async () => {
+  const buyer = crypto.randomUUID(), sku = crypto.randomUUID(), other = crypto.randomUUID();
+  const line = { sku, category: "lamp" as const, image: "/item-0.webp", seller: "S1", name: "Lamp", price: 5000, qty: 1 };
+  try {
+    await products.insertOne({ _id: sku, name: line.name, category: line.category, seller: line.seller, attributes: { shade: "cone", finish: "oak" }, description: "Test", images: [line.image], variants: [{ sku, price: 5000 }, { sku: other, price: 5000 }] });
+    await inventory.insertMany([{ _id: sku, available: 2, held: 0 }, { _id: other, available: 1, held: 0 }]);
+    await carts.insertOne({ _id: buyer, revision: crypto.randomUUID(), lines: [line, ...Array.from({ length: 49 }, (_, index) => ({ ...line, sku: `extra-${index}` }))] });
+    expect(await addLine(buyer, other)).toBe(false);
+    expect(await addLine(buyer, sku)).toBe(true);
+    expect((await carts.findOne({ _id: buyer }))?.lines).toHaveLength(50);
+    expect((await carts.findOne({ _id: buyer }))?.lines[0].qty).toBe(2);
+  } finally {
+    await carts.deleteOne({ _id: buyer });
+    await inventory.deleteMany({ _id: { $in: [sku, other] } });
+    await products.deleteOne({ _id: sku });
+  }
+});
+
 test("addLine preserves the cart, checks stock and changes revision", async () => {
   const buyer = crypto.randomUUID(), sku = crypto.randomUUID();
   try {

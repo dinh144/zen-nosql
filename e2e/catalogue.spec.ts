@@ -1,6 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import { test } from "./fixtures";
+import { carts, users } from "../lib/db";
 
 test("guest requests to retired prototypes return 404", async ({ request }) => {
   for (const path of [
@@ -38,7 +39,7 @@ test("English and the selected theme travel between Studio and catalogue", async
   await expect(page.getByRole("button", { name: "Light theme" })).toBeVisible();
   await page.getByRole("button", { name: "Ask zen", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("Sign in with a buyer account");
-  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => ({ id: v.id, nodes: v.nodes.map(node => node.html) }))).toEqual([]);
 });
 
 test("catalogue flag hides the page and assistant when disabled", async ({ page }) => {
@@ -64,6 +65,8 @@ test("buyer streams assistant results and adds a product", async ({ page, email 
   await page.fill("[name=password]", crypto.randomUUID());
   await page.click("[value=register]");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await page.goto("/cart");
+  await expect(page.getByText("Giỏ hàng đang trống")).toBeVisible();
   await page.getByRole("button", { name: "Hỏi zen" }).click();
   await page.getByLabel("Câu hỏi", { exact: true }).fill("Tìm đèn");
   await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
@@ -73,10 +76,24 @@ test("buyer streams assistant results and adds a product", async ({ page, email 
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
   await dialog.getByRole("button", { name: "Thêm vào giỏ" }).click();
   await expect(dialog.getByRole("status")).toContainText("Đã thêm vào giỏ hàng.");
+  await dialog.getByRole("button", { name: "Đóng" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByText("Giỏ hàng đang trống")).toHaveCount(0);
+  await expect(page.getByRole("spinbutton")).toHaveValue("1");
+  await expect(page.getByRole("button", { name: "Giữ hàng ngay" }).first()).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const checkout = page.locator(".purchase-reserve button[type=submit]");
+  await expect(checkout).toBeVisible();
+  expect(await checkout.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  })).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
   await dialog.getByRole("link", { name: "G0" }).click();
   await expect(page).toHaveURL(/\/products\/G0/);
   await expect(dialog).toContainText("Đèn phù hợp.");
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await dialog.getByRole("button", { name: "Đóng" }).click();
   await page.getByRole("link", { name: "Giỏ hàng" }).click();
   await expect(page).toHaveURL(/\/cart/);
   await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
@@ -84,5 +101,49 @@ test("buyer streams assistant results and adds a product", async ({ page, email 
   for (const path of ["/", "/catalogue", "/products/G0", "/cart", "/orders"]) {
     await page.goto(path);
     await expect(page.getByRole("button", { name: "Hỏi zen", exact: true })).toBeVisible();
+  }
+});
+
+test("assistant bounds history and clears it between buyer sessions", async ({ page, email }) => {
+  test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
+  const requests: { messages: { role: string; content: string }[]; lang: string; page: { category?: string } }[] = [];
+  const secondEmail = crypto.randomUUID() + "@example.test";
+  await page.route("**/api/assistant/chat", async route => {
+    const body = route.request().postData()!;
+    expect(Buffer.byteLength(body)).toBeLessThanOrEqual(4096);
+    requests.push(JSON.parse(body));
+    await route.fulfill({ contentType: "text/event-stream", body: `event: delta\ndata: ${JSON.stringify({ text: "Đ".repeat(1500) })}\n\nevent: done\ndata: {}\n\n` });
+  });
+  await page.goto("/catalogue");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).first().click();
+  const login = page.locator("dialog[open]");
+  await login.locator("[name=email]").fill(email);
+  await login.locator("[name=password]").fill(crypto.randomUUID());
+  await login.locator("[value=register]").click();
+  await expect(login).toHaveCount(0);
+  await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
+  const panel = page.getByRole("dialog");
+  for (let index = 0; index < 3; index++) {
+    await panel.getByLabel("Câu hỏi", { exact: true }).fill("đ".repeat(400));
+    await panel.getByRole("button", { name: "Gửi câu hỏi" }).click();
+    await expect.poll(() => requests.length).toBe(index + 1);
+    await expect(panel.getByText("Đ".repeat(1500), { exact: false })).toHaveCount(index + 1);
+  }
+  expect(requests[0].page.category).toBe("lamp");
+  expect(requests[2].messages).toHaveLength(1);
+  await panel.getByRole("button", { name: "Đóng" }).click();
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  try {
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    const secondLogin = page.locator("dialog[open]");
+    await secondLogin.locator("[name=email]").fill(secondEmail);
+    await secondLogin.locator("[name=password]").fill(crypto.randomUUID());
+    await secondLogin.locator("[value=register]").click();
+    await expect(secondLogin).toHaveCount(0);
+    await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
+    await expect(page.getByRole("dialog")).not.toContainText("đ".repeat(20));
+  } finally {
+    const second = await users.findOne({ email: secondEmail });
+    if (second) { await carts.deleteOne({ _id: second._id }); await users.deleteOne({ _id: second._id }); }
   }
 });
