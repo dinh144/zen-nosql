@@ -9,6 +9,7 @@ import { RefreshCw as AnimatedRefresh } from "@/components/animate-ui/icons/refr
 import { useReducedMotion } from "motion/react";
 import { Database, RefreshCw } from "lucide-react";
 import { compare, inspect, race } from "./actions";
+import { QuantizationBenchmark } from "./quantization";
 import { categories, labels, type Category } from "../../lib/model";
 import type { SemanticIndexStatus } from "../../lib/search";
 import type { SemanticRun } from "../../lib/evidence";
@@ -204,6 +205,7 @@ export default function Evidence({ en }: { en: boolean }) {
             "In $rankFusion, tied scores share a rank. A dash means that search method did not report a rank or score for the product.")}</p>}
         </>}
       </div>
+      <QuantizationBenchmark lang={en ? "en" : "vi"} />
     </section>
   );
 }

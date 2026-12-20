@@ -12,6 +12,12 @@ const users = client.db(appDb.databaseName).collection<User>("users");
 test.afterAll(() => client.close());
 
 async function expectComparison(page: Page, en: boolean) {
+  const benchmark = page.getByRole("region", { name: en ? "Vector quantization benchmark" : "Đo kiểm lượng tử hóa véc-tơ" });
+  await expect(benchmark.locator("time")).toHaveAttribute("datetime", "2026-12-20");
+  await expect(benchmark).toContainText(en ? "not live deployment metrics" : "không phải số liệu của hệ thống đang chạy");
+  await expect(benchmark.getByRole("cell")).toHaveText(en
+    ? ["0.91", "1.00", "29.55", "25.10", "19,599,360", "15,634,432"]
+    : ["0,91", "1,00", "29,55", "25,10", "19.599.360", "15.634.432"]);
   const rankings = page.locator(".market-rankings");
   if (process.env.ZEN_AUTOEMBED !== "1") {
     await expect(page.locator(".market-proof")).toContainText(en ? "Semantic index · not configured" : "Chỉ mục ngữ nghĩa · chưa cấu hình");
