@@ -67,15 +67,49 @@ test.each(["not-configured", "not-ready", "unavailable"] as const)("admin uses e
   }
 });
 
-test("admin reads native semantic ranks and raw scores, not normalized scores or missing-branch zeros", async () => {
+test("admin falls back to keywords when ready semantic and visual branches contribute nothing", async () => {
   aggregate.mockImplementation(pipeline => {
     const stage = pipeline[0];
     if (stage.$rankFusion) return results(
-      adminHit("P1", adminRank("words", 1), adminRank("visual", 3), adminRank("semantic", 5, 0.875)),
+      adminHit("P1", adminRank("words", 1), adminRank("visual", "NA"), adminRank("semantic", "NA")),
+    );
+    if (stage.$scoreFusion) return results(
+      adminHit("P1", adminScore("words", 2, 1), adminScore("visual", 0, 0, false), adminScore("semantic", 0, 0, false)),
+    );
+    return results(adminHit("P1"));
+  });
+  const { compareSearch } = await import("../lib/evidence.ts");
+  expect(await compareSearch("admin")).toMatchObject({ index: "ready", fallback: true, rankSemantic: "no-contribution",
+    scoreSemantic: "no-contribution", keywords: [{ sku: "P1", words: 1 }], hybrid: null, scoreFusion: null });
+  expect(aggregate).toHaveBeenCalledTimes(3);
+});
+
+test("admin distinguishes a genuine visual zero from a missing visual score on another hit", async () => {
+  aggregate.mockImplementation(pipeline => {
+    const stage = pipeline[0];
+    if (stage.$rankFusion) return results(adminHit("P1", adminRank("visual", 1), adminRank("semantic", "NA")));
+    if (stage.$scoreFusion) return results(
+      adminHit("P2", adminScore("words", 2, 1), adminScore("visual", 0, 0, false), adminScore("semantic", 0, 0, false)),
+      adminHit("P1", adminScore("visual", 0, 0), adminScore("semantic", 0, 0, false)),
+    );
+    return results(adminHit("P1"));
+  });
+  const { compareSearch } = await import("../lib/evidence.ts");
+  expect(await compareSearch("admin")).toMatchObject({ fallback: false, rankSemantic: "no-contribution",
+    scoreSemantic: "no-contribution", hybrid: [{ sku: "P1", visual: 1 }],
+    scoreFusion: [{ sku: "P2", visualScore: null }, { sku: "P1", visualScore: 0 }] });
+  expect(aggregate.mock.calls.filter(([pipeline]) => pipeline[0].$vectorSearch)).toHaveLength(1);
+});
+
+test("admin reads native semantic-only ranks and raw scores, not normalized scores or missing-branch zeros", async () => {
+  aggregate.mockImplementation(pipeline => {
+    const stage = pipeline[0];
+    if (stage.$rankFusion) return results(
+      adminHit("P1", adminRank("words", "NA"), adminRank("visual", "NA"), adminRank("semantic", 5, 0.875)),
       adminHit("P2", adminRank("words", 2), adminRank("semantic", "NA")),
     );
     if (stage.$scoreFusion) return results(
-      adminHit("P3", adminScore("semantic", 0.875, 0.5)),
+      adminHit("P3", adminScore("visual", 0, 0, false), adminScore("semantic", 0.875, 0.5)),
       adminHit("P4", adminScore("semantic", 0, 0)),
       adminHit("P2", adminScore("semantic", 0, 0, false)),
     );
@@ -83,8 +117,8 @@ test("admin reads native semantic ranks and raw scores, not normalized scores or
   });
   const { compareSearch, mongoEvidence } = await import("../lib/evidence.ts");
   expect(await compareSearch("admin")).toMatchObject({ index: "ready", rankSemantic: "contributed", scoreSemantic: "contributed",
-    hybrid: [{ sku: "P1", semantic: 5, semanticScore: 0.875 }, { sku: "P2", semantic: null, semanticScore: null }],
-    scoreFusion: [{ sku: "P3", semantic: null, semanticScore: 0.875 }, { sku: "P4", semanticScore: 0 }, { sku: "P2", semanticScore: null }],
+    fallback: false, hybrid: [{ sku: "P1", visual: null, semantic: 5, semanticScore: 0.875 }, { sku: "P2", semantic: null, semanticScore: null }],
+    scoreFusion: [{ sku: "P3", visualScore: null, semantic: null, semanticScore: 0.875 }, { sku: "P4", semanticScore: 0 }, { sku: "P2", semanticScore: null }],
   });
   expect(await mongoEvidence()).toMatchObject({ index: "ready", semantic: "contributed",
     retrieval: { winningSku: "P1", semantic: 5, semanticScore: 0.875 } });

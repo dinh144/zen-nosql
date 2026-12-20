@@ -133,7 +133,7 @@ test.each([
   const vector = Array<number>(768).fill(0.5);
   const keywordHit = { sku: "K1", name: "Keyword result" };
   const scoreHit = { sku: "S1", name: "Score result", details: { details: [
-    { inputPipelineName: "words", inputPipelineRawScore: 2 }, { inputPipelineName: "visual", inputPipelineRawScore: visualScore },
+    { inputPipelineName: "words", inputPipelineRawScore: 2 }, { inputPipelineName: "visual", inputPipelineRawScore: visualScore, details: [] },
   ] } };
   const token = vi.spyOn(embeddings, "adc").mockResolvedValue("test");
   const embed = vi.spyOn(embeddings, "embed").mockResolvedValue(vector);

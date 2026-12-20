@@ -111,12 +111,15 @@ export function branchEvidence(details: FusionDetails | undefined, branch: strin
   return { rank: finite(detail?.rank), score: finite(detail?.inputPipelineRawScore) };
 }
 
+export function vectorScoreEvidence(details: FusionDetails | undefined, branch: "visual" | "semantic") {
+  const detail = details?.details?.find(detail => detail.inputPipelineName === branch);
+  const score = finite(detail?.inputPipelineRawScore);
+  return score === 0 && !Array.isArray(detail?.details) ? null : score ?? null;
+}
+
 export function semanticEvidence(details: FusionDetails | undefined, fusion: "rank" | "score") {
+  if (fusion === "score") return { rank: null, score: vectorScoreEvidence(details, "semantic") };
   const detail = details?.details?.find(detail => detail.inputPipelineName === "semantic");
-  if (fusion === "score") {
-    const score = finite(detail?.inputPipelineRawScore);
-    return { rank: null, score: score === 0 && !Array.isArray(detail?.details) ? null : score ?? null };
-  }
   const rank = finite(detail?.rank);
   return rank !== undefined && rank > 0 ? { rank, score: finite(detail?.value) ?? null } : { rank: null, score: null };
 }

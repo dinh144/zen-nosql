@@ -1,7 +1,7 @@
 import { client, inventory, products } from "./db.ts";
 import { Conflict, holdUnits } from "./checkout.ts";
 import { sellerOrderCursor, sellerOrderPage, sellerOrders } from "./seller-orders.ts";
-import { branchEvidence, ranking, semanticBranch, semanticEvidence, semanticIndexStatus, type FusionDetails } from "./search.ts";
+import { branchEvidence, ranking, semanticBranch, semanticEvidence, semanticIndexStatus, vectorScoreEvidence, type FusionDetails } from "./search.ts";
 import { adc, embed } from "./embed.ts";
 import { features, labels, type Category, type Slot } from "./model.ts";
 
@@ -74,32 +74,40 @@ export async function compareSearch(admin: string, attributes = "graphite claw g
       { $project: { _id: 0, name: 1, sku: { $first: "$variants.sku" },
         ...(vector && { details: { $meta: "scoreDetails" } }) } },
     ], { maxTimeMS: 6000 }).toArray();
-    const hits = rows.map((hit, i) => {
+    return rows.map((hit, i) => {
       const words = branchEvidence(hit.details, "words");
       const visual = branchEvidence(hit.details, "visual");
       const semantic = semanticEvidence(withSemantic ? hit.details : undefined, fusion);
       return { sku: hit.sku, name: hit.name, words: vector ? words.rank ?? null : i + 1,
-        visual: visual.rank ?? null, wordsScore: words.score ?? null, visualScore: visual.score ?? null,
+        visual: visual.rank ?? null, wordsScore: words.score ?? null,
+        visualScore: fusion === "score" ? vectorScoreEvidence(hit.details, "visual") : visual.score ?? null,
         semantic: semantic.rank, semanticScore: semantic.score };
     });
-    if (!vector) return hits;
-    if (fusion === "rank") return withSemantic || hits.some(hit => hit.visual !== null) ? hits : null;
-    if (withSemantic) return hits;
-    if (fusion !== "score" || hits.some(hit => hit.visualScore !== null && hit.visualScore !== 0)) return hits;
-    const firstStage = stages[0];
-    const visualStage = "$scoreFusion" in firstStage ? firstStage.$scoreFusion?.input.pipelines.visual?.[0] : undefined;
-    if (!visualStage || !hits.some(hit => hit.visualScore === 0)) return null;
-    const visualHits = await products.aggregate([visualStage, { $limit: 1 }, { $project: { _id: 1 } }], { maxTimeMS: 6000 }).toArray();
-    return visualHits.length ? hits : null;
   };
   const keywordHits = run().catch(() => null);
   const [vector, index] = await Promise.all([
     adc().then(token => embed(query, token, "RETRIEVAL_QUERY", admin, "comparison")).catch(() => null),
     semanticIndexStatus(),
   ]);
-  const fuse = (fusion: "rank" | "score") => vector
-    ? tryFusion(index === "ready", enabled => run(vector, fusion, enabled))
-    : { hits: null, semantic: "not-run" as const };
+  const fuse = async (fusion: "rank" | "score") => {
+    if (!vector) return { hits: null, semantic: "not-run" as const };
+    const result = await tryFusion(index === "ready", enabled => run(vector, fusion, enabled));
+    const { hits, semantic } = result;
+    if (!hits || semantic === "contributed" || (semantic === "no-contribution" && !hits.length)) return result;
+    if (fusion === "rank") return hits.some(hit => hit.visual !== null) ? result : { hits: null, semantic };
+    if (hits.some(hit => hit.visualScore !== null && hit.visualScore !== 0)) return result;
+    if (hits.some(hit => hit.visualScore === 0)) {
+      const firstStage = ranking(slot, vector, true, "sku", fusionOptions(slot, fusion, false))[0];
+      const visualStage = "$scoreFusion" in firstStage ? firstStage.$scoreFusion?.input.pipelines.visual?.[0] : undefined;
+      if (visualStage) {
+        try {
+          const visualHits = await products.aggregate([visualStage, { $limit: 1 }, { $project: { _id: 1 } }], { maxTimeMS: 6000 }).toArray();
+          if (visualHits.length) return result;
+        } catch {}
+      }
+    }
+    return { hits: null, semantic };
+  };
   const [keywords, rank, score] = await Promise.all([keywordHits, fuse("rank"), fuse("score")]);
   return { query, keywords, hybrid: rank.hits, scoreFusion: score.hits, fallback: !rank.hits?.length && !score.hits?.length,
     index, rankSemantic: rank.semantic, scoreSemantic: score.semantic, observedAt: new Date() };
