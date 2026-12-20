@@ -16,3 +16,4 @@ deploy/*
 !package.json
 !pnpm-lock.yaml
 !deploy/check-search.mjs
+!scripts/cleanup-live-demo.ts

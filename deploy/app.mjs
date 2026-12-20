@@ -13,6 +13,9 @@ if (mode === 'seed') {
 if (mode === 'start' || !mode) {
   process.argv = [process.execPath, 'next', 'start', '--hostname', '0.0.0.0'];
   await import('../node_modules/next/dist/bin/next');
+} else if (mode === 'cleanup-live-demo') {
+  const { runCleanup } = await import('../scripts/cleanup-live-demo.ts');
+  await runCleanup(process.argv.slice(3));
 } else if (mode === 'schema') {
   // schema.ts applies itself only as the main module, and here it is imported.
   const [{ applyDatabaseSchema }, { client, db }] = await Promise.all([
