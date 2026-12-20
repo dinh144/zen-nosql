@@ -53,7 +53,10 @@ const schemas = {
         images: list(str, 8),
         variants: list(object(variant), 10),
       },
-      { embedding: list({ bsonType: ["double", "int"] }, 256, 256) },
+      {
+        embedding: list({ bsonType: ["double", "int"] }, 256, 256),
+        embedding2: list({ bsonType: ["double", "int"] }, 768, 768),
+      },
     ),
     oneOf: categories.map((key) => ({
       properties: {

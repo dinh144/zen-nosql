@@ -1,18 +1,13 @@
-import assert from 'node:assert/strict';
-import { client, products } from '../lib/db.ts';
-import { ranking } from '../lib/search.ts';
+import { client } from '../lib/db.ts';
+import { checkCatalogueSearch } from '../lib/catalogue-embeddings.ts';
 
 try {
-  const indexes = await products.listSearchIndexes().toArray();
-  for (const name of ['words', 'visual']) {
-    assert(indexes.some(index => index.name === name && index.queryable && index.status === 'READY'),
-      'Search index still building: ' + name);
-  }
-  const query = 'graphite claw grip';
-  const rows = await products.aggregate(ranking({ category: 'mouse', attributes: query }),
-    { maxTimeMS: 6000 }).toArray();
-  assert(rows.length > 0 && rows.every(row => row.category === 'mouse'), 'Search returned no mouse results');
-  console.log('MongoDB Search "' + query + '": ' + rows.length + ' results (words and visual READY)');
+  const args = process.argv.slice(import.meta.main ? 2 : 3);
+  const dropLegacy = args.length === 1 && args[0] === '--drop-legacy';
+  if (args.length && !dropLegacy) throw Error('Usage: check-search.mjs [--drop-legacy]');
+  const { query, results, retired } = await checkCatalogueSearch(dropLegacy);
+  console.log('MongoDB Search "' + query + '": ' + results + ' hybrid results (words, multimodal and multimodal_float READY)');
+  if (retired) console.log('Retired the legacy visual index');
 } finally {
   await client.close();
 }

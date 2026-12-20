@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { createHash } from "node:crypto";
-import { client, inventory, orders, products, sellers, users } from "../lib/db.ts";
+import { client, inventory, orders, products, sellers, users, noVectors } from "../lib/db.ts";
 
 const id = crypto.randomUUID();
 const token = crypto.randomUUID();
@@ -18,7 +18,7 @@ test.beforeAll(async () => {
   });
   await sellers.insertOne({ _id: id, name: "Góc Gỗ" });
   const originals = await products.find({ _id: { $in: ids.map((_, i) => "P" + i) } })
-    .sort({ _id: 1 }).project<import("../lib/model").Product>({ embedding: 0 }).toArray();
+    .sort({ _id: 1 }).project<import("../lib/model").Product>(noVectors).toArray();
   expect(originals).toHaveLength(ids.length);
   await products.insertMany(originals.map((p, i) => ({
     ...p, _id: ids[i], seller: id, variants: [{ sku: skus[i], price: i ? p.variants[0].price : 1000 }],

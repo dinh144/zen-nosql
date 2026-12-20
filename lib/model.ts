@@ -27,6 +27,7 @@ export function validSku(value: unknown): value is string {
 export type Variant = { sku: string; price: number };
 export type Product = {
   embedding?: number[];
+  embedding2?: number[];
   _id: string;
   seller: string;
   name: string;

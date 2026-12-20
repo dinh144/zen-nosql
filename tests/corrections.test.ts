@@ -9,7 +9,8 @@ const { owner, save, embed, search } = vi.hoisted(() => ({
 }));
 vi.mock("../lib/auth", () => ({ current: async () => ({ _id: "buyer" }) }));
 vi.mock("../lib/embed", () => ({ adc: async () => "token", embed }));
-vi.mock("../lib/db", () => ({
+vi.mock("../lib/db", async (original) => ({
+  noVectors: (await original<typeof import("../lib/db")>()).noVectors,
   scenes: { findOne: owner, findOneAndUpdate: save },
   products: {
     aggregate: search,

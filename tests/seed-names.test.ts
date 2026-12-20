@@ -1,7 +1,18 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { categories, features, labels } from "../lib/model.ts";
 import { seedCatalog, shops } from "../lib/seed-catalog.ts";
-import { estimateUSD, nameChange } from "../scripts/migrate-seed-names.ts";
+import { migrate, nameChange } from "../scripts/migrate-seed-names.ts";
+
+const { adc, embedImage, bulkWrite, withTransaction, findProducts, findSellers } = vi.hoisted(() => ({
+  adc: vi.fn(), embedImage: vi.fn(), bulkWrite: vi.fn(), withTransaction: vi.fn(), findProducts: vi.fn(), findSellers: vi.fn(),
+}));
+vi.mock("../lib/db.ts", () => ({
+  client: { withSession: (callback: (session: unknown) => unknown) => callback({ withTransaction }) },
+  products: { find: findProducts, bulkWrite },
+  sellers: { find: findSellers },
+  noVectors: { embedding: 0, embedding2: 0 },
+}));
+vi.mock("../lib/embed.ts", async original => ({ ...await original<typeof import("../lib/embed.ts")>(), adc, embedImage }));
 
 const { catalog } = seedCatalog();
 
@@ -38,10 +49,58 @@ test("recognizes original, name-only and old fresh-seed records and skips a seco
     const change = nameChange(row, target, "Mơ");
     expect(change).toMatchObject({ name: target.name, description: target.description,
       filter: { _id: row._id, seller: row.seller, name: row.name, description: row.description,
-        variants: row.variants, category: row.category, attributes: row.attributes } });
+        variants: row.variants, category: row.category, attributes: row.attributes, "images.0": row.images[0] } });
     expect(nameChange({ ...row, name: change!.name, description: change!.description }, target, "Mơ")).toBeNull();
   }
   expect(catalog.every(p => nameChange(p, p, shops[Number(p.seller.slice(1)) - 1]) === null)).toBe(true);
+});
+
+const vector = Array<number>(768).fill(0.1);
+beforeEach(() => {
+  vi.resetAllMocks();
+  findProducts.mockReturnValue({ sort: () => ({ toArray: async () => [old] }) });
+  findSellers.mockReturnValue({ toArray: async () => [{ _id: old.seller, name: "Mơ" }] });
+  adc.mockResolvedValue("fixture-token");
+  embedImage.mockResolvedValue(vector);
+  withTransaction.mockImplementation(callback => callback());
+  bulkWrite.mockResolvedValue({ matchedCount: 1, modifiedCount: 1 });
+});
+
+test("migration dry run reads no vectors and never embeds or writes", async () => {
+  await migrate([]);
+  expect(findProducts).toHaveBeenCalledWith(expect.anything(), { projection: { embedding: 0, embedding2: 0 } });
+  expect(adc).not.toHaveBeenCalled();
+  expect(withTransaction).not.toHaveBeenCalled();
+});
+
+test("migration guards the image and commits the prepared replacement alongside the new description", async () => {
+  const finished = Promise.withResolvers<void>();
+  embedImage.mockImplementation(async () => {
+    await finished.promise;
+    expect(withTransaction).not.toHaveBeenCalled();
+    return vector;
+  });
+  const result = migrate(["--apply"]);
+  finished.resolve();
+  await result;
+  expect(embedImage).toHaveBeenCalledExactlyOnceWith(expect.any(Buffer), "fixture-token", "system:index", "index", target.description);
+  expect(bulkWrite).toHaveBeenCalledExactlyOnceWith([{ updateOne: {
+    filter: nameChange(old, target, "Mơ")!.filter,
+    update: { $set: { name: target.name, description: target.description, embedding2: vector }, $unset: { embedding: "" } },
+  } }], { session: { withTransaction } });
+});
+
+test("migration makes no product changes if embedding fails", async () => {
+  embedImage.mockRejectedValue(Error("Embedding unavailable"));
+  await expect(migrate(["--apply"])).rejects.toThrow("Embedding unavailable");
+  expect(withTransaction).not.toHaveBeenCalled();
+  expect(bulkWrite).not.toHaveBeenCalled();
+});
+
+test("a concurrent product edit aborts the migration transaction", async () => {
+  bulkWrite.mockResolvedValue({ matchedCount: 0, modifiedCount: 0 });
+  await expect(migrate(["--apply"])).rejects.toThrow("Seed data changed during migration");
+  expect(withTransaction).toHaveBeenCalledTimes(1);
 });
 
 test("skips custom text, seller edits, wrong seed identity and changed product facts", () => {
@@ -53,10 +112,4 @@ test("skips custom text, seller edits, wrong seed identity and changed product f
   ]) expect(nameChange({ ...old, ...patch }, target, "Mơ")).toBeNull();
   expect(nameChange(old, target, "Other")).toBeNull();
   expect(nameChange(old, target, undefined)).toBeNull();
-});
-
-test("cost guard deduplicates descriptions, counts UTF-8 bytes and rejects estimates above five cents", () => {
-  expect(estimateUSD(new Set(["Đ", "Đ"]))).toBeCloseTo(0.0000003, 10);
-  expect(estimateUSD(new Set(catalog.map(p => p.description)))).toBeLessThan(0.05);
-  expect(() => estimateUSD(new Set(["x".padEnd(333334, "x")]))).toThrow("exceeds $0.05");
 });

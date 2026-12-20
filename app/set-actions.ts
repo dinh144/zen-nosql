@@ -1,6 +1,6 @@
 "use server";
 
-import { inventory, products, scenes, sellers } from "../lib/db";
+import { inventory, products, scenes, sellers, noVectors } from "../lib/db";
 import { available, solvePlan, totalPrice, type SetSlot, type Offer } from "../lib/match";
 import { alternativesFor, requestedSize, swapOffer, type Decision, type Rejection } from "../lib/set-edits";
 import { current } from "../lib/auth";
@@ -26,7 +26,7 @@ type EditInput = SetInput & {
 
 async function catalogueOffers(skus: string[]) {
   const [rows, stock] = await Promise.all([
-    products.find({ "variants.sku": { $in: skus } }, { projection: { embedding: 0 } }).toArray(),
+    products.find({ "variants.sku": { $in: skus } }, { projection: noVectors }).toArray(),
     inventory.find({ _id: { $in: skus } }).toArray(),
   ]);
   const counts = new Map(stock.map(({ _id, available }) => [_id, available]));

@@ -1,7 +1,7 @@
 import { adminWeekInput } from "./forms/queries.ts";
 import { sellerOrders } from "./seller-orders.ts";
 export { sellerOrders } from "./seller-orders.ts";
-import { orders, usage, products, sellers, inventory } from "./db.ts";
+import { orders, usage, products, sellers, inventory, noVectors } from "./db.ts";
 import type { UsageOperation, Category, Order } from "./model.ts";
 import { portraitThumbnails } from "./purchases.ts";
 const timezone = "Asia/Ho_Chi_Minh";
@@ -169,7 +169,7 @@ export async function sellerInventory(id: string, page = 0, sku?: string) {
   const filter = sku ? { seller: id, "variants.sku": sku } : { seller: id };
   const [seller, productsPage, count] = await Promise.all([
     sellers.findOne({ _id: id }),
-    products.find(filter, { projection: { embedding: 0 } })
+    products.find(filter, { projection: noVectors })
       .sort({ _id: 1 }).skip(page * 10).limit(10).toArray(),
     products.countDocuments(filter),
   ]);

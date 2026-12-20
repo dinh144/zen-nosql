@@ -8,7 +8,7 @@ import { fixtureBrowserProxy, fixtureMongoUri } from "../e2e/fixture-network.mjs
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { client, db, users, orders, carts, scenes, products, sellers, inventory, usage } from "../lib/db.ts";
+import { client, db, users, orders, carts, scenes, products, sellers, inventory, usage, noVectors } from "../lib/db.ts";
 
 const instant = "2026-12-14T05:00:00Z";
 const base = "http://127.0.0.1:4487";
@@ -27,8 +27,8 @@ if (import.meta.main) {
   if (!out || (reference && resolve(out) === resolve(reference))) throw Error("Use a new output directory");
   await mkdir(out, { recursive: true });
   await writeFile(out + "/index.md", "", { flag: "wx" });
-  const vector = (await products.findOne({ _id: "P4" }))?.embedding;
-  if (vector?.length !== 256) throw Error("Seed products and search indexes first");
+  const vector = (await products.findOne({ _id: "P4" }, { projection: { embedding2: 1 } }))?.embedding2;
+  if (vector?.length !== 768) throw Error("Seed products and search indexes first");
   const server = childProcess.spawn(process.execPath, ["--import=./e2e/haiku-fixture.mjs",
     "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "4487"], {
     stdio: "inherit", env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", APP_URL: base, BASELINE_VECTOR: JSON.stringify(vector),
@@ -175,7 +175,7 @@ async function capture(page, lang, width, theme, changes) {
       await visit("/catalogue?category=mouse");
       await shot("buyer-catalogue", "Mouse grid");
       const citations = [];
-      for (const product of await products.find({ category: "mouse" }).sort({ _id: 1 }).limit(2).toArray()) {
+      for (const product of await products.find({ category: "mouse" }, { projection: noVectors }).sort({ _id: 1 }).limit(2).toArray()) {
         const { _id, category, attributes, name, images, variants } = product;
         const { sku, price } = variants[0];
         const { available } = await inventory.findOne({ _id: sku });

@@ -1,4 +1,4 @@
-import { products, inventory } from "./db.ts";
+import { products, inventory, noVectors } from "./db.ts";
 import { type Product, type Slot, type Category, categories, labels, features } from "./model.ts";
 import { type SetSlot, type Offer, type OfferEvidence } from "./match.ts";
 import { adc, embed } from "./embed.ts";
@@ -40,8 +40,8 @@ export function ranking(slot: Slot, vector?: number[], scoreDetails = false, sta
             visual: [
               {
                 $vectorSearch: {
-                  index: "visual",
-                  path: "embedding",
+                  index: "multimodal",
+                  path: "embedding2",
                   queryVector: vector,
                   filter: { category },
                   limit: 40,
@@ -160,9 +160,9 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
 }
 export async function example(sku?: string) {
   const picked = sku ? await products.findOne({ "variants.sku": sku, category: { $in: categories.slice(0, 4) } },
-    { projection: { embedding: 0 } }) : null;
+    { projection: noVectors }) : null;
   const rows = await products
-    .find({ _id: { $in: Array.from({ length: 12 }, (_, i) => "P" + i) } })
+    .find({ _id: { $in: Array.from({ length: 12 }, (_, i) => "P" + i) } }, { projection: noVectors })
     .sort({ "variants.price": -1, _id: 1 })
     .toArray();
   return Promise.all(
@@ -207,7 +207,7 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
         products
           .aggregate<SearchRow>([
             ...pipeline, ...(details ? [{ $set: { details: { $meta: "scoreDetails" } } }] : []),
-            { $project: { embedding: 0 } },
+            { $project: noVectors },
           ], {
             maxTimeMS: 6000,
           })
@@ -215,15 +215,16 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
       const finish = options?.finishes[index];
       const size = options?.sizes?.[index];
       const backfill = (exact?: string) => products
-        .find({ category: slot.category, ...(size && { ["attributes." + features[slot.category]]: size }), ...(exact && { "attributes.finish": exact }) }, { projection: { embedding: 0 }, maxTimeMS: 4000 })
+        .find({ category: slot.category, ...(size && { ["attributes." + features[slot.category]]: size }), ...(exact && { "attributes.finish": exact }) }, { projection: noVectors, maxTimeMS: 4000 })
         .sort({ "variants.price": 1, _id: 1 })
         .limit(12)
         .toArray();
       const [rows, cheap, exact] = await Promise.all([
         (async (): Promise<SearchRow[]> => {
           if (vector) {
-            const fused = await run(ranking(slot, vector, !!options, !!options), !!options).catch(() => []);
-            if (fused.length) return options ? fused.map(row => ({ ...row, source: "hybrid" })) : fused;
+            const fused = await run(ranking(slot, vector, true, !!options), true).catch(() => []);
+            if (fused.some(row => searchEvidence(row).visual !== undefined))
+              return options ? fused.map(row => ({ ...row, source: "hybrid" })) : fused;
           }
           hybrid = false;
           const lexical = await run(ranking(slot, undefined, false, !!options)).catch(() => {
@@ -245,7 +246,7 @@ export async function retrieve(slots: Slot[], sceneId: string | undefined, buyer
       const alternatives = await products.aggregate<SearchRow>([
         { $match: { category: slot.category, "images.0": /^\/portraits\/v1\// } },
         { $sort: { "variants.price": 1, _id: 1 } },
-        { $project: { embedding: 0 } },
+        { $project: noVectors },
         { $group: { _id: ["$attributes.finish", "$attributes." + feature], rows: { $firstN: { input: "$$ROOT", n: 3 } } } },
         { $sort: { _id: 1 } },
         { $limit: 6 },

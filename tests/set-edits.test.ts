@@ -13,7 +13,8 @@ const { findShops, findProducts, findStock, planner, retrieve, current, findScen
   planner: vi.fn(),
   retrieve: vi.fn(),
 }));
-vi.mock("../lib/db", () => ({
+vi.mock("../lib/db", async (original) => ({
+  noVectors: (await original<typeof import("../lib/db")>()).noVectors,
   scenes: { findOne: findScene },
   sellers: { find: findShops },
   products: { find: findProducts },

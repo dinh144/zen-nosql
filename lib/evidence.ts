@@ -65,10 +65,11 @@ export async function compareSearch(admin: string, attributes = "graphite claw g
       sku: hit.sku, name: hit.name, words: vector ? rank(hit, "words") : i + 1, visual: rank(hit, "visual"),
     }));
   };
-  const [keywords, hybrid] = await Promise.all([
+  const [keywords, fused] = await Promise.all([
     run().catch(() => null),
     adc().then(token => embed(query, token, "RETRIEVAL_QUERY", admin, "comparison")).then(run).catch(() => null),
   ]);
+  const hybrid = fused?.some(hit => hit.visual !== null) ? fused : null;
   return { query, keywords, hybrid, fallback: !hybrid?.length, observedAt: new Date() };
 }
 
@@ -76,16 +77,16 @@ const sourceSku = "G4";
 
 async function retrieveEvidence() {
   const sample = await products.findOne({ "variants.sku": sourceSku },
-    { projection: { category: 1, attributes: 1, embedding: 1 } });
+    { projection: { category: 1, attributes: 1, embedding2: 1 } });
   if (!sample) return null;
   const slot: Slot = {
     category: sample.category, attributes: sample.attributes.finish + " " + sample.attributes[features[sample.category]],
     uncertain: false, box: [0, 0, 1, 1],
   };
   const project = { _id: 0, sku: { $first: "$variants.sku" }, seller: 1 };
-  if (sample.embedding) {
+  if (sample.embedding2) {
     const hit = await products.aggregate<Hit & { seller: string }>([
-      ...ranking(slot, sample.embedding, true, "sku"),
+      ...ranking(slot, sample.embedding2, true, "sku"),
       { $limit: 1 },
       { $project: { ...project, details: { $meta: "scoreDetails" } } },
     ], { maxTimeMS: 4000 }).next().catch(() => null);

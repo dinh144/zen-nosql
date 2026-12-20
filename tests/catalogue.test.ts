@@ -21,7 +21,7 @@ test("category browse is public, bounded and uses the category-price index", asy
   }
   expect(cards.every((card) => !!card.shop)).toBe(true);
   expect(cards).toHaveLength(12);
-  expect(cards.every((card) => card.category === "lamp" && !("embedding" in card) && !("seller" in card))).toBe(true);
+  expect(cards.every((card) => card.category === "lamp" && !("embedding" in card) && !("embedding2" in card) && !("seller" in card))).toBe(true);
   const order = { "in-stock": 0, unknown: 1, "out-of-stock": 2 };
   expect(cards).toEqual(cards.toSorted((a, b) =>
     order[a.availability] - order[b.availability] || a.offer.price - b.offer.price));

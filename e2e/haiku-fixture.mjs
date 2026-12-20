@@ -31,9 +31,9 @@ Collection.prototype.aggregate = function (pipeline, options) {
 };
 
 globalThis.fetch = fixtureFetch(globalThis.fetch, (url, options) => {
-  if (vector && url.protocol === "https:" && url.hostname === "us-central1-aiplatform.googleapis.com" &&
-      url.pathname.endsWith("/models/gemini-embedding-001:predict")) {
-    return Response.json({ predictions: [{ embeddings: { values: vector } }] });
+  if (vector && url.protocol === "https:" && url.hostname === "aiplatform.googleapis.com" &&
+      url.pathname.endsWith("/locations/global/publishers/google/models/gemini-embedding-2:embedContent")) {
+    return Response.json({ embedding: { values: vector }, usageMetadata: { promptTokenCount: 0 } });
   }
   if (url.href !== "https://api.anthropic.com/v1/messages") return;
   const { messages, model, output_config } = JSON.parse(options.body);

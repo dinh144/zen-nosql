@@ -38,6 +38,7 @@ export const db = lazy(Db.prototype, () => client.db(name ?? "goc"));
 export const users = lazy(Collection.prototype, () => db.collection<User>("users"));
 export const sellers = lazy(Collection.prototype, () => db.collection<{ _id: string; name: string }>("sellers"));
 export const products = lazy(Collection.prototype, () => db.collection<Product>("products"));
+export const noVectors = { embedding: 0, embedding2: 0 } as const;
 export const inventory = lazy(Collection.prototype, () => db.collection<Stock>("inventory"));
 export const carts = lazy(Collection.prototype, () => db.collection<Cart>("carts"));
 export const orders = lazy(Collection.prototype, () => db.collection<Order>("orders"));

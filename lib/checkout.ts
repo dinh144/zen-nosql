@@ -1,5 +1,5 @@
 import { adjustStock } from "./stock.ts";
-import { client, products, carts, inventory, orders } from "./db.ts";
+import { client, products, carts, inventory, orders, noVectors } from "./db.ts";
 import type { Variant, Line, Order } from "./model.ts";
 import { addSetInput } from "./forms/commerce.ts";
 import { totalPrice } from "./match.ts";
@@ -11,7 +11,7 @@ export async function addSet(buyer: string, items: Variant[]) {
   for (const v of parsed.data) {
     const p = await products.findOne(
       { "variants.sku": v.sku },
-      { projection: { embedding: 0 } },
+      { projection: noVectors },
     );
     const offer = p?.variants.find((o) => o.sku === v.sku);
     if (!p || !offer || offer.price !== v.price) return null;

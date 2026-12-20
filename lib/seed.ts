@@ -52,12 +52,12 @@ try {
     const ids = catalog.filter((p) => p.category === category).map((p) => p._id);
     await products.updateMany(
       { _id: { $in: ids }, category, images: ["/desk.webp"] },
-      { $set: { images: ["/category-" + category + ".webp"] } },
+      { $set: { images: ["/category-" + category + ".webp"] }, $unset: { embedding2: "" } },
     );
   }
   const portraits = catalog.flatMap(product => {
     const patch = portraitUpdate(product);
-    return patch ? [{ updateOne: patch }] : [];
+    return patch ? [{ updateOne: { ...patch, update: { ...patch.update, $unset: { embedding2: "" as const } } } }] : [];
   });
   if (portraits.length) await products.bulkWrite(portraits);
   await insert(inventory, seedInventory(catalog, random));

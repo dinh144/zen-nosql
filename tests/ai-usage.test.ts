@@ -4,7 +4,7 @@ import { adminReport } from "../lib/reports.ts";
 import { planSetEdit } from "../lib/set-intent-provider.ts";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { costUSD, recordAiUsage } from "../lib/ai-usage.ts";
-import { embed } from "../lib/embed.ts";
+import { embed, embedImage } from "../lib/embed.ts";
 import { client, db, usage } from "../lib/db.ts";
 import { detect } from "../lib/vision.ts";
 
@@ -60,14 +60,47 @@ test("vision charges for Sonnet responses including refusals and truncated outpu
 
 test("billable planner embeddings record provider token counts under the buyer", async () => {
   const buyer = crypto.randomUUID();
-  vi.stubGlobal("fetch", async () => Response.json({
-    predictions: [{ embeddings: { statistics: { token_count: 10 }, values: Array(256).fill(0.1) } }],
+  const request = vi.fn<typeof fetch>(async () => Response.json({
+    embedding: { values: Array(768).fill(0.1) }, usageMetadata: { promptTokenCount: 10 },
   }));
+  vi.stubGlobal("fetch", request);
   try {
-    await embed("lamp", "fixture", "RETRIEVAL_QUERY", buyer, "set-edit");
-    expect(await usage.findOne({ buyer })).toMatchObject({
-      operation: "set-edit", model: "gemini-embedding-001", input: 10, output: 0, costUSD: 0.0000015,
+    expect(await embed("lamp", "fixture", "RETRIEVAL_QUERY", buyer, "set-edit")).toHaveLength(768);
+    expect(request.mock.calls[0][0]).toMatch(/^https:\/\/aiplatform\.googleapis\.com\/.*\/locations\/global\/publishers\/google\/models\/gemini-embedding-2:embedContent$/);
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({
+      content: { parts: [{ text: "task: search result | query: lamp" }] }, outputDimensionality: 768,
     });
+    expect(await usage.findOne({ buyer })).toMatchObject({
+      operation: "set-edit", model: "gemini-embedding-2", input: 10, output: 0, costUSD: 0.000002,
+    });
+  } finally {
+    vi.unstubAllGlobals();
+    await usage.deleteMany({ buyer });
+  }
+});
+
+test.each([undefined, "desk lamp"])("image embeddings meter each input modality (text=%s)", async text => {
+  const buyer = crypto.randomUUID();
+  const jpeg = Buffer.from([255, 216, 255]);
+  const textTokens = text ? 12 : 0;
+  const request = vi.fn<typeof fetch>(async () => Response.json({
+    embedding: { values: Array(768).fill(0.1) }, usageMetadata: {
+      promptTokenCount: 258 + textTokens,
+      promptTokensDetails: [{ modality: "IMAGE", tokenCount: 258 }, ...(text ? [{ modality: "TEXT", tokenCount: textTokens }] : [])],
+    },
+  }));
+  vi.stubGlobal("fetch", request);
+  try {
+    await embedImage(jpeg, "fixture", buyer, "index", text);
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({
+      content: { parts: [
+        { inlineData: { mimeType: "image/jpeg", data: jpeg.toString("base64") } },
+        ...(text ? [{ text: "title: none | text: desk lamp" }] : []),
+      ] }, outputDimensionality: 768,
+    });
+    const row = await usage.findOne({ buyer });
+    expect(row).toMatchObject({ model: "gemini-embedding-2", input: 258 + textTokens, output: 0 });
+    expect(row?.costUSD).toBeCloseTo(text ? 0.0001185 : 0.0001161, 12);
   } finally {
     vi.unstubAllGlobals();
     await usage.deleteMany({ buyer });
@@ -78,14 +111,17 @@ test("embedding failures and missing usage are counted once without invented cha
   const buyer = crypto.randomUUID();
   vi.stubGlobal("fetch", vi.fn()
     .mockResolvedValueOnce(new Response(null, { status: 503 }))
-    .mockResolvedValueOnce(Response.json({ predictions: [{ embeddings: { values: Array(256).fill(0) } }] })));
+    .mockResolvedValueOnce(Response.json({ embedding: { values: Array(768).fill(0.1) } }))
+    .mockResolvedValueOnce(Response.json({ embedding: { values: Array(767).fill(0.1) } })));
   try {
     await expect(embed("lamp", "fixture", "RETRIEVAL_QUERY", buyer, "comparison")).rejects.toThrow("503");
-    await embed("lamp", "fixture", "RETRIEVAL_DOCUMENT", buyer, "index");
+    await embedImage(Buffer.from([255, 216, 255]), "fixture", buyer, "index");
+    await expect(embed("lamp", "fixture", "RETRIEVAL_DOCUMENT", buyer, "photo")).rejects.toThrow("Invalid embedding");
     const rows = await usage.find({ buyer }).sort({ operation: 1 }).toArray();
     expect(rows).toMatchObject([
       { operation: "comparison", unmetered: true, costUSD: 0 },
       { operation: "index", unmetered: true, costUSD: 0 },
+      { operation: "photo", unmetered: true, costUSD: 0 },
     ]);
   } finally {
     vi.unstubAllGlobals();

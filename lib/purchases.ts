@@ -1,4 +1,4 @@
-import { carts, orders, sellers, inventory, products } from "./db.ts";
+import { carts, orders, sellers, inventory, products, noVectors } from "./db.ts";
 import type { Line, Order } from "./model.ts";
 import { buyerReceiptInput, requoteInput } from "./forms/commerce.ts";
 import { seedPortrait } from "./portraits.ts";
@@ -74,7 +74,7 @@ export async function requote(buyer: string, revision: string, sku: string, quan
   const [stock, catalogue] = await Promise.all([
     availability(lines),
     products.find({ "variants.sku": { $in: lines.map((line) => line.sku) } },
-      { projection: { embedding: 0 } }).toArray(),
+      { projection: noVectors }).toArray(),
   ]);
   let total = 0;
   for (const line of lines) {

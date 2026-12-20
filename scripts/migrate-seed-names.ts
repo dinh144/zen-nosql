@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
-import { client, products, sellers } from "../lib/db.ts";
-import { adc, embed } from "../lib/embed.ts";
+import { client, products, sellers, noVectors } from "../lib/db.ts";
+import { loadCatalogueJpeg } from "../lib/catalogue-embeddings.ts";
+import { adc, embedImage, estimateImageEmbeddingUSD } from "../lib/embed.ts";
 import { categories, features, labels, type Product } from "../lib/model.ts";
 import { seedCatalog, shops } from "../lib/seed-catalog.ts";
 
@@ -33,27 +34,18 @@ export function nameChange(row: Product, target: Product, shop: string | undefin
   if ((name !== original && name !== renamed) ||
       (description !== oldDescription(original) && !(name === renamed && description === oldDescription(renamed)))) return null;
   return {
-    filter: { _id, seller, category, attributes, variants, name, description },
-    name: target.name, description: target.description,
+    filter: { _id, seller, category, attributes, variants, name, description, "images.0": row.images[0] },
+    name: target.name, description: target.description, image: row.images[0],
   };
 }
 
-export function estimateUSD(texts: Set<string>) {
-  // Conservatively budget one input token per UTF-8 byte at the rate in ai-usage.ts.
-  let bytes = 0;
-  for (const text of texts) bytes += Buffer.byteLength(text);
-  const cost = bytes * 0.15 / 1_000_000;
-  if (cost > 0.05) throw Error("Embedding estimate exceeds $0.05");
-  return cost;
-}
-
-async function migrate(args: string[]) {
+export async function migrate(args: string[]) {
   const apply = args.length === 1 && args[0] === "--apply";
   if (args.length && !apply) throw Error("Usage: node --env-file=.env scripts/migrate-seed-names.ts [--apply]");
   const { catalog } = seedCatalog();
   const names = new Map((await sellers.find({ _id: { $in: shops.map((_, i) => "U" + (i + 1)) } })
     .toArray()).map(shop => [shop._id, shop.name]));
-  const rows = await products.find({ _id: { $in: catalog.map(p => p._id) } }, { projection: { embedding: 0 } })
+  const rows = await products.find({ _id: { $in: catalog.map(p => p._id) } }, { projection: noVectors })
     .sort({ _id: 1 }).toArray();
   const changes = [];
   let current = 0;
@@ -63,11 +55,11 @@ async function migrate(args: string[]) {
     const change = nameChange(row, target, names.get(row.seller));
     if (change) changes.push(change);
   }
-  const texts = new Set(changes.map(c => c.description));
-  const cost = estimateUSD(texts);
+  const pairs = new Map(changes.map(({ image, description }) => [JSON.stringify([image, description]), { image, description }]));
+  const cost = estimateImageEmbeddingUSD([...pairs.values()].map(({ description }) => description));
   console.log(apply ? "Apply" : "Dry run", { scanned: rows.length, missing: catalog.length - rows.length,
     current, protected: rows.length - changes.length - current, changes: changes.length,
-    embeddings: texts.size, estimatedUSD: cost.toFixed(8) });
+    embeddings: pairs.size, estimatedUSD: cost.toFixed(8) });
   const examples = new Set<(typeof changes)[number]>();
   for (const category of categories) {
     const first = changes.find(c => c.filter.category === category && c.filter.name !== c.name);
@@ -81,30 +73,35 @@ async function migrate(args: string[]) {
     console.log(filter._id, JSON.stringify([filter.name, filter.description]), "→", JSON.stringify([name, description]));
   }
   if (!apply || !changes.length) return;
+  if (cost > 1) throw Error("Embedding estimate exceeds $1");
 
-  // Finish all external work before opening a retriable transaction.
+  const jpegs = new Map<string, Buffer>();
+  for (const image of new Set(changes.map(change => change.image))) jpegs.set(image, await loadCatalogueJpeg(image));
   const vectors = new Map<string, number[]>();
-  const inputs = [...texts];
+  const inputs = [...pairs];
   let token = await adc();
   let refreshed = Date.now();
-  for (let i = 0; i < inputs.length; i += 4) {
+  for (let offset = 0; offset < inputs.length; offset += 4) {
     if (Date.now() - refreshed > 45 * 60_000) {
       token = await adc();
       refreshed = Date.now();
     }
-    await Promise.all(inputs.slice(i, i + 4).map(async text => {
-      vectors.set(text, await embed(text, token, "RETRIEVAL_DOCUMENT", "system:index", "index"));
+    const results = await Promise.allSettled(inputs.slice(offset, offset + 4).map(async ([key, { image, description }]) => {
+      vectors.set(key, await embedImage(jpegs.get(image)!, token, "system:index", "index", description));
     }));
+    const failure = results.find(result => result.status === "rejected");
+    if (failure) throw failure.reason;
   }
-  const writes = changes.map(({ filter, name, description }) => ({
-    updateOne: { filter, update: { $set: { name, description, embedding: vectors.get(description)! } } },
+  const writes = changes.map(({ filter, name, description, image }) => ({
+    updateOne: { filter, update: { $set: { name, description, embedding2: vectors.get(JSON.stringify([image, description]))! },
+      $unset: { embedding: "" } as const } },
   }));
   const modified = await client.withSession(session => session.withTransaction(async () => {
     const result = await products.bulkWrite(writes, { session });
     if (result.matchedCount !== writes.length) throw Error("Seed data changed during migration");
     return result.modifiedCount;
   }));
-  console.log("Updated", modified, "products");
+  console.log("Updated", modified, "products with replacement embeddings");
 }
 
 if (import.meta.main) {

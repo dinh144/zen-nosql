@@ -11,17 +11,17 @@ test.each([false, true])("the Haiku preload makes no outbound provider calls (ca
     let requests = 0;
     let authCommands = 0;
     process.env.MONGODB_URI = "mongodb://localhost:27117/goc_e2e";
-    if (process.argv[1] === "true") process.env.BASELINE_VECTOR = JSON.stringify(Array(256).fill(0.5));
+    if (process.argv[1] === "true") process.env.BASELINE_VECTOR = JSON.stringify(Array(768).fill(0.5));
     childProcess.execFile = () => { authCommands++; throw Error("Live ADC called"); };
     syncBuiltinESMExports();
     globalThis.fetch = () => { requests++; throw Error("Live HTTP called"); };
     await import("./e2e/haiku-fixture.mjs");
 
     const auth = () => promisify(childProcess.execFile)("gcloud", ["auth", "application-default", "print-access-token"]);
-    const vertex = () => fetch("https://us-central1-aiplatform.googleapis.com/v1/projects/example/models/gemini-embedding-001:predict");
+    const vertex = () => fetch("https://aiplatform.googleapis.com/v1/projects/example/locations/global/publishers/google/models/gemini-embedding-2:embedContent");
     if (process.env.BASELINE_VECTOR) {
       assert.equal((await auth()).stdout, "fixture");
-      assert.equal((await (await vertex()).json()).predictions[0].embeddings.values.length, 256);
+      assert.equal((await (await vertex()).json()).embedding.values.length, 768);
     } else {
       await assert.rejects(auth, /Vertex credentials unavailable/);
       await assert.rejects(vertex, /Outbound HTTP blocked/);
