@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { POST } from "../app/api/assistant/chat/route";
+import { chatInput, runChat } from "../lib/assistant/agent.ts";
 import { client, inventory, products, sellers, usage, users } from "../lib/db.ts";
 
 const { session, adc, embed } = vi.hoisted(() => ({ session: vi.fn(), adc: vi.fn(), embed: vi.fn() }));
@@ -55,7 +56,7 @@ afterEach(() => {
 });
 
 type ToolCall = { name: string; input: Record<string, unknown> };
-type Turn = ToolCall | { text: string; reason?: string };
+type Turn = ToolCall | { text: string; reason?: string; partial?: boolean };
 
 function fakeProvider(...turns: Turn[]) {
   let index = 0;
@@ -65,19 +66,26 @@ function fakeProvider(...turns: Turn[]) {
     const turn = turns[index++];
     if (!turn) throw Error("Unexpected extra model turn");
     const isText = "text" in turn;
+    const partial = isText && turn.partial;
     const stop_reason = isText ? turn.reason ?? "end_turn" : "tool_use";
     const block = isText ? { type: "text", text: "" } : { type: "tool_use", id: `toolu_${index}`, name: turn.name, input: {} };
     const delta = isText ? { type: "text_delta", text: turn.text } : { type: "input_json_delta", partial_json: JSON.stringify(turn.input) };
     const events = [
       { type: "message_start", message: { id: `msg_${index}`, type: "message", role: "assistant", model: "claude-sonnet-5-5",
-        content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: index * 10, output_tokens: 0 } } },
+        content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: index * 10, output_tokens: partial ? 1 : 0 } } },
       { type: "content_block_start", index: 0, content_block: block },
       { type: "content_block_delta", index: 0, delta },
       { type: "content_block_stop", index: 0 },
       { type: "message_delta", delta: { stop_reason, stop_sequence: null }, usage: { output_tokens: index } },
       { type: "message_stop" },
     ];
-    return new Response(events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(""), {
+    const body = (partial ? events.slice(0, 3) : events).map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
+    return new Response(partial ? new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(body));
+        request.signal?.addEventListener("abort", () => controller.error(request.signal?.reason), { once: true });
+      },
+    }) : body, {
       headers: { "Content-Type": "text/event-stream" },
     });
   });
@@ -268,4 +276,42 @@ test("aborts the in-flight provider turn and sends a terminal error at the strea
   expect(await events(response)).toEqual([{ event: "error", data: { message: expect.any(String) } }]);
   expect(providerSignal?.aborted).toBe(true);
   await vi.waitFor(async () => expect(await usage.countDocuments({ buyer: `${id}-buyer`, unmetered: true })).toBe(prior + 1));
+});
+
+test("cancelling inside a tool meters only the completed provider turn", async () => {
+  const cancelled = new AbortController();
+  const provider = fakeProvider({ name: "cheapest_products", input: { category: "mouse", limit: 1 } });
+  const record = vi.spyOn(usage, "insertOne").mockResolvedValue({ acknowledged: true, insertedId: "usage-fixture" });
+  const cursor = products.aggregate();
+  vi.spyOn(cursor, "explain").mockResolvedValue({});
+  const query = vi.spyOn(cursor, "toArray").mockImplementation(async () => {
+    cancelled.abort();
+    return [];
+  });
+  vi.spyOn(products, "aggregate").mockReturnValue(cursor);
+
+  await expect(runChat(`${id}-buyer`, chatInput.parse(question), cancelled.signal, vi.fn())).rejects.toThrow();
+
+  expect(query).toHaveBeenCalledOnce();
+  expect(provider).toHaveBeenCalledOnce();
+  expect(record).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    model: "claude-sonnet-5-5", operation: "catalogue", input: 10, output: 1, costUSD: expect.any(Number),
+  }));
+  expect(record.mock.calls[0][0]).not.toHaveProperty("unmetered");
+});
+
+test("cancelling after text but before final usage records an unmetered provider turn", async () => {
+  const cancelled = new AbortController();
+  const text = "An incomplete reply.";
+  const provider = fakeProvider({ text, partial: true });
+  const record = vi.spyOn(usage, "insertOne").mockResolvedValue({ acknowledged: true, insertedId: "usage-fixture" });
+  const emit = vi.fn(() => cancelled.abort());
+
+  await expect(runChat(`${id}-buyer`, chatInput.parse(question), cancelled.signal, emit)).rejects.toThrow();
+
+  expect(emit).toHaveBeenCalledExactlyOnceWith({ event: "delta", data: { text } });
+  expect(provider).toHaveBeenCalledOnce();
+  expect(record).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    model: "claude-sonnet-5-5", operation: "catalogue", input: 0, output: 0, unmetered: true, costUSD: 0,
+  }));
 });

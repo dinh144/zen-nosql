@@ -36,16 +36,14 @@ export async function runChat(buyer: string, input: z.infer<typeof chatInput>, s
 
   let turns = 0;
   for await (const stream of runner) {
+    signal.throwIfAborted();
     turns++;
     let inputTokens: number | undefined;
     let outputTokens: number | undefined;
     let stopReason;
     try {
       for await (const event of stream) {
-        if (event.type === "message_start") {
-          inputTokens = event.message.usage.input_tokens;
-          outputTokens = event.message.usage.output_tokens;
-        }
+        if (event.type === "message_start") inputTokens = event.message.usage.input_tokens;
         if (event.type === "message_delta") {
           inputTokens = event.usage.input_tokens ?? inputTokens;
           outputTokens = event.usage.output_tokens;
