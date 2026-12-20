@@ -12,7 +12,10 @@ test.each([
   expect(html).toContain(`<time dateTime="2026-12-20">${date}</time>`);
   expect(html).toContain(sample);
   expect(html).toContain(historical);
-  expect([...html.matchAll(/<th scope="col"[^>]*>([^<]*)<\/th>/g)].map(match => match[1]).slice(1)).toEqual(["Scalar", "Float"]);
+  expect(html).toContain(lang === "vi" ? "Đo trên máy cục bộ" : "Measured locally");
+  expect(html).toContain(lang === "vi" ? "Độ bao phủ ở 10 kết quả đầu" : "Recall@10");
+  expect([...html.matchAll(/<th scope="col"[^>]*>([^<]*)<\/th>/g)].map(match => match[1]).slice(1))
+    .toEqual(lang === "vi" ? ["Vô hướng", "Số thực"] : ["Scalar", "Float"]);
   expect([...html.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map(match => match[1])).toEqual(values);
   expect(html.match(/scope="row"/g)).toHaveLength(3);
 });

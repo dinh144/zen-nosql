@@ -26,9 +26,12 @@
 .market-balance .market-divider { background: currentColor; opacity: .3; }
 .market h2 { font-size: 19px; font-weight: 650; }
 .market p, .market small { font-size: 13px; color: var(--g-muted); margin-top: 5px; }
-.market-readout { grid-template-columns: repeat(3, minmax(0,1fr)); margin-top: 14px; }
-.market-readout > div { background: var(--g-raised); border-radius: 14px; padding: 14px; }
-.market-readout h3 { font-size: 14px; margin: 0 0 6px; }
+.market-readout { gap: 12px; margin-top: 14px; }
+.market-readout > div { background: var(--g-raised); border-radius: 14px; padding: 16px 20px; }
+.market-readout h3 { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
+.market-readout .market-plan { background: transparent; border: 1px solid var(--g-rule); }
+.market-readout .market-rollback { background: var(--g-selected); }
+.market-rollback strong { font-size: 24px; }
 .market-readout strong { color: var(--g-accent); }
 .market-line { padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--g-rule); min-height: 55px; }
 .market-line b { margin-left: auto; white-space: nowrap; }
@@ -53,7 +56,6 @@
   .market-summary .market-balance { grid-row: 1; }
 }
 
-.market-proof .market-readout { gap: 10px; }
 .market-proof .market-readout :is(p, strong) { line-height: 1.45; }
 
 .market-evidence-link { display: inline-grid; align-content: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }

@@ -90,24 +90,7 @@ export default function Evidence({ en }: { en: boolean }) {
               {!result.retrieval.hybrid && <p>{t("Dùng tìm kiếm từ khóa thay cho tìm kiếm kết hợp.", "Fallback to keyword search.")}</p>}
             </> : <p>{t("Không có kết quả. Dùng G4 để thử kho.", "No result. Using G4 for the stock test.")}</p>}
           </div>
-          <div>
-            <h3>{t("Đơn gần đây của cửa hàng", "Recent shop orders")} · explain</h3>
-            {result.plan ? <>
-              <strong>{result.plan.index ?? t("Không thấy chỉ mục", "No index reported")}</strong>
-              <p>{t(`${number(result.plan.examined)} tài liệu đã đọc → ${number(result.plan.returned)} kết quả`,
-                `${number(result.plan.examined)} documents examined → ${number(result.plan.returned)} results`)}</p>
-            </> : <p>{fallback}</p>}
-          </div>
-          <div className="market-cursor-plan">
-            <h3>{t("Trang đơn cũ hơn của cửa hàng", "Older shop orders page")} · explain</h3>
-            {result.cursorPlan ? <>
-              <strong>{result.cursorPlan.index ?? t("Không thấy chỉ mục", "No index reported")}</strong>
-              <p>{t(`${number(result.cursorPlan.returned)} kết quả · ${number(result.cursorPlan.keys)} khóa chỉ mục đã đọc · ${number(result.cursorPlan.examined)} tài liệu đã đọc`,
-                `${number(result.cursorPlan.returned)} results · ${number(result.cursorPlan.keys)} index keys examined · ${number(result.cursorPlan.examined)} documents examined`)}</p>
-              <p>{t("Bước sắp xếp riêng", "Blocking sort")} · {result.cursorPlan.blockingSort ? t("Có", "Yes") : t("Không", "No")}</p>
-            </> : <p>{t("Chưa kiểm chứng được trang đơn cũ hơn.", "Could not check an older orders page.")}</p>}
-          </div>
-          <div>
+          <div className="market-rollback">
             <h3>{t("Thử giữ hàng", "Test reservation")} · {result.sku}</h3>
             {result.stock ? <>
               <strong>{t("Đã hoàn tác", "Rolled back")}</strong>
@@ -117,6 +100,23 @@ export default function Evidence({ en }: { en: boolean }) {
               {result.afterRollback && (result.afterRollback.available !== result.stock.available || result.afterRollback.held !== result.stock.held) &&
                 <p>{t("Kho đã thay đổi trong lúc kiểm tra.", "Stock changed during the check.")}</p>}
             </> : <p>{t("Không thể thử giữ hàng.", "Could not test the reservation.")}</p>}
+          </div>
+          <div className="market-plan">
+            <h3>{t("Truy vấn đơn gần đây của cửa hàng", "Recent shop orders · explain")}</h3>
+            {result.plan ? <>
+              <strong>{result.plan.index ?? t("Không thấy chỉ mục", "No index reported")}</strong>
+              <p>{t(`${number(result.plan.examined)} tài liệu đã đọc → ${number(result.plan.returned)} kết quả`,
+                `${number(result.plan.examined)} documents examined → ${number(result.plan.returned)} results`)}</p>
+            </> : <p>{fallback}</p>}
+          </div>
+          <div className="market-plan market-cursor-plan">
+            <h3>{t("Truy vấn trang đơn cũ hơn của cửa hàng", "Older shop orders page · explain")}</h3>
+            {result.cursorPlan ? <>
+              <strong>{result.cursorPlan.index ?? t("Không thấy chỉ mục", "No index reported")}</strong>
+              <p>{t(`${number(result.cursorPlan.returned)} kết quả · ${number(result.cursorPlan.keys)} khóa chỉ mục đã đọc · ${number(result.cursorPlan.examined)} tài liệu đã đọc`,
+                `${number(result.cursorPlan.returned)} results · ${number(result.cursorPlan.keys)} index keys examined · ${number(result.cursorPlan.examined)} documents examined`)}</p>
+              <p>{t("Bước sắp xếp riêng", "Blocking sort")} · {result.cursorPlan.blockingSort ? t("Có", "Yes") : t("Không", "No")}</p>
+            </> : <p>{t("Chưa kiểm chứng được trang đơn cũ hơn.", "Could not check an older orders page.")}</p>}
           </div>
         </div></>}
       </div>
