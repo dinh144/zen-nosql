@@ -31,9 +31,7 @@ export async function POST(request: Request) {
   if (!question) return Response.json({ error: copy.invalid }, { status: 400 });
 
   try {
-    const result = await catalogueAnswer(user._id, question.category, question.question, locale);
-    if (result) return Response.json(result);
-    return Response.json({ error: copy.limited }, { status: 429 });
+    return Response.json(await catalogueAnswer(user._id, question.category, question.question, locale));
   } catch {
     return Response.json({ answer: copy.insufficient, citations: [], hybrid: false }, { status: 503 });
   }

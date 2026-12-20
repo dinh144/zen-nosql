@@ -1,49 +1,22 @@
 import { usage } from "./db.ts";
-import type { AiOperation, UsageOperation } from "./model.ts";
+import type { UsageOperation } from "./model.ts";
 
-const hourlyLimit: Record<AiOperation, number> = {
-  photo: 12,
-  correction: 12,
-  "set-edit": 12,
-  catalogue: 12,
+const rates = {
+  "claude-sonnet-5-5": { input: 2, output: 10 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5 },
+  "gemini-embedding-001": { input: 0.15, output: 0 },
+  "gemini-embedding-2": { input: 0.20, output: 0, image: 0.45 },
 };
 
-// Admission uses a rolling window in one document per buyer and operation.
-export async function aiUsageAllowed(buyer: string, operation: AiOperation) {
-  const id = "quota:" + operation + ":" + buyer;
-  const now = new Date();
-  const ticket = crypto.randomUUID();
-  const update = [
-    { $set: {
-      buyer: { $literal: buyer },
-      operation,
-      // Keep admission records outside time-based usage reports.
-      created: new Date(0),
-      model: "quota",
-      input: 0,
-      output: 0,
-      costUSD: 0,
-      admissions: { $filter: {
-        input: { $ifNull: ["$admissions", []] },
-        cond: { $gt: ["$$this.at", new Date(now.getTime() - 3600000)] },
-      } },
-    } },
-    { $set: {
-      admissions: { $cond: [
-        { $lt: [{ $size: "$admissions" }, hourlyLimit[operation]] },
-        { $concatArrays: ["$admissions", [{ ticket, at: now }]] },
-        "$admissions",
-      ] },
-    } },
-  ];
-  const reserve = (upsert: boolean) => usage.findOneAndUpdate({ _id: id }, update, {
-    upsert, returnDocument: "after", projection: { admissions: 1 },
-  });
-  const result = await reserve(true).catch((error) => {
-    if (error?.code === 11000) return reserve(false);
-    throw error;
-  });
-  return result?.admissions?.some((entry) => entry.ticket === ticket) ?? false;
+function isTokenCount(value: number | undefined): value is number {
+  return value !== undefined && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function costUSD(model: string, input: number, output: number, imageTokens = 0) {
+  if (!Object.hasOwn(rates, model)) return 0;
+  const rate = rates[model as keyof typeof rates];
+  const imageCost = "image" in rate ? imageTokens * (rate.image - rate.input) : 0;
+  return (input * rate.input + output * rate.output + imageCost) / 1e6;
 }
 
 export async function recordIntentHit(buyer: string, model: string) {
@@ -53,15 +26,16 @@ export async function recordIntentHit(buyer: string, model: string) {
   });
 }
 
-async function recordAiUsage(buyer: string, operation: UsageOperation, model: string, input: number, output: number) {
-  const measured = Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0;
+export async function recordAiUsage(buyer: string, operation: UsageOperation, model: string,
+  input: number | undefined, output: number | undefined, imageTokens = 0) {
+  const measured = isTokenCount(input) && isTokenCount(output) && isTokenCount(imageTokens) && imageTokens <= input;
   await usage.insertOne({
     _id: crypto.randomUUID(),
     buyer,
     operation,
     model,
     ...(measured ? { input, output } : { input: 0, output: 0, unmetered: true }),
-    costUSD: measured ? (input * (model === "gemini-embedding-001" ? 0.15 : 0.1) + output * 0.5) / 1e6 : 0,
+    costUSD: measured ? costUSD(model, input, output, imageTokens) : 0,
     created: new Date(),
   });
 }

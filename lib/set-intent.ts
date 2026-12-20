@@ -9,7 +9,7 @@ export type SetCommand =
   | { tool: "add_category"; category: Category };
 
 const tool = (name: SetCommand["tool"], fields: Record<string, unknown>) => ({
-  type: "object",
+  type: "object" as const,
   additionalProperties: false,
   properties: { tool: { const: name }, ...fields },
   required: ["tool", ...Object.keys(fields)],
@@ -32,7 +32,7 @@ export const setIntentSchema = {
       ] },
     },
   },
-};
+} as const;
 
 export type PlanningSlot = { category: Category; pinned: boolean; cue: string; currentFinish?: string; finishes: string[] };
 export type DeskTarget = { slot: number; finish: string | null; required: boolean };

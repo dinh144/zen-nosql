@@ -1,34 +1,59 @@
 import { execFileSync } from "node:child_process";
+import { APIConnectionError } from "@anthropic-ai/sdk";
 import { adminReport } from "../lib/reports.ts";
 import { planSetEdit } from "../lib/set-intent-provider.ts";
-import { afterAll, expect, test, vi } from "vitest";
-import { aiUsageAllowed } from "../lib/ai-usage.ts";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { costUSD, recordAiUsage } from "../lib/ai-usage.ts";
 import { embed } from "../lib/embed.ts";
 import { client, db, usage } from "../lib/db.ts";
+import { detect } from "../lib/vision.ts";
 
-afterAll(() => client.close());
+beforeAll(() => { vi.stubEnv("ANTHROPIC_API_KEY", "fixture"); });
+afterAll(() => {
+  vi.unstubAllEnvs();
+  return client.close();
+});
 
-test("concurrent attempts reserve exactly the operation limit", async () => {
+test("mixed embedding inputs bill image tokens once and unmetered attempts remain free", async () => {
   const buyer = crypto.randomUUID();
   try {
-    const admitted = await Promise.all(
-      Array.from({ length: 24 }, () => aiUsageAllowed(buyer, "catalogue")),
-    );
-    expect(admitted.filter(Boolean)).toHaveLength(12);
-    expect(await aiUsageAllowed(buyer, "catalogue")).toBe(false);
-    expect(await aiUsageAllowed(buyer, "photo")).toBe(true);
-    const corrections = await Promise.all(
-      Array.from({ length: 24 }, () => aiUsageAllowed(buyer, "correction")),
-    );
-    expect(corrections.filter(Boolean)).toHaveLength(12);
-    expect(await aiUsageAllowed(buyer, "correction")).toBe(false);
-    expect(await aiUsageAllowed(buyer, "photo")).toBe(true);
-    await usage.updateOne({ buyer, operation: "catalogue" }, {
-      $set: { "admissions.0.at": new Date(0) },
-    });
-    expect(await aiUsageAllowed(buyer, "catalogue")).toBe(true);
-    expect(await aiUsageAllowed(buyer, "catalogue")).toBe(false);
+    await recordAiUsage(buyer, "photo", "gemini-embedding-2", 1_000_000, 0, 400_000);
+    await recordAiUsage(buyer, "photo", "gemini-embedding-2", undefined, 0, 400_000);
+    expect(await usage.findOne({ buyer, input: 1_000_000 })).toMatchObject({ costUSD: 0.3, output: 0 });
+    expect(await usage.findOne({ buyer, unmetered: true })).toMatchObject({ costUSD: 0, input: 0, output: 0 });
+    expect(costUSD("gemini-embedding-2", 1_000_000, 0)).toBe(0.2);
+    expect(costUSD("gemini-embedding-2", 1_000_000, 0, 1_000_000)).toBe(0.45);
+    expect(costUSD("claude-haiku-5-5", 1_000_000, 1_000_000)).toBe(0.6);
+    expect(costUSD("unpriced", 1_000_000, 1_000_000)).toBe(0);
   } finally {
+    await usage.deleteMany({ buyer });
+  }
+});
+
+test("vision charges for Sonnet responses including refusals and truncated output", async () => {
+  const buyer = crypto.randomUUID();
+  const slots = [{ category: "lamp", box: [0.1, 0.2, 0.3, 0.7], attributes: "orange", uncertain: false }];
+  const reply = (stop_reason: string, text: string) => Response.json({
+    content: [{ type: "text", text }], stop_reason, usage: { input_tokens: 50, output_tokens: 20 },
+  });
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(reply("end_turn", JSON.stringify({ slots })))
+    .mockResolvedValueOnce(reply("refusal", "I cannot comply."))
+    .mockResolvedValueOnce(reply("max_tokens", '{"slots":['));
+  vi.stubGlobal("fetch", request);
+  try {
+    const photo = Buffer.from("fixture");
+    expect(await detect(photo, buyer)).toEqual(slots);
+    await expect(detect(photo, buyer)).rejects.toThrow("No structured photo detection");
+    await expect(detect(photo, buyer)).rejects.toThrow("No structured photo detection");
+    const body = JSON.parse(String(request.mock.calls[0][1]?.body));
+    expect(body).toMatchObject({ model: "claude-sonnet-5-5", output_config: { format: { type: "json_schema" } } });
+    for (const key of ["temperature", "thinking", "tool_choice"]) expect(body).not.toHaveProperty(key);
+    expect(await usage.find({ buyer }).toArray()).toMatchObject(Array.from({ length: 3 }, () => ({
+      model: "claude-sonnet-5-5", operation: "photo", input: 50, output: 20, costUSD: 0.0003,
+    })));
+  } finally {
+    vi.unstubAllGlobals();
     await usage.deleteMany({ buyer });
   }
 });
@@ -71,6 +96,7 @@ test("embedding failures and missing usage are counted once without invented cha
 test("repeated free-form planning keeps the validated commands and invalidates on a changed pin", async () => {
   const buyer = crypto.randomUUID();
   const reply = (commands: unknown[]) => Response.json({
+    stop_reason: "end_turn",
     content: [{ type: "text", text: JSON.stringify({ commands }) }], usage: { input_tokens: 5, output_tokens: 10 },
   });
   const change = [{ tool: "swap", slot: 1, mode: "cheaper" }];
@@ -84,6 +110,9 @@ test("repeated free-form planning keeps the validated commands and invalidates o
     expect(await plan(false)).toEqual(change);
     expect(await plan(true)).toEqual([]);
     expect(request).toHaveBeenCalledTimes(2);
+    expect(await usage.findOne({ buyer, cacheHit: { $ne: true } })).toMatchObject({
+      model: "claude-sonnet-5-5", operation: "set-edit", costUSD: 0.00011,
+    });
   } finally {
     vi.unstubAllGlobals();
     await usage.deleteMany({ buyer });
@@ -100,7 +129,7 @@ test("two fresh processes reuse the same free-form commands and shortlist, recor
     if (db.databaseName !== "goc_unit") throw Error("Expected goc_unit");
     globalThis.fetch = async () => {
       if (${offline}) throw Error("The second process must not call Claude");
-      return Response.json({ content: [{ type: "text", text: JSON.stringify({ commands: [
+      return Response.json({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ commands: [
         { tool: "set_budget", budget: 3500000 }, { tool: "keep", slot: 2 }
       ] }) }], usage: {input_tokens: 10, output_tokens: 5} });
     };
@@ -132,6 +161,7 @@ test("language, catalogue revision and expiry invalidate interpretations and fai
   const cache = db.collection<{ _id: string; expiresAt: Date; commands: unknown[] }>("studioIntents");
   const swap = [{ tool: "swap", slot: 1, mode: "cheaper" }];
   const response = (commands: unknown[]) => Response.json({
+    stop_reason: "end_turn",
     content: [{ type: "text", text: JSON.stringify({ commands }) }], usage: { input_tokens: 5, output_tokens: 10 },
   });
   const fetch = vi.fn(async () => response(swap)).mockRejectedValueOnce(Error("offline"))
@@ -142,7 +172,7 @@ test("language, catalogue revision and expiry invalidate interpretations and fai
   ], 5000000, { budget: 4000000, total: 3720000 }, language);
   vi.stubEnv("CATALOGUE_REVISION", buyer);
   try {
-    await expect(plan("en")).rejects.toThrow("offline");
+    await expect(plan("en")).rejects.toThrow(APIConnectionError);
     expect(await plan("en")).toEqual([]);
     expect(await plan("en")).toBeNull();
     expect(await plan("en")).toEqual(swap);

@@ -19,9 +19,6 @@ vi.mock("../lib/db.ts", () => ({
   sellers: { find: () => ({ toArray: async () => [{ _id: "S1", name: "Shop" }] }) },
 }));
 
-vi.mock("../lib/ai-usage.ts", async (original) => ({
-  ...await original<typeof import("../lib/ai-usage.ts")>(), aiUsageAllowed: async () => true,
-}));
 vi.mock("../lib/embed.ts", () => ({ adc: async () => "fixture", embed: async () => [1] }));
 afterEach(() => vi.unstubAllGlobals());
 

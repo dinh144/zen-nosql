@@ -55,7 +55,7 @@ test("catalogue flag hides the page and API when disabled", async ({ page, reque
 });
 
 for (const lang of ["vi", "en"]) test("buyer asks a catalogue question and follows a grounded citation in " + lang, async ({ page, email, request }) => {
-  test.skip(process.env.ZEN_CATALOGUE_QA !== "1" || process.env.ZEN_E2E_FIXTURE_HAIKU === "1", "Requires live MongoDB Search, Vertex and Claude");
+  test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Requires the catalogue flag");
   test.setTimeout(60000);
   expect((await request.post("/api/assistant/qa", { data: {} })).status()).toBe(401);
   await page.goto("/");

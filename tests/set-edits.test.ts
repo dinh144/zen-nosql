@@ -3,7 +3,7 @@ import { alternativesFor, requestedSize, swapOffer } from "../lib/set-edits";
 import type { Offer, SetSlot } from "../lib/match";
 import { searchEvidence } from "../lib/search";
 
-const { findShops, findProducts, findStock, planner, quota, retrieve, current, findScene, example } = vi.hoisted(() => ({
+const { findShops, findProducts, findStock, planner, retrieve, current, findScene, example } = vi.hoisted(() => ({
   current: vi.fn(),
   findScene: vi.fn(),
   example: vi.fn(),
@@ -12,7 +12,6 @@ const { findShops, findProducts, findStock, planner, quota, retrieve, current, f
   findStock: vi.fn(),
   planner: vi.fn(),
   retrieve: vi.fn(),
-  quota: vi.fn(async () => true),
 }));
 vi.mock("../lib/db", () => ({
   scenes: { findOne: findScene },
@@ -26,7 +25,6 @@ vi.mock("../lib/search", async (importOriginal) => ({
     ["headphones", ["Bạc mờ Satin silver", "Than chì Graphite"]], ["keyboard", ["Trắng ngà Ivory", "Đen mờ Matte black"]]])),
 }));
 vi.mock("../lib/auth", () => ({ current }));
-vi.mock("../lib/ai-usage", () => ({ aiUsageAllowed: quota }));
 vi.mock("../lib/set-intent-provider", () => ({ planSetEdit: planner }));
 import { colourBrief, parseSetIntent } from "../lib/set-intent";
 import { checkTextPreview, editSetInline, editSetText } from "../app/set-actions";
@@ -140,7 +138,6 @@ test("text preview checks its flag, preserves pins and emits only retrieved figu
       { sku: "fixed", price: 600000 }, { sku: "real", price: 300000 },
     ]);
     expect(JSON.stringify(response)).not.toMatch(/FAKE|999123/);
-    expect(quota).toHaveBeenCalledWith("buyer", "set-edit");
   } finally {
     vi.unstubAllEnvs();
   }
@@ -329,10 +326,6 @@ test("whole-desk targets are batched, preserve pins and reject wrong-finish back
     expect(result?.decision?.rejections).toContainEqual({ slot: 1, sku: "sold", reason: "stock" });
     const update = { targets: [{ slot: 1, finish: null, required: false },
       { slot: 2, finish: "Gỗ sồi", required: true }], budget: 2500000, otherCommands: [] };
-    quota.mockResolvedValueOnce(false);
-    expect(await editSetText(input, update)).toBeNull();
-    expect(quota).toHaveBeenLastCalledWith("buyer", "set-edit");
-    expect(retrieve).toHaveBeenCalledTimes(1);
     const revised = await editSetText(input, update);
     expect(retrieve.mock.calls.at(-1)?.[2]).toBe("buyer");
     expect(revised?.next?.map(item => item.sku)).toEqual(["lamp", "oak", "pin"]);

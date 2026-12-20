@@ -17,7 +17,7 @@ export async function nativeQuestion(language: string, _previous: unknown, form:
   if (!input) return fallback(copy.invalid);
   try {
     const result = await catalogueAnswer(user._id, input.category, input.question, locale);
-    return result ? { ...result, priceQuestion: asksPrice(input.question) } : fallback(copy.limited);
+    return { ...result, priceQuestion: asksPrice(input.question) };
   } catch {
     return fallback(copy.insufficient);
   }

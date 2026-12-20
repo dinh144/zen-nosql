@@ -5,6 +5,7 @@ import { Collection } from "mongodb";
 import { fixtureFetch, fixtureMongoUri } from "./fixture-network.mjs";
 
 process.env.MONGODB_URI = fixtureMongoUri(process.env.MONGODB_URI);
+process.env.ANTHROPIC_API_KEY = "fixture";
 
 // The capture uses a known vector. Other fixture runs exercise real keyword
 // search and stock without depending on workstation ADC or live Vertex latency.
@@ -35,16 +36,20 @@ globalThis.fetch = fixtureFetch(globalThis.fetch, (url, options) => {
     return Response.json({ predictions: [{ embeddings: { values: vector } }] });
   }
   if (url.href !== "https://api.anthropic.com/v1/messages") return;
-  const { messages, output_config } = JSON.parse(options.body);
-  if (output_config?.format?.schema?.properties?.slots) {
-    return Response.json({
-      content: [{ type: "text", text: JSON.stringify({
-        slots: [{ category: "lamp", box: [0.1, 0.2, 0.3, 0.7], attributes: "orange", uncertain: false }],
-      }) }],
-      usage: { input_tokens: 0, output_tokens: 0 },
-    });
+  const { messages, model, output_config } = JSON.parse(options.body);
+  const properties = output_config?.format?.schema?.properties;
+  const reply = (output) => Response.json({
+    model, stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(output) }],
+    usage: { input_tokens: 50, output_tokens: 20 },
+  });
+  if (model === "claude-haiku-5-5" && properties?.indices) {
+    const { question, evidence } = JSON.parse(messages[0].content);
+    return reply({ indices: /prices and SKUs|giá và mã SKU/i.test(question) ? evidence.slice(0, 3).map((_, index) => index) : [] });
   }
-  if (!output_config?.format?.schema?.properties?.commands) {
+  if (model === "claude-sonnet-5-5" && properties?.slots) {
+    return reply({ slots: [{ category: "lamp", box: [0.1, 0.2, 0.3, 0.7], attributes: "orange", uncertain: false }] });
+  }
+  if (model !== "claude-sonnet-5-5" || !properties?.commands) {
     throw new Error("Unrecognized Anthropic request in fixture mode.");
   }
   const { request, slots } = JSON.parse(messages[0].content);
@@ -59,6 +64,5 @@ globalThis.fetch = fixtureFetch(globalThis.fetch, (url, options) => {
       if (!slot.pinned && finish >= 0) commands.push({ tool: "finish", slot: index + 1, finish: finish + 1, required: true });
     }
   }
-  return Response.json({ content: [{ type: "text", text: JSON.stringify({ commands }) }],
-    usage: { input_tokens: 0, output_tokens: 0 } });
+  return reply({ commands });
 });

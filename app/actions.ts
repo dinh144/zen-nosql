@@ -11,7 +11,6 @@ import { mkdir, writeFile, unlink } from "node:fs/promises";
 import { retrieve, SearchUnavailable } from "../lib/search";
 import { current } from "../lib/auth";
 import { scenes } from "../lib/db";
-import { aiUsageAllowed } from "../lib/ai-usage";
 import { normalize, detect } from "../lib/vision";
 import { formFields } from "../lib/forms/fields";
 import { photoUploadInput, sceneCorrectionInput } from "../lib/forms/studio";
@@ -26,7 +25,6 @@ export async function upload(data: FormData): Promise<Scene | null> {
   if (!user || !parsed.success) return null;
   const { file, language } = parsed.data;
   const buyer = user._id;
-  if (!(await aiUsageAllowed(buyer, "photo"))) return null;
   try {
     const photo = await normalize(file);
     const scene = {
@@ -56,8 +54,7 @@ export async function correct(id: string, slots: Slot[], remove?: number) {
   const parsed = input.data.slots;
   try {
     const owner = { _id: id, buyer: user._id };
-    if (!(await scenes.findOne(owner, { projection: { _id: 1 } })) ||
-        !(await aiUsageAllowed(user._id, "correction"))) return null;
+    if (!(await scenes.findOne(owner, { projection: { _id: 1 } }))) return null;
     if (remove !== undefined) {
       const remaining = parsed.filter((_, index) => index !== remove);
       // Keep the original review intact if matching fails, so retry cannot remove a second item.

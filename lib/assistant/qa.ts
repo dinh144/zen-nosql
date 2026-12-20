@@ -1,4 +1,4 @@
-import { aiUsageAllowed, providerJson } from "../ai-usage.ts";
+import { providerJson } from "../ai-usage.ts";
 import { inventory, products, sellers } from "../db.ts";
 import { adc, embed } from "../embed.ts";
 import { features, labels, type Category, type Product } from "../model.ts";
@@ -9,8 +9,6 @@ import { refersToGrid, groundedAnswer, type Citation } from "./qa-contract.ts";
 const model = "claude-haiku-5-5";
 
 export async function catalogueAnswer(buyer: string, category: Category, question: string, locale: "vi" | "en") {
-  if (!(await aiUsageAllowed(buyer, "catalogue"))) return null;
-
   const grid = refersToGrid(question);
   const evidence: Citation[] = [];
   let hybrid = false;

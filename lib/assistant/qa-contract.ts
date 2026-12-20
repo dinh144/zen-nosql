@@ -10,7 +10,6 @@ export const catalogueCopy = {
     signIn: "Đăng nhập bằng tài khoản người mua để hỏi về sản phẩm.",
     tooLong: "Vui lòng rút gọn câu hỏi còn tối đa 400 ký tự.",
     invalid: "Hãy chọn danh mục và nhập câu hỏi.",
-    limited: "Đã đạt giới hạn câu hỏi mỗi giờ. Vui lòng thử lại sau.",
   },
   en: {
     insufficient: "There isn’t enough information to answer. Try asking about prices, SKUs or specifications.",
@@ -18,7 +17,6 @@ export const catalogueCopy = {
     signIn: "Sign in with a buyer account to ask about products.",
     tooLong: "Please shorten your question to 400 characters or fewer.",
     invalid: "Choose a category and enter a question.",
-    limited: "Hourly question limit reached. Please try again later.",
   },
 };
 export const insufficient = catalogueCopy.vi.insufficient;

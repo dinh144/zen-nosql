@@ -4,7 +4,6 @@ import { inventory, products, scenes, sellers } from "../lib/db";
 import { available, solvePlan, totalPrice, type SetSlot, type Offer } from "../lib/match";
 import { alternativesFor, requestedSize, swapOffer, type Decision, type Rejection } from "../lib/set-edits";
 import { current } from "../lib/auth";
-import { aiUsageAllowed } from "../lib/ai-usage";
 import { planSetEdit } from "../lib/set-intent-provider";
 import { example, finishPalettes, productEvidence, retrieve } from "../lib/search";
 import { labels } from "../lib/model";
@@ -100,7 +99,6 @@ export async function editSetText(payload: TextEditInput, revised?: { targets: D
   if (!buyer) return null;
   const scene = input.sceneId ? await scenes.findOne({ _id: input.sceneId, buyer: buyer._id }) : null;
   if (input.sceneId && !scene) return null;
-  if (!(await aiUsageAllowed(buyer._id, "set-edit"))) return null;
 
   const token = adc().catch(() => null);
   const evidence = await catalogueOffers([...input.selected, ...input.candidates.flat()]);
