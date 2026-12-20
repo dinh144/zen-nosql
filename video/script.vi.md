@@ -1,59 +1,57 @@
-# Kịch bản demo zen · 6 phút
+# Kịch bản demo zen · 5 phút 50 giây
 
-**Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)**
+## 01-title | 17
 
-Nhóm 14 · 126CPQH02 · Nguyễn Hữu Định · Nguyễn Minh Tuệ
+Zen giúp phối lại góc làm việc từ ảnh trong một ngân sách định trước. Video quay ứng dụng trên cơ sở dữ liệu thử nghiệm cục bộ. Những đoạn có kết quả giả lập đều được ghi rõ trên màn hình.
 
-Đọc MongoDB là “mông-gô đi-bi”, rank fusion là “renk phiêu-giần”, Stripe là “straip”, SKU là “ét-ca-u”. Đọc 4.500.000 ₫ là “bốn triệu năm trăm nghìn đồng”. Lời đọc bên dưới dùng cách viết gần âm để giọng tổng hợp dễ đọc.
+## 02-photo | 24
 
-## 01-title | 22
+Người mua tải ảnh bàn làm việc. Mô hình nhận dạng được giả lập để hiện nhãn đèn bàn. Người mua kiểm tra lại mô tả, sửa nhãn rồi bấm lưu và phối. Ứng dụng dùng nhãn và véc-tơ mẫu cố định để tìm ứng viên, chứ không đo chất lượng nhận dạng ảnh thật.
 
-Đây là zen, ứng dụng tái tạo góc làm việc từ ảnh theo ngân sách. Nhóm dùng dữ liệu và dịch vụ giả lập để minh họa luồng từ ảnh đến đặt hàng. Các truy vấn và giao dịch chạy trên cơ sở dữ liệu thử nghiệm.
+## 03-edits | 42
 
-## 02-photo | 43
+Tôi ghim bàn phím rồi đổi ngân sách. Các món còn lại có thể thay đổi, nhưng món đã ghim được giữ nguyên. Tôi xem đề xuất món rẻ hơn, áp dụng rồi hoàn tác nếu chưa phù hợp.
 
-Người mua tải một ảnh bàn làm việc. Máy chủ chuẩn hóa ảnh trước khi gửi cho mô hình nhận dạng. Trên ảnh có nhãn cho từng nhóm sản phẩm. Người mua kiểm tra lại vị trí và mô tả, rồi xác nhận để phối bộ.
+Trong Studio, tôi yêu cầu thêm cây cảnh với ngân sách năm triệu đồng; trợ lý giả lập chỉ tạo đề xuất, còn người mua quyết định áp dụng.
 
-Hệ thống tìm phụ kiện tương tự với ảnh đã gắn nhãn. Các gợi ý dựa trên mô tả và độ tương đồng. Kết quả là một tập ứng viên để chọn mua trong danh mục.
+## 04-catalogue | 39
 
-## 03-edits | 53
+Người mua mở bảng Hỏi zen trong danh mục và hỏi về một con chuột còn hàng. Video phát phản hồi giả lập thành từng đoạn để minh họa giao diện nhận dữ liệu theo luồng. Đây không phải câu trả lời của mô hình đang chạy thật.
 
-Tôi ghim một món muốn giữ và thử đổi ngân sách. Hệ thống phối lại các món còn lại theo mức tiền mới và tồn kho hiện tại. Món đã ghim vẫn nằm trong bộ.
+Phản hồi dẫn đến một mã sản phẩm lấy từ cơ sở dữ liệu thử nghiệm. Tôi bấm thêm vào giỏ ngay trên nguồn trích dẫn, rồi mở giỏ để xác nhận đúng mã và đúng số lượng.
 
-Tôi có thể yêu cầu tìm món thay thế rẻ hơn. Zen hiển thị đề xuất trước, và chỉ đổi bộ khi tôi bấm áp dụng. Nút hoàn tác đưa bộ về trạng thái trước đó.
+## 04-image | 23
 
-Với yêu cầu bằng chữ, tôi đặt ngân sách là bốn triệu năm trăm nghìn đồng. Trợ lý tạo một đề xuất trong phạm vi thao tác cho phép. Tôi kiểm tra rồi mới xác nhận.
+Khi đã đăng nhập với vai trò người mua, tôi có thể tìm trong danh mục bằng ảnh. Tôi chọn ảnh mẫu rồi tìm không lọc loại sản phẩm. Mỗi kết quả có mã, giá và tình trạng tồn kho. Véc-tơ cố định chỉ kiểm tra luồng; thứ tự này không chứng minh độ liên quan của ảnh.
 
-## 04-catalogue | 30
+## 05-hold | 23
 
-Tôi hỏi giá và mã ét-ca-u của chuột trong danh mục. Trợ lý chọn các nguồn đã truy xuất. Bấm vào trích dẫn để đối chiếu tên sản phẩm, giá, mã và số lượng còn. Dữ liệu này được lấy từ cơ sở dữ liệu. Câu hỏi thiếu bằng chứng sẽ nhận thông báo không đủ thông tin.
+Tôi đặt giữ bộ sản phẩm trong giỏ. Máy chủ kiểm tra giá và tồn kho trước khi tạo đơn. Màn hình cho thấy đơn đã được giữ. Sau khi tôi bấm hủy, trạng thái đổi thành đã hủy và lượng hàng đang giữ được trả về kho.
 
-## 05-hold | 30
+## 06-stripe | 12
 
-Tôi kiểm tra bộ sản phẩm trong giỏ rồi đặt giữ hàng. Máy chủ kiểm tra giá và lượng còn trước khi tạo đơn. Khi giữ hàng, lượng có thể bán giảm và lượng đang giữ tăng. Nếu người mua hủy đơn, hệ thống trả lượng đang giữ về tồn kho.
+Đây là nút vào luồng thanh toán thử. Video không mở trang Straip, không nhập thẻ và không thực hiện thanh toán.
 
-## 06-stripe | 22
+## 09-mongo | 66
 
-Giỏ có mục thanh toán thử. Ở bản demo, máy chủ đối chiếu phiên với dịch vụ Straip giả lập trên máy cục bộ. Đơn đổi trạng thái sau khi xác nhận; không gửi giao dịch ra ngoài và không thu tiền thật.
+Document sản phẩm lưu biến thể và giá. Tồn kho được tách riêng theo ét-ca-u để cập nhật đúng từng biến thể.
 
-## 09-mongo | 90
+Chỉ mục words phục vụ tìm theo từ khóa. Hai chỉ mục đa phương thức dùng trường embedding hai, gồm bảy trăm sáu mươi tám chiều. Renk phiêu-giần gộp thứ hạng từ khóa và véc-tơ. Truy vấn ở đây dùng véc-tơ cố định trên dữ liệu thử nghiệm.
 
-Một document sản phẩm chứa tên, nhóm sản phẩm và mảng biến thể. Mỗi biến thể có mã ét-ca-u và giá. Tồn kho được lưu riêng theo mã để cập nhật chính xác khi có nhiều người cùng mua.
+Cùng một truy vấn lấy tối đa hai mươi đơn của một cửa hàng. So với quét tự nhiên, hãy nhìn số tài liệu phải đọc khi dùng chỉ mục ghép theo người bán và thời gian.
 
-Hai chỉ mục tìm kiếm là words và visual. Khi cả hai sẵn sàng, mong-gô đi-bi có thể tìm theo từ khóa và tìm các vector gần nhau về nghĩa. Renk phiêu-giần kết hợp thứ hạng từ hai nhánh. Bằng chứng trên màn hình chỉ hiện tên giai đoạn và các sản phẩm đầu tiên.
+Mã thử có hai đơn vị. Giữ một món thì lượng có thể bán giảm còn một, lượng đang giữ tăng lên một. Hủy đơn thì số lượng trở về như cũ. Giao dịch giúp các thay đổi liên quan không bị ghi dở dang.
 
-Truy vấn của người bán lọc theo người bán và sắp xếp đơn mới trước. Kế hoạch quét tự nhiên phải đọc nhiều document. Kế hoạch dùng chỉ mục có thể dừng khi đủ số đơn cần xem.
+## 07-seller | 23
 
-Mã thử có hai đơn vị. Giữ một món thì lượng có thể bán giảm còn một. Lượng đang giữ tăng lên một. Khi hủy, tồn kho trở lại như cũ.
+Người bán xem danh mục, tồn kho và các dòng đơn gần đây. Đơn có thể chứa sản phẩm của nhiều cửa hàng, nhưng tài khoản người bán chỉ xem dòng thuộc cửa hàng mình. Video này không minh họa thao tác tạo sản phẩm mới.
 
-## 07-seller | 27
+## 08-admin | 62
 
-Màn hình người bán hiển thị danh mục, tồn kho và các dòng bán gần đây. Khi chuyển trang, máy chủ tiếp tục dùng vai trò và mã người bán lấy từ phiên đăng nhập. Đơn có thể chứa nhiều cửa hàng, nhưng người bán chỉ xem các dòng thuộc cửa hàng của mình.
+Quản trị viên theo dõi số đơn theo ngày, doanh số và chi phí trí tuệ nhân tạo. Với cùng một truy vấn, bảng tìm kiếm so sánh chỉ từ khóa, kết hợp thứ hạng và kết hợp điểm. Nhánh ngữ nghĩa trong bản quay dùng véc-tơ thay thế. Hạng ngữ nghĩa trên bảng là kết quả mô phỏng, không phải số đo trên hệ thống thật hoặc bằng mô hình Voyage.
 
-## 08-admin | 26
+Bảng bên dưới là phép đo cục bộ ngày hai mươi tháng mười hai năm hai nghìn không trăm hai mươi sáu, trên năm mươi truy vấn. Độ trùng khớp mười kết quả đầu là chín mươi mốt phần trăm với scalar, một trăm phần trăm với float. Độ trễ p chín mươi lăm lần lượt là hai mươi chín phẩy năm năm và hai mươi lăm phẩy mười mili giây. Bảng cũng ghi dung lượng đĩa cấp phát, không phải bộ nhớ. Thử nghiệm này không cho thấy lợi thế tốc độ hay đĩa của scalar.
 
-Quản trị viên xem số đơn theo ngày, sản phẩm bán chạy và doanh thu từng cửa hàng. Mục chi phí AI tổng hợp số liệu theo ngày. Việc tổng hợp đọc riêng dữ liệu đơn và chi phí để không nhân đôi chi phí khi tách từng dòng sản phẩm.
+## 10-recap | 19
 
-## 10-recap | 17
-
-Bộ thử có năm nghìn sản phẩm và một trăm nghìn đơn lịch sử. Trong phép đo trước đây, cả bốn cách tìm kiếm trúng mười một trên mười hai ở ba vị trí đầu. Cảm ơn thầy và các bạn.
+Zen kết nối ảnh, danh mục, giỏ và tồn kho trong một luồng. Video xác nhận giao diện và giao dịch cục bộ. Các phản hồi và hạng được đánh dấu giả lập không thay cho kiểm thử trên hệ thống triển khai thật.

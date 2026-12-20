@@ -38,19 +38,21 @@ def card(name, title, lines, mono=False):
     im.save(work / (name + ".png"))
 
 card("opening", "Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)",
-     ["Nguyễn Hữu Định  ·  Nguyễn Minh Tuệ", "126CPQH02  ·  Cơ sở dữ liệu phi quan hệ"])
-card("10-recap", "Kết quả và giới hạn", ["5.000 sản phẩm  ·  100.000 đơn lịch sử",
-     "4 cách tìm kiếm: 11/12 truy vấn trúng trong top 3", "Dữ liệu tổng hợp  ·  Thanh toán thử nghiệm"])
-mongo = [("product","Document sản phẩm",15),("indexes","Chỉ mục tìm kiếm",10),("fusion","Truy vấn kết hợp",22),
-         ("seller","Kế hoạch truy vấn của người bán",17),("inventory","Tồn kho trong transaction",26)]
+     ["Cơ sở dữ liệu phi quan hệ  ·  Nhóm 14", "Quay trên cơ sở dữ liệu thử nghiệm cục bộ", "Không có phản hồi mô hình hoặc thanh toán trực tiếp"])
+card("10-recap", "Kết quả và giới hạn", ["Ảnh → danh mục → giỏ hàng → giữ và trả tồn kho",
+     "Giả lập: nhận dạng, trợ lý, véc-tơ truy vấn và nhánh ngữ nghĩa.",
+     "Q1: phép đo lịch sử cục bộ, không phải số liệu triển khai.", "Không có giao dịch thanh toán."])
+mongo = [("product","Document sản phẩm",11),("indexes","Chỉ mục tìm kiếm",8),("fusion","Truy vấn kết hợp",14),
+         ("seller","Kế hoạch truy vấn của người bán",14),("inventory","Tồn kho trong giao dịch",19)]
 for name, title, seconds in mongo:
     card("proof-" + name, "MongoDB  /  " + title, (work / ("mongo-" + name + ".txt")).read_text().splitlines()[:15], True)
 
 def video(name, source, seconds, still=False, cuts=()):
     opts = ["-loop", "1", "-framerate", "30"] if still else []
-    # Preserve real playback speed. Remove only the recorded middle of long waits.
     selection = "".join(f",select='not(between(t,{start},{end}))'" for start,end in cuts)
-    filters = (f"fps=30{selection},setpts=N/(30*TB),scale=1920:1080:force_original_aspect_ratio=decrease,"
+    length = seconds if still else duration(source) - sum(end-start for start,end in cuts)
+    filters = (f"fps=30{selection},setpts=N*{seconds/length}/(30*TB),fps=30,"
+               f"scale=1920:1080:force_original_aspect_ratio=decrease,"
                f"pad=1920:1080:(ow-iw)/2:(oh-ih)/2,tpad=stop_mode=clone:stop_duration={seconds},setsar=1")
     dst = work / (name + "-video.mp4")
     run("-threads", "2", *opts, "-i", source, "-vf", filters, "-t", seconds, "-an",
@@ -72,9 +74,10 @@ def shot_video(shot, limit):
     source = work / f"{shot}.webm"
     markers = json.loads((work / f"{shot}.json").read_text())
     cuts = [(m["start"]/1000+1.5,m["end"]/1000-.5) for m in markers if m["type"] == "wait" and m["cut"]]
+    cuts.insert(0, (0, 1.3 if shot == "02-photo" else .4))  # drop blank frames and the previous page at take start
     if shot == "01-title":
-        opening = video("opening", work / "opening.png", 10, True)
-        raw = video("guest", source, limit-10, cuts=cuts)
+        opening = video("opening", work / "opening.png", 9, True)
+        raw = video("guest", source, limit-9, cuts=cuts)
         dest = work / "01-title-video.mp4"
         concat([opening,raw], dest)
         return dest
@@ -106,8 +109,7 @@ for shot, secs, body in shots:
         start = max(start, previous_end)
         previous_end = end
         text = " ".join(lines[2:])
-        for source,replacement in [("mong-gô đi-bi","MongoDB"),("Mong-gô đi-bi","MongoDB"),
-            ("Renk phiêu-giần","Rank fusion"),("ét-ca-u","SKU"),("Straip","Stripe")]:
+        for source,replacement in [("Renk phiêu-giần","Rank fusion"),("ét-ca-u","SKU"),("Straip","Stripe")]:
             text = text.replace(source,replacement)
         chunks = textwrap.wrap(text, 49, break_long_words=False)
         pages = [chunks[i:i+2] for i in range(0,len(chunks),2)]
@@ -118,17 +120,17 @@ for shot, secs, body in shots:
     offset += secs * 1000
 subs = out / "zen-demo.srt"
 subs.write_text("\n\n".join(captions)+"\n")
-with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
     videos = list(pool.map(lambda shot: shot_video(*shot[:2]), shots))
 concat(videos, work / "picture.mp4")
 concat(audio, work / "narration.wav")
 final_video = out / "zen-demo.mp4"
 run("-i", work / "picture.mp4", "-i", work / "narration.wav", "-vf",
-    f"subtitles={subs}:force_style='FontName=Noto Sans,FontSize=19,Outline=2,MarginV=26,BorderStyle=3,BackColour=&H60000000'",
+    f"subtitles={subs}:force_style='FontName=Noto Sans,FontSize=16,Outline=2,MarginV=12,BorderStyle=3,BackColour=&H60000000'",
     "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", 48000, "-c:a", "aac", "-b:a", "160k",
     "-c:v", "libx264", "-preset", "ultrafast", "-crf", 19, "-threads", 6, "-movflags", "+faststart",
     final_video)
-run("-i", final_video, "-vf", "fps=1/5:start_time=0,scale=320:180,tile=8x10", "-frames:v", 1,
+run("-i", final_video, "-vf", "fps=1/10:start_time=0,scale=480:270,tile=5x7:padding=6:margin=6", "-frames:v", 1,
     out / "zen-demo-contact-sheet.jpg")
 video_seconds = duration(final_video)
 narration_seconds = duration(work / "narration.wav")

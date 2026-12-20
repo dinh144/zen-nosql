@@ -26,18 +26,19 @@ def request(shot, body):
     if cached(shot, body):
         return
     mp3 = work / (shot + ".mp3")
+    subtitles = work / (shot + ".srt")
     args = [tts, "--voice", "vi-VN-HoaiMyNeural", "--rate=+0%", "--text",
-            body.strip(), "--write-media", str(mp3), "--write-subtitles", str(work / (shot + ".srt"))]
+            body.strip(), "--write-media", str(mp3), "--write-subtitles", str(subtitles)]
     proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
     if proxy:
         args += ["--proxy", proxy]
     for delay in (0, 2, 6, 12):
         time.sleep(delay)
         try:
-            call = subprocess.run(args, capture_output=True, timeout=50)
+            call = subprocess.run(args, capture_output=True, timeout=75)
         except subprocess.TimeoutExpired:
             continue
-        if call.returncode == 0 and mp3.is_file() and mp3.stat().st_size:
+        if call.returncode == 0 and mp3.is_file() and mp3.stat().st_size and subtitles.is_file() and subtitles.stat().st_size:
             break
     else:
         raise RuntimeError("HoaiMy request failed for " + shot)
@@ -49,11 +50,11 @@ def render(shot, body):
         print(f"{shot} (cached narration)", flush=True)
         return
     # Keep MongoDB paragraphs on the product, search, seller and stock cards.
-    proof_slots = (15, 32, 17, 26) if shot == "09-mongo" else ()
-    if len(body) < 650 and not proof_slots:
+    proof_slots = (11, 22, 14, 19) if shot == "09-mongo" else ()
+    if not proof_slots and shot not in {"03-edits", "05-hold", "06-stripe"}:
         request(shot, body)
     else:
-        paragraphs = body.strip().split("\n\n")
+        paragraphs = body.strip().split("\n\n") if proof_slots else re.split(r"(?<=\.)\s+", body.strip())
         if proof_slots and len(paragraphs) != len(proof_slots):
             raise ValueError("MongoDB narration needs four paragraphs")
         offset = 0
@@ -96,6 +97,6 @@ def prepare(shot, body):
             name = shot + ext
             copyfile(work / name, Path(target) / name)
 
-with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
     for job in [pool.submit(prepare, parts[i], parts[i + 2]) for i in range(1, len(parts), 3) if not sys.argv[1:] or parts[i] in sys.argv[1:]]:
         job.result()
