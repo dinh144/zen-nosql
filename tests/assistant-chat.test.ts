@@ -55,7 +55,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-type ToolCall = { name: string; input: Record<string, unknown> };
+type ToolCall = { name: string; input: Record<string, unknown>; preface?: string };
 type Turn = ToolCall | { text: string; reason?: string; partial?: boolean };
 
 function fakeProvider(...turns: Turn[]) {
@@ -70,12 +70,18 @@ function fakeProvider(...turns: Turn[]) {
     const stop_reason = isText ? turn.reason ?? "end_turn" : "tool_use";
     const block = isText ? { type: "text", text: "" } : { type: "tool_use", id: `toolu_${index}`, name: turn.name, input: {} };
     const delta = isText ? { type: "text_delta", text: turn.text } : { type: "input_json_delta", partial_json: JSON.stringify(turn.input) };
+    const blockIndex = !isText && turn.preface ? 1 : 0;
     const events = [
       { type: "message_start", message: { id: `msg_${index}`, type: "message", role: "assistant", model: "claude-sonnet-5-5",
         content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: index * 10, output_tokens: partial ? 1 : 0 } } },
-      { type: "content_block_start", index: 0, content_block: block },
-      { type: "content_block_delta", index: 0, delta },
-      { type: "content_block_stop", index: 0 },
+      ...(!isText && turn.preface ? [
+        { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: turn.preface } },
+        { type: "content_block_stop", index: 0 },
+      ] : []),
+      { type: "content_block_start", index: blockIndex, content_block: block },
+      { type: "content_block_delta", index: blockIndex, delta },
+      { type: "content_block_stop", index: blockIndex },
       { type: "message_delta", delta: { stop_reason, stop_sequence: null }, usage: { output_tokens: index } },
       { type: "message_stop" },
     ];
@@ -167,6 +173,25 @@ test("streams Mongo-backed cheapest results as safe citations and meters every m
   expect(records.map(({ model, operation, input, output }) => ({ model, operation, input, output }))).toEqual(
     [1, 2, 3].map(index => ({ model: "claude-sonnet-5-5", operation: "catalogue", input: index * 10, output: index })),
   );
+});
+
+test.each([
+  ["G1444 có Bluetooth và bảo hành 24 tháng không?", "Dữ liệu danh mục không có thông tin về Bluetooth và thời hạn bảo hành."],
+  ["Does it support Bluetooth?", "Information about Bluetooth is not in the catalogue data."],
+])("states missing catalogue fields even with a card-only reply: %s", async (content, notice) => {
+  fakeProvider({ name: "product_details", input: { sku: stocked } }, { name: "show_products", input: { skus: [stocked] } }, { text: "See card." });
+  const output = await events(await POST(request({ lang: "vi", messages: [{ role: "user", content }] })));
+  expect(output[0]).toEqual({ event: "delta", data: { text: notice } });
+  expect(output.at(-1)?.event).toBe("done");
+});
+
+test("separates tool turns and never emits an incorrect code before a correction", async () => {
+  fakeProvider({ name: "product_details", input: { sku: stocked }, preface: "Under budget." },
+    { name: "show_products", input: { skus: [stocked] } }, { text: `Mouse G1244 → ${stocked}` });
+  const output = await events(await POST(request()));
+  const reply = output.filter(item => item.event === "delta").map(item => item.data.text).join("");
+  expect(reply).toBe(`Under budget.\n\nVerified SKUs: ${stocked}.\n`);
+  expect(output.at(-1)?.event).toBe("done");
 });
 
 test("price filter removes nonmatching variants, and details can look up a previously unseen exact SKU", async () => {

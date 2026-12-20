@@ -63,8 +63,7 @@ function examined(explain: Document | null): number | undefined {
   return Number.isSafeInteger(total) && total >= 0 ? total : undefined;
 }
 
-export function catalogueTools(buyer: string, lang: "vi" | "en", signal: AbortSignal, emit: Emit) {
-  const seen = new Map<string, Citation>();
+export function catalogueTools(buyer: string, lang: "vi" | "en", signal: AbortSignal, emit: Emit, seen: Map<string, Citation>) {
   const unknownSeller = lang === "vi" ? "Chưa rõ" : "Unknown";
   const options = { maxTimeMS: 4000, signal };
 
