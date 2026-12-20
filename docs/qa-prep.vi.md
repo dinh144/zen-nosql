@@ -20,7 +20,7 @@
 
 **Tìm bằng ảnh khác Studio thế nào?** Danh mục tìm các mặt hàng gần ảnh truy vấn, tùy chọn lọc theo loại, không tách thành nhiều vùng. Studio dùng nhận dạng vùng trước khi truy xuất/chọn bộ, và có thể dùng crop của ảnh người mua. Ảnh mẫu trả `G0` ở lần W2; đó không phải phép đo chất lượng hay bảo đảm thứ hạng. *`app/catalogue/image-search.tsx:18`, `lib/image-search.ts`, `lib/search.ts:247`.*
 
-**`$rankFusion` khác `$scoreFusion`? Có chạy ngữ nghĩa trên site không?** Một bên gộp vị trí xếp hạng, bên kia gộp điểm sau chuẩn hóa; **Điểm gốc** hiển thị là điểm từng nhánh, không phải điểm hợp nhất. Nếu không tạo được vector, có đường từ khóa; vẫn cần mongot. W2 xác nhận từ khóa + Vertex, không xác nhận hạng ngữ nghĩa. W3 có kiểm tra trạng thái và nhánh tùy chọn trong mã; không kết luận tham gia chỉ vì thấy “kết hợp”, trạng thái sẵn sàng hay dấu gạch. *`lib/search.ts:19`, `lib/search.ts:44`, `lib/evidence.ts:66`, `app/admin/evidence.tsx:139`.*
+**`$rankFusion` khác `$scoreFusion`? Có chạy ngữ nghĩa trên site không?** Một bên gộp vị trí xếp hạng, bên kia gộp điểm sau chuẩn hóa; **Điểm gốc** là điểm từng nhánh, không phải điểm hợp nhất. Nếu không tạo được véc-tơ, có đường từ khóa; vẫn cần mongot. W3 trực tuyến chỉ có số liệu từ khóa và Vertex. Chỉ mục `semantic` chưa sẵn sàng do giới hạn lượt gọi. Trong thử nghiệm cục bộ dùng Voyage thật, autoEmbed với một tiến trình ghi đã trả đúng ba đèn, không lẫn ghế. Hạng ngữ nghĩa trong video là mô phỏng. *`lib/search.ts:19`, `lib/search.ts:44`, `lib/evidence.ts:66`, `app/admin/evidence.tsx:139`.*
 
 **Chat biết chuột rẻ nhất thế nào? Có bịa giá không?** `cheapest_products` tra danh mục, nối tồn, lọc SKU còn bán rồi sắp theo giá, không chọn “rẻ nhất” từ một danh sách xếp hạng ngắn. `show_products` lấy thẻ SKU đã tra. Giá/tồn trên thẻ đến từ DB; văn bản mô hình vẫn cần đối chiếu, nhất là khi thiếu trích dẫn. SSE gửi tiến trình rồi câu trả lời; nhanh/chậm tùy lần, không cam kết chạy mượt từng chữ. *`lib/assistant/tools.ts:30`, `lib/assistant/tools.ts:99`, `lib/assistant/agent.ts:22`, `app/api/assistant/chat/route.ts`.*
 
@@ -58,7 +58,8 @@ Theo phụ lục, điền câu hỏi và câu trả lời ngắn theo ba mục s
 
 ## Đối chiếu khi thầy hỏi bằng chứng
 
-- **Trực tuyến W2, 20/12/2026:** đã đối chiếu câu hỏi chuột, thẻ `G1444`, giỏ và số tiền Stripe; dừng trước nhập thẻ. Chưa xác nhận thanh toán, webhook hoặc ngữ nghĩa trực tuyến. Mã W3 không phải biên bản kiểm tra lại site.
+- **Trực tuyến W3, 20/12/2026:** hai đợt kết quả vẫn giữ liên kết chuột `G1444` và đèn `G1060`; ảnh mẫu trả `G0` đầu tiên. Giỏ một `G1444` khớp 120.000 ₫ tại Stripe; dừng trước nhập thẻ, chưa xác nhận thanh toán hay webhook. Bảng Q1 có trên site nhưng là số đo cục bộ.
+- **Trợ năng:** W3 gặp lỗi tương phản khi ô hỏi trống ở nền sáng và lỗi tiêu điểm ngay sau Hoàn tác. Hai trạng thái đã qua kiểm tra cục bộ trên bản sửa `0b68979`; không suy rộng thành toàn bộ site đạt chuẩn.
 - **Cục bộ:** `pnpm demo:local` mở bản dự phòng ở `http://127.0.0.1:4420/`, dùng dữ liệu mẫu `goc_e2e` và mongot trên laptop. Có thể kiểm tra `$rankFusion` bằng véc-tơ đã lưu. Hỏi zen trực tuyến, tìm bằng ảnh mới, Voyage và Stripe không nằm trong phần diễn tập này. Không dùng kết quả giả lập hay số đo Q1 để suy ra độ chính xác của mô hình, tốc độ AWS hoặc thanh toán thật.
 - **Phạm vi đã giao:** khách duyệt danh mục/xem chi tiết/so sánh; ảnh danh mục và chat cần người mua. Người bán xem đơn và sửa tồn của mình, không tạo listing. Lệnh tự do là trong Studio, không phải trong giỏ.
 - **Kịch bản thao tác:** `docs/demo-5min.vi.md` hoặc `docs/demo-10min.vi.md`. Khi chạy Stripe test, chỉ chủ demo tự nhập thẻ test; chuyển hướng thành công không đồng nghĩa đã trả tiền.

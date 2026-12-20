@@ -16,7 +16,7 @@ Nếu một đơn có nhiều mặt hàng, làm sao tính doanh thu theo ngày v
 
 Nhóm dùng dữ liệu tổng hợp. Các ví dụ JSON và pipeline được rút gọn để dễ đối chiếu. Các ảnh giao diện trong Chương 3 chụp từ môi trường kiểm thử cục bộ; phản hồi AI và bước thanh toán trong ảnh dùng dữ liệu giả lập, không có giao dịch thật. Phép đo Q1 trong mục 3.14 là một lần đo độc lập, không phải số liệu của hệ thống đang chạy.
 
-Địa chỉ trình diễn đã kiểm tra trong đợt W2: {{ZEN_DEPLOY_URL}}. Chưa dùng địa chỉ này để nghiệm thu W3.
+Địa chỉ trình diễn: {{ZEN_DEPLOY_URL}}. Nhóm kiểm tra lại các luồng chính trên bản triển khai W3 ngày 20/12/2026.
 
 ---
 
@@ -267,7 +267,7 @@ Hai cột kết hợp trong trang quản trị dùng chung véc-tơ truy vấn v
 
 Khi mở chi tiết từ thẻ danh mục, ảnh có thể chuyển tiếp giữa hai trang trên trình duyệt hỗ trợ. Người dùng chọn giảm chuyển động vẫn mở được chi tiết mà không cần hiệu ứng.
 
-**Nhánh ngữ nghĩa tùy chọn.** Khi được bật, chỉ mục semantic đã sẵn sàng và truy vấn chạy được, phép so sánh quản trị có thể thêm nhánh Voyage (voyage-4-lite) tự nhúng description ở 256 chiều. Nhánh này không thay embedding2. Nếu nhánh tùy chọn không khả dụng, hệ thống vẫn có thể so sánh bằng từ khóa và véc-tơ Gemini; nếu không có nhánh véc-tơ khả dụng thì dùng từ khóa. Chưa xác nhận nhánh Voyage đóng góp hạng hoặc điểm cho một SKU trong lần kiểm tra triển khai W3.
+**Nhánh ngữ nghĩa tùy chọn.** Chỉ mục semantic dùng autoEmbed với voyage-4-lite để tự tạo véc-tơ 256 chiều từ description, không thay embedding2. Trong thử nghiệm cục bộ với một tiến trình ghi, chỉ mục sẵn sàng sau 31,028 giây; truy vấn lọc loại đèn trả đúng ba đèn và không lẫn ghế. Trên bản W3 trực tuyến, chỉ mục chưa sẵn sàng do giới hạn lượt gọi dịch vụ. Bảng so sánh chỉ có hạng và điểm gốc của từ khóa và Gemini, không có số liệu Voyage. Nếu không có nhánh véc-tơ, hệ thống dùng từ khóa.
 
 ---
 
@@ -376,7 +376,7 @@ Studio đặt ảnh, điểm đánh dấu và dải sản phẩm cùng khung. Đ
 
 Hỏi zen dùng Claude Sonnet 5.5 với năm công cụ cố định: search_products, filter_products, cheapest_products, product_details và show_products. Máy chủ kiểm tra tham số và dựng truy vấn MongoDB; mô hình không gửi pipeline tùy ý. Khi tìm món rẻ nhất, máy chủ nối inventory và sắp giá các biến thể còn hàng, không chỉ xét nhóm kết quả liên quan nhất.
 
-Giao diện truyền các bước công cụ và câu trả lời theo luồng. Thẻ nguồn chỉ dùng SKU do công cụ trả về trong cùng yêu cầu, kèm giá, tồn từ MongoDB và nút thêm món còn hàng vào giỏ. Giỏ dùng carts theo người mua và revision (mục 3.2).
+Giao diện nhận các bước công cụ và câu trả lời theo luồng. Thẻ nguồn chỉ dùng SKU công cụ trả về trong cùng yêu cầu, kèm giá, tồn và nút thêm vào giỏ. Khi hỏi về chuột rồi đèn trong một lượt, bản W3 giữ cả hai liên kết G1444 và G1060 từ hai đợt kết quả.
 
 ![Hình 3.4. Hỏi zen trả lời về chuột máy tính kèm thẻ nguồn](img/chat.png){width=12.2cm}
 
@@ -430,7 +430,7 @@ Qua bài toán mua một bộ phụ kiện, nhóm nhận thấy ranh giới tài
 
 Kiểm thử với hai người cùng đặt món cuối cho thấy chỉ một người giữ được hàng. Thử nghiệm theo ngày cũng chỉ ra vì sao không thể tách dòng trước khi tính tổng đơn. Đây là hai trường hợp mà một giao diện hiển thị đúng ở lần dùng đầu tiên chưa đủ để kết luận dữ liệu đúng.
 
-**Giới hạn.** Dữ liệu tổng hợp không phản ánh phân bố đơn hay truy vấn thật. Ảnh chụp cục bộ chỉ minh họa luồng, không chứng minh mức độ liên quan của tìm kiếm, hiệu năng triển khai hay việc W3 đã qua kiểm tra trên hệ thống đang chạy.
+**Giới hạn.** Dữ liệu tổng hợp và ảnh chụp cục bộ không chứng minh độ liên quan của tìm kiếm hay tốc độ trên AWS. Khi kiểm tra W3 trực tuyến, nhóm phát hiện hai lỗi trợ năng: độ tương phản của ô hỏi trống ở nền sáng và tiêu điểm sau khi hoàn tác trong Studio.
 
 **Hướng phát triển.** Bổ sung bộ chọn chế độ tìm kiếm cho khách chưa đăng nhập, tạo sản phẩm mới kèm ảnh cho người bán và chỉnh giỏ bằng câu lệnh tự do ngay trên trang giỏ. Nhóm cũng muốn đánh giá độ liên quan trên truy vấn tiếng Việt do người dùng viết và đo riêng thời gian tạo véc-tơ với thời gian truy xuất.
 
@@ -440,7 +440,7 @@ MongoDB Manual: Data Modeling, Multikey Indexes, Transactions, TTL Indexes, Chan
 
 Mã nguồn zen, bản tích hợp 310a5eb: lib/search.ts, lib/embed.ts, lib/image-search.ts, lib/assistant/tools.ts, lib/seller-orders.ts, lib/checkout.ts, lib/reports.ts và lib/order-feed.ts. Kết quả Q1: docs/quantization-bench.json; mã đo: scripts/quantization-bench.ts.
 
-Nhật ký nghiệm thu cục bộ W3 trên bản tích hợp: hai lần chạy đều đạt 275/275 kiểm thử đơn vị; trình duyệt với fixture đạt 90 ca, không có ca thất bại, bỏ qua 6 ca có điều kiện. Báo cáo không diễn giải kết quả đó thành nghiệm thu triển khai W3.
+Kiểm tra trực tuyến ngày 20/12/2026: cả ba vai đăng nhập được; ảnh mẫu trả đèn G0 đầu tiên, giỏ một chuột G1444 khớp số tiền 120.000 ₫ trên Stripe thử. Nhóm dừng trước khi nhập thẻ. Bản sửa hai lỗi trợ năng (0b68979) đạt kiểm tra cục bộ: 275/275 kiểm thử đơn vị ở cả hai lần chạy; trình duyệt đạt 91 ca, bỏ qua 6 ca có điều kiện, không có ca thất bại.
 
 ---
 
