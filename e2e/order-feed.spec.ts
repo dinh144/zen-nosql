@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { client, orders, users } from "../lib/db.ts";
 import type { Line } from "../lib/model.ts";
 
+test.beforeAll(async () => { await client.connect(); });
 test.afterAll(() => client.close());
 
 async function expectAccessibleFeed(page: Page, feed: Locator) {
