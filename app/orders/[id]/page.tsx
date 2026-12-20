@@ -1,4 +1,5 @@
 import { Alert } from "@/components/ui/alert";
+import "./receipt.css";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { Button } from "../../../components/ui/button";
 import CopyReceipt from "../copy-receipt";
@@ -60,6 +61,7 @@ export default async function Receipt({ params, searchParams }: {
       {options.retry && <Alert className="purchase-alert">{t(
         "Chưa thể hoàn tất. Hãy kiểm tra lại trạng thái đơn hàng trước khi thử lại.", "Couldn’t complete the request. Check the current order status before trying again.")}</Alert>}
       <div className="purchase-grid purchase-receipt-grid">
+        <PurchaseLines lines={order.lines} en={en} stock={stock} held={held && !pending} />
         <section className="purchase-total dir-g-panel">
           {held && !pending ? <div role="status"><h2>{t("Giữ đến", "Held until")} · {localTime(deadline, en)}</h2>
             <p>{holdNotice[en ? 1 : 0]}</p></div> :
@@ -74,7 +76,10 @@ export default async function Receipt({ params, searchParams }: {
           </Collapsible>
           <noscript><p>{id}</p></noscript>
           <p>{t("Đặt lúc", "Placed")} · {localTime(order.created, en)}</p>
-          <strong>{money(order.total)}</strong>
+          <div className="receipt-amount">
+            <span>{t("Tổng cộng", "Total")}</span>
+            <strong>{money(order.total)}</strong>
+          </div>
 
           {pending && <p>{t("Đã đến hạn giữ hàng. Hệ thống đang kiểm tra trạng thái đơn hàng.", "The reservation deadline has passed. We’re checking your order status.")}</p>}
           {held && !pending && stripeReady && <p>{(mode === "wait" ? stripeWait : stripeNotice)[en ? 1 : 0]}</p>}
@@ -87,10 +92,9 @@ export default async function Receipt({ params, searchParams }: {
           {held && !pending && (stripeReady || (!order.stripeStarted && !order.hasSession)) && <form action={cancel}>
             <Button variant="zen" type="submit" className="purchase-cancel">{t("Hủy giữ hàng", "Cancel reservation")}</Button>
           </form>}
-          <a className="purchase-link" href={self}>{t("Kiểm tra lại tình trạng hàng", "Recheck stock")}</a>
+          <a className="purchase-link receipt-recheck" href={self}>{t("Kiểm tra lại tình trạng hàng", "Recheck stock")}</a>
           <Link className="purchase-link" href={{ pathname: "/orders", query }}>{t("Về danh sách đơn hàng", "Back to orders")}</Link>
         </section>
-        <PurchaseLines lines={order.lines} en={en} stock={stock} held={held && !pending} />
       </div>
     </BuyerPage>
   );
