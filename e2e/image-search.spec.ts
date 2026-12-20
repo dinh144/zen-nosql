@@ -11,6 +11,14 @@ test("buyer searches images with keyboard and receives accessible results", asyn
   await page.click("[value=register]");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.goto("/catalogue?lang=en&theme=dark");
+  await page.route("**/api/assistant/chat", route => route.fulfill({ contentType: "text/event-stream", body:
+    `event: delta\ndata: ${JSON.stringify({ text: "A matching lamp." })}\n\nevent: done\ndata: {}\n\n` }));
+  await page.getByRole("button", { name: "Ask zen" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Question", { exact: true }).fill("Find a lamp");
+  await dialog.getByRole("button", { name: "Send question" }).click();
+  await expect(dialog).toContainText("A matching lamp.");
+  await dialog.getByRole("button", { name: "Close" }).click();
   const section = page.getByRole("region", { name: "Search by image" });
   await section.getByLabel(/Product image/).setInputFiles({ name: "large.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(7 * 1024 * 1024) });
   await section.getByLabel(/Product image/).focus();
@@ -33,9 +41,18 @@ test("buyer searches images with keyboard and receives accessible results", asyn
     await expect(result).toBeVisible();
     await expect(result).toHaveAttribute("href", /lang=en&theme=dark/);
     expect((await new AxeBuilder({ page }).include("#image-search").analyze()).violations).toEqual([]);
+    await page.getByRole("button", { name: "Ask zen" }).click();
+    await expect(dialog).toContainText("Find a lamp");
+    await expect(dialog).toContainText("A matching lamp.");
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await page.evaluate(() => { (window as unknown as { imageSearchMarker: boolean }).imageSearchMarker = true; });
     await result.focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/products\/.*lang=en&theme=dark/);
+    expect(await page.evaluate(() => (window as unknown as { imageSearchMarker?: boolean }).imageSearchMarker)).toBe(true);
+    await page.getByRole("button", { name: "Ask zen" }).click();
+    await expect(dialog).toContainText("Find a lamp");
+    await expect(dialog).toContainText("A matching lamp.");
     return;
   }
   await expect(section.getByRole("status")).toContainText("Search is unavailable");

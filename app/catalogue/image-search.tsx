@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { categories, labels } from "@/lib/model";
+import { BuyerLink } from "@/app/buyer-link";
 import { searchImage } from "./image-search-action";
 
 export default function ImageSearch({ locale }: { locale: string }) {
@@ -33,7 +34,7 @@ export default function ImageSearch({ locale }: { locale: string }) {
     <div role="status" aria-live="polite">
       {(invalid || state.error) && <p>{invalid || state.error === "invalid" ? t("Ảnh không hợp lệ hoặc vượt quá 512 KB.", "The image is invalid or exceeds 512 KB.") : state.error === "auth" ? t("Vui lòng đăng nhập bằng tài khoản người mua.", "Please sign in as a buyer.") : t("Không thể tìm kiếm lúc này. Vui lòng thử lại.", "Search is unavailable. Please try again.")}</p>}
       {!invalid && state.results && (state.results.length ? <ul>{state.results.map(item => <li key={item.id}>
-        <a href={"/products/" + encodeURIComponent(item.sku) + "?" + query}>{item.name} · {item.sku}</a> · {new Intl.NumberFormat(vi ? "vi-VN" : "en-US").format(item.price)} ₫ · {item.availability === "in-stock" ? t("Còn hàng", "In stock") : item.availability === "out-of-stock" ? t("Hết hàng", "Out of stock") : t("Chưa rõ tồn kho", "Stock unknown")}
+        <BuyerLink className="underline" href={"/products/" + encodeURIComponent(item.sku) + "?" + query}>{item.name} · {item.sku}</BuyerLink> · {new Intl.NumberFormat(vi ? "vi-VN" : "en-US").format(item.price)} ₫ · {item.availability === "in-stock" ? t("Còn hàng", "In stock") : item.availability === "out-of-stock" ? t("Hết hàng", "Out of stock") : t("Chưa rõ tồn kho", "Stock unknown")}
       </li>)}</ul> : <p>{t("Không tìm thấy sản phẩm.", "No products found.")}</p>)}
     </div>
   </section>;
