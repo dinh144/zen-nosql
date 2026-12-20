@@ -75,6 +75,7 @@ test("assistant sign-in on direct Studio load updates Studio account and cart", 
   const budget = await slider.getAttribute("aria-valuenow");
   const pin = page.locator(".products .pin").first();
   await pin.click();
+  await expect(pin).toHaveAttribute("aria-pressed", "true");
   const products = await page.locator(".products .product").allTextContents();
   const pinned = await page.locator(".products .product[data-pinned=true]").count();
   await page.evaluate(() => { (window as Window & { studioMarker?: boolean }).studioMarker = true; });
@@ -92,6 +93,7 @@ test("assistant sign-in on direct Studio load updates Studio account and cart", 
   await expect(login).toHaveCount(0);
   expect(await page.evaluate(() => (window as Window & { studioMarker?: boolean }).studioMarker)).toBe(true);
   await expect(slider).toHaveAttribute("aria-valuenow", budget!);
+  await expect(pin).toHaveAttribute("aria-pressed", "true");
   expect(await page.locator(".products .product").allTextContents()).toEqual(products);
   await expect(page.locator(".products .product[data-pinned=true]")).toHaveCount(pinned);
   await expect(page.getByRole("button", { name: "Account", exact: true }).first()).toBeVisible();
@@ -208,16 +210,19 @@ test("assistant bounds history and clears it between buyer sessions", async ({ p
   await expect(login).toHaveCount(0);
   await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
   const panel = page.getByRole("dialog");
+  await page.setViewportSize({ width: 390, height: 844 });
   for (let index = 0; index < 3; index++) {
     await panel.getByLabel("Câu hỏi", { exact: true }).fill("đ".repeat(400));
     await panel.getByRole("button", { name: "Gửi câu hỏi" }).click();
     await expect.poll(() => requests.length).toBe(index + 1);
     await expect(panel.getByText("Đ".repeat(1500), { exact: false })).toHaveCount(index + 1);
   }
-  await page.setViewportSize({ width: 390, height: 844 });
   const history = panel.getByRole("region", { name: "Lịch sử hội thoại" });
+  await expect.poll(() => history.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(1);
   await history.focus();
   await expect(history).toBeFocused();
+  await history.press("Home");
+  await expect.poll(() => history.evaluate(element => element.scrollTop)).toBe(0);
   expect(await history.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   expect((await new AxeBuilder({ page }).analyze()).violations.map(violation => violation.id)).toEqual([]);
   expect(requests[0].page.category).toBe("lamp");
