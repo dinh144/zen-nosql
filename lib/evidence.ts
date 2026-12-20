@@ -50,27 +50,33 @@ export async function compareSearch(admin: string, attributes = "graphite claw g
   const slot: Slot = { category, attributes, uncertain: false, box: [0, 0, 1, 1] };
   const query = slot.attributes + " " + labels[slot.category][1];
   const run = async (vector?: number[], fusion?: "rank" | "score") => {
+    const stages = ranking(slot, vector, !!vector, "sku", { fusion, weights: { words: 1, visual: 1 } });
     const rows = await products.aggregate<Hit & { name: string }>([
-      ...ranking(slot, vector, !!vector, "sku", { fusion, weights: { words: 1, visual: 1 } }),
+      ...stages,
       { $limit: 3 },
       { $project: { _id: 0, name: 1, sku: { $first: "$variants.sku" },
         ...(vector && { details: { $meta: "scoreDetails" } }) } },
     ], { maxTimeMS: 6000 }).toArray();
-    return rows.map((hit, i) => {
+    const hits = rows.map((hit, i) => {
       const words = branchEvidence(hit.details, "words");
       const visual = branchEvidence(hit.details, "visual");
       return { sku: hit.sku, name: hit.name, words: vector ? words.rank ?? null : i + 1,
         visual: visual.rank ?? null, wordsScore: words.score ?? null, visualScore: visual.score ?? null };
     });
+    if (fusion !== "score" || hits.some(hit => hit.visualScore !== null && hit.visualScore !== 0)) return hits;
+    const firstStage = stages[0];
+    const visualStage = "$scoreFusion" in firstStage ? firstStage.$scoreFusion?.input.pipelines.visual?.[0] : undefined;
+    if (!visualStage || !hits.some(hit => hit.visualScore === 0)) return null;
+    const visualHits = await products.aggregate([visualStage, { $limit: 1 }, { $project: { _id: 1 } }], { maxTimeMS: 6000 }).toArray();
+    return visualHits.length ? hits : null;
   };
   const vector = adc().then(token => embed(query, token, "RETRIEVAL_QUERY", admin, "comparison")).catch(() => null);
-  const [keywords, fused, scored] = await Promise.all([
+  const [keywords, fused, scoreFusion] = await Promise.all([
     run().catch(() => null),
     vector.then(values => values ? run(values, "rank") : null).catch(() => null),
     vector.then(values => values ? run(values, "score") : null).catch(() => null),
   ]);
   const hybrid = fused?.some(hit => hit.visual !== null) ? fused : null;
-  const scoreFusion = scored?.some(hit => hit.visualScore !== null) ? scored : null;
   return { query, keywords, hybrid, scoreFusion, fallback: !hybrid && !scoreFusion, observedAt: new Date() };
 }
 

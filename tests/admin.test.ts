@@ -125,27 +125,36 @@ test("search evidence keeps branch ranks and raw scores distinct", () => {
   expect(scored).not.toHaveProperty("visual");
 });
 
-test("comparison shares one vector and keeps score fusion when rank fusion fails", async () => {
+test.each([
+  { label: "a nonzero score", visualScore: 0.75, visualHits: null, fallback: false },
+  { label: "a zero score with a visual hit", visualScore: 0, visualHits: [{ _id: "P1" }], fallback: false },
+  { label: "a zero score without visual hits", visualScore: 0, visualHits: [], fallback: true },
+])("comparison shares one vector and handles $label when rank fusion fails", async ({ visualScore, visualHits, fallback }) => {
   const vector = Array<number>(768).fill(0.5);
   const keywordHit = { sku: "K1", name: "Keyword result" };
   const scoreHit = { sku: "S1", name: "Score result", details: { details: [
-    { inputPipelineName: "words", inputPipelineRawScore: 2 }, { inputPipelineName: "visual", inputPipelineRawScore: 0.75 },
+    { inputPipelineName: "words", inputPipelineRawScore: 2 }, { inputPipelineName: "visual", inputPipelineRawScore: visualScore },
   ] } };
   const token = vi.spyOn(embeddings, "adc").mockResolvedValue("test");
   const embed = vi.spyOn(embeddings, "embed").mockResolvedValue(vector);
   const keywordCursor = products.aggregate();
   const scoreCursor = products.aggregate();
+  const visualCursor = products.aggregate();
   vi.spyOn(keywordCursor, "toArray").mockResolvedValue([keywordHit]);
   vi.spyOn(scoreCursor, "toArray").mockResolvedValue([scoreHit]);
+  vi.spyOn(visualCursor, "toArray").mockResolvedValue(visualHits ?? []);
   const aggregate = vi.spyOn(products, "aggregate").mockImplementation((pipeline = []) => {
     const stage = pipeline[0];
     if (stage.$rankFusion) throw new Error("rank fusion unavailable");
+    if (stage.$vectorSearch) return visualCursor;
     return stage.$scoreFusion ? scoreCursor : keywordCursor;
   });
   try {
     const result = await compareSearch("admin");
     expect(embed).toHaveBeenCalledOnce();
-    expect(aggregate).toHaveBeenCalledTimes(3);
+    expect(result).toMatchObject({ fallback, hybrid: null,
+      keywords: [{ ...keywordHit, words: 1 }], scoreFusion: fallback ? null : [{ sku: "S1", words: null, visual: null, wordsScore: 2, visualScore }] });
+    expect(aggregate).toHaveBeenCalledTimes(visualHits === null ? 3 : 4);
     const fusions = aggregate.mock.calls.flatMap(([pipeline]) => {
       const stage = pipeline?.[0];
       const fusion = stage?.$rankFusion ?? stage?.$scoreFusion;
@@ -153,8 +162,7 @@ test("comparison shares one vector and keeps score fusion when rank fusion fails
     });
     expect(fusions).toHaveLength(2);
     for (const fusion of fusions) expect(fusion.input.pipelines.visual[0].$vectorSearch.queryVector).toBe(vector);
-    expect(result).toMatchObject({ fallback: false, hybrid: null,
-      keywords: [{ ...keywordHit, words: 1 }], scoreFusion: [{ sku: "S1", words: null, visual: null, wordsScore: 2, visualScore: 0.75 }] });
+    if (visualHits !== null) expect(aggregate.mock.calls[3]?.[0]?.[0]).toEqual(fusions[1].input.pipelines.visual[0]);
   } finally {
     aggregate.mockRestore();
     token.mockRestore();
