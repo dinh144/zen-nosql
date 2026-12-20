@@ -39,7 +39,8 @@ function validateDefinitions(indexes: Document[]) {
     const definition = index.latestDefinition;
     const fields = definition?.fields;
     const matches = expected.type === "vectorSearch"
-      ? index.type === "vectorSearch" && Array.isArray(fields) && fields.length === expected.definition.fields.length &&
+      ? (index.type === undefined || index.type === "vectorSearch") &&
+        Array.isArray(fields) && fields.length === expected.definition.fields.length &&
         expected.definition.fields.every((field: Document) => fields.some(actual => isDeepStrictEqual(field, actual)))
       : (index.type === undefined || index.type === "search") &&
         isDeepStrictEqual(definition?.mappings, expected.definition.mappings);

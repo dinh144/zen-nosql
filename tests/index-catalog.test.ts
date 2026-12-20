@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { EmbeddingHttpError } from "../lib/embed.ts";
 import { checkCatalogueSearch, indexCatalogue } from "../lib/catalogue-embeddings.ts";
-import { catalogueIndexes } from "../lib/catalogue-indexes.ts";
+import { catalogueIndexes, catalogueIndexesReady } from "../lib/catalogue-indexes.ts";
 import { example } from "../lib/search.ts";
 
 const { adc, embedImage, find, findOne, aggregate, updateMany, list, drop, count } = vi.hoisted(() => ({
@@ -115,10 +115,27 @@ test("backfill waits for both replacements even without a legacy index", async (
   expect(drop).not.toHaveBeenCalled();
 });
 
+test("exact vector metadata can omit type but still requires READY and queryable", () => {
+  const indexes = replacements().map(({ type, ...index }) => type === "vectorSearch" ? index : { ...index, type });
+  expect(catalogueIndexesReady(indexes)).toBe(true);
+  expect(catalogueIndexesReady(indexes.map(index =>
+    index.name === "multimodal" ? { ...index, status: "BUILDING" } : index))).toBe(false);
+  expect(catalogueIndexesReady(indexes.map(index =>
+    index.name === "multimodal_float" ? { ...index, queryable: false } : index))).toBe(false);
+});
+
+test("an explicit wrong type is rejected even with an exact READY vector definition", () => {
+  const indexes = replacements().map(index => index.name === "multimodal" ? { ...index, type: "search" } : index);
+  expect(() => catalogueIndexesReady(indexes)).toThrow("Unexpected search index definition: multimodal");
+});
+
 test.each([{ path: "embedding" }, { numDimensions: 256 }, { quantization: "none" }])(
   "backfill and retirement reject a READY vector index with incorrect properties %j", async patch => {
-    const indexes = replacements();
-    Object.assign(indexes.find(index => index.name === "multimodal")!.latestDefinition.fields[0], patch);
+    const indexes = replacements().map(({ type, ...index }) => {
+      if (index.name !== "multimodal") return { ...index, type };
+      Object.assign(index.latestDefinition.fields[0], patch);
+      return index;
+    });
     list.mockResolvedValue([...indexes, legacy]);
     await expect(indexCatalogue()).rejects.toThrow("Unexpected search index definition: multimodal");
     await expect(checkCatalogueSearch(true)).rejects.toThrow("Unexpected search index definition: multimodal");
