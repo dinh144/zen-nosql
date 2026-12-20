@@ -103,6 +103,7 @@ test("a stalled destination decode times out and keeps navigation", async ({ pag
     const start = document.startViewTransition.bind(document);
     document.startViewTransition = ((...args: Parameters<Document["startViewTransition"]>) => {
       const transition = start(...args);
+      void transition.finished.then(() => { document.documentElement.dataset.finished = "true"; });
       const skip = transition.skipTransition.bind(transition);
       transition.skipTransition = () => { document.documentElement.dataset.skipped = "true"; skip(); };
       return transition;
@@ -112,7 +113,7 @@ test("a stalled destination decode times out and keeps navigation", async ({ pag
   await expect(page).toHaveURL(/\/products\//);
   await expect(page.locator("html")).toHaveAttribute("data-skipped", "true", { timeout: 5000 });
   await expect(page.locator(".offer-grid article").first()).toBeVisible();
-  await page.waitForTimeout(100);
+  await expect(page.locator("html")).toHaveAttribute("data-finished", "true");
   expect(errors).toEqual([]);
 });
 
