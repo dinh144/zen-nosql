@@ -6,7 +6,7 @@ import { validSku } from "./model.ts";
 
 export async function addLine(buyer: string, sku: string) {
   if (!validSku(sku)) return false;
-  const product = await products.findOne({ "variants.sku": sku });
+  const product = await products.findOne({ "variants.sku": sku }, { projection: noVectors });
   const offer = product?.variants.find(variant => variant.sku === sku);
   if (!product || !offer) return false;
   for (let attempt = 0; attempt < 3; attempt++) {
