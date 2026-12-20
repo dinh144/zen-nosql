@@ -133,8 +133,9 @@ export default function Chat({ buyer, enhanced }: { buyer: boolean; enhanced: bo
     } finally { setPending(false); }
   }
 
+  if (pathname === "/admin" || pathname.startsWith("/seller/")) return null;
   return <Sheet>
-    <SheetTrigger render={<Button className="m-5 min-h-11 transition-transform" />}><img alt="" src="/brand/companion.svg" width="22" height="22" />{t("Hỏi zen", "Ask zen")}</SheetTrigger>
+    <SheetTrigger render={<Button className={styles.trigger} />}><img alt="" src="/brand/companion.svg" width="22" height="22" />{t("Hỏi zen", "Ask zen")}</SheetTrigger>
     <SheetContent initialFocus={buyer ? composer : undefined} data-enhanced={enhanced} className={`${styles.sheet} data-starting-style:opacity-100 data-ending-style:opacity-100`} aria-describedby="assistant-description" closeLabel={t("Đóng", "Close")}>
       <SheetHeader className={styles.header}>
         <img alt="" src="/brand/companion.svg" width="44" height="44" />

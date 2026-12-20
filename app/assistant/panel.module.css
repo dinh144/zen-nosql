@@ -1,3 +1,17 @@
+.trigger {
+  position: fixed;
+  z-index: 24;
+  inset: auto 16px max(16px, env(safe-area-inset-bottom)) auto;
+  min-height: 44px;
+  border-radius: 99px;
+  padding-inline: 16px;
+  box-shadow: 0 4px 20px #17100522;
+}
+body:has(.studio-g) .trigger { left: 16px; right: auto; }
+@media (max-width: 900px) {
+  body:has(.studio-g, .purchase-total) .trigger { bottom: calc(104px + env(safe-area-inset-bottom)); }
+}
+
 .sheet[data-side] {
   --gutter: clamp(1rem, 4vw, 1.75rem);
   width: min(100%, 33rem);
