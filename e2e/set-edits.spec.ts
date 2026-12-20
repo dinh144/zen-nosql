@@ -73,6 +73,22 @@ test("keyboard focus follows the suggested swap through apply and undo", async (
   await expect(page.getByRole("heading", { name: "Đề xuất của zen" })).toBeFocused();
 });
 
+test("inline replacement undo is immediately accessible and restores keyboard focus", async ({ page }) => {
+  test.skip(process.env.ZEN_INLINE_EDITS !== "1", "Inline edits disabled");
+  await page.goto("/");
+  const total = page.locator(".checkout .total strong");
+  const before = await total.innerText();
+  await page.getByRole("button", { name: "Tìm món khác" }).first().click();
+  await page.getByRole("button", { name: "Áp dụng thay đổi" }).press("Enter");
+  await page.getByRole("button", { name: "Hoàn tác" }).press("Enter");
+  const violations = (await new AxeBuilder({ page }).analyze()).violations;
+  expect(violations.map(violation => [violation.id, violation.nodes[0]?.target])).toEqual([]);
+  await expect(page.getByRole("button", { name: "Đóng thông báo" })).toHaveAttribute("aria-hidden", "false");
+  await expect(page.getByRole("heading", { name: "Đề xuất của zen" })).toBeFocused();
+  await expect(total).toHaveText(before);
+  await expect(page.getByRole("button", { name: "Hoàn tác" })).toHaveCount(0);
+});
+
 test("text edits obey the flag and a five-item proposal can be applied, pinned and undone", async ({ page, email }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
