@@ -118,6 +118,31 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
   await expect(pinned).toHaveText(name);
 });
 
+test("adding a lamp creates a separate slot when the set already has a lamp", async ({ page, email }) => {
+  test.skip(process.env.ZEN_TEXT_EDITS !== "1" || process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires fixture text edits");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Đăng nhập để nhờ zen chỉnh bộ sản phẩm" }).click();
+  await page.locator("[name=email]").fill(email);
+  await page.locator("[name=password]").fill(crypto.randomUUID());
+  await page.locator("[value=register]").click();
+  const lamps = page.locator(".products .product").filter({ has: page.locator(".name").filter({ hasText: "Đèn bàn" }) });
+  const slotId = await lamps.first().getAttribute("id");
+  await expect(lamps).toHaveCount(1);
+  await page.getByRole("textbox", { name: "Nhờ zen chỉnh bộ sản phẩm", exact: true })
+    .fill("Thêm một đèn bàn và đặt ngân sách là 5 triệu đồng.");
+  await page.getByRole("button", { name: "Xem đề xuất" }).click();
+  await expect(page.locator('.studio-decision-changes [data-slot="5"]')).toContainText("Thêm");
+  const proposed = await page.locator(".set-edit-ledger dd").nth(1).innerText();
+  await page.getByRole("button", { name: "Áp dụng thay đổi" }).click();
+  await expect(lamps).toHaveCount(2);
+  await expect(lamps.first()).toHaveAttribute("id", slotId!);
+  await expect(lamps.last()).toHaveAttribute("id", "offer-4");
+  await expect(page.locator(".checkout .total strong")).toHaveText(proposed);
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(lamps).toHaveCount(1);
+});
+
 for (const lang of ["vi", "en"]) {
   test(`desk plan can be edited with evidence and undone at phone width in ${lang}`, async ({ page, email }) => {
     test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires the local Haiku fixture");

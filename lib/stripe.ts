@@ -131,7 +131,9 @@ export async function expiredStripeState(
     if (!await verifySession(session, order)) return null;
     if (session.payment_status === "paid") return "paid";
     if (session.status === "open") {
-      const closed = await request<StripeSession>("/" + session.id + "/expire", { method: "POST" });
+      const path = "/" + session.id;
+      const closed = await request<StripeSession>(path + "/expire", { method: "POST" })
+        .catch(() => request<StripeSession>(path));
       if (!closed || !matches(closed, order, session.id)) return null;
       if (closed.payment_status === "paid") return "paid";
       session = closed;

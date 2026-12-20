@@ -85,7 +85,7 @@ export async function correct(id: string, slots: Slot[], remove?: number) {
 import { orders } from "../lib/db";
 import { cartFor } from "../lib/purchases";
 import { addSet, reserve, settle } from "../lib/checkout";
-import { stripeReady, stripeSession } from "../lib/stripe";
+import { expiredStripeState, stripeReady, stripeSession } from "../lib/stripe";
 import type { Variant } from "../lib/model";
 export async function add(items: Variant[]) {
   const user = await current("buyer");
@@ -118,8 +118,13 @@ export async function confirm(revision: string, prefs?: { lang?: string; theme?:
 }
 export async function release(id: string) {
   const user = await current("buyer");
-  if (!user || !releaseInput().safeParse({ id }).success || stripeReady) return null;
-  return settle(user._id, id, "cancelled");
+  if (!user || !releaseInput().safeParse({ id }).success) return null;
+  if (!stripeReady) return settle(user._id, id, "cancelled");
+  const order = await orders.findOne({ _id: id, buyer: user._id });
+  if (order?.state !== "held") return order;
+  if (!order.stripeSession && (order.stripeStarted !== false || order.stripeRecoveryAfter)) return null;
+  const state = await expiredStripeState(order).catch(() => null);
+  return state && settle(user._id, id, state === "expired" ? "cancelled" : state, new Date(), order);
 }
 import { sellerReport } from "../lib/reports";
 export async function catalogPage(page: number) {

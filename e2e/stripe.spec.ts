@@ -1,13 +1,42 @@
 import { expect, type APIRequestContext } from "@playwright/test";
 import { test } from "./fixtures";
-import { createHmac } from "node:crypto";
-import { inventory, orders, users } from "../lib/db";
-import { holdDuration } from "../lib/checkout";
+import { createHash, createHmac } from "node:crypto";
+import { inventory, orders, products, users } from "../lib/db";
+import { addSet, holdDuration, reserve } from "../lib/checkout";
 import { expireHold } from "../lib/expire-holds";
 
-test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU === "1", "Live Stripe is disabled in fixture mode");
-test.skip(!process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_"), "Stripe test credentials unavailable");
+const fixtureMode = process.env.ZEN_E2E_FIXTURE_HAIKU === "1";
 test.use({ baseURL: "http://127.0.0.1:4419", trace: "off", video: "off", screenshot: "off" });
+
+for (const started of [false, true]) {
+  test(`Stripe-enabled reservation ${started ? "offers retry during checkout creation" : "can be cancelled before checkout"}`, async ({ page, email }) => {
+    test.skip(!fixtureMode, "Runs only with provider egress blocked");
+    const buyer = crypto.randomUUID();
+    const token = crypto.randomUUID();
+    await users.insertOne({ _id: buyer, email, role: "buyer", session: createHash("sha256").update(token).digest("hex"),
+      expires: new Date(Date.now() + 300000) });
+    await page.context().addCookies([{ name: "zen", value: token, url: "http://127.0.0.1:4419" }]);
+    const product = await products.findOne({ "variants.sku": "G0" });
+    const variant = product!.variants.find(({ sku }) => sku === "G0")!;
+    const before = (await inventory.findOne({ _id: variant.sku }))!;
+    const cart = (await addSet(buyer, [variant]))!;
+    const order = await reserve(buyer, cart.revision);
+    await orders.updateOne({ _id: order._id }, { $set: { stripeStarted: started } });
+
+    await page.goto("/orders/" + order._id);
+    await expect(page.getByRole("button", { name: "Thanh toán thử" })).toBeVisible();
+    await page.getByRole("button", { name: "Hủy giữ hàng" }).click();
+    if (started) {
+      await expect(page.getByText("Chưa thể hoàn tất. Hãy kiểm tra lại trạng thái đơn hàng trước khi thử lại.")).toBeVisible();
+    } else {
+      await expect(page.getByRole("status").filter({ hasText: "Đã hủy" })).toBeVisible();
+    }
+    expect(await orders.findOne({ _id: order._id })).toMatchObject({ state: started ? "held" : "cancelled" });
+    expect(await inventory.findOne({ _id: variant.sku })).toMatchObject({
+      available: before.available - Number(started), held: before.held + Number(started),
+    });
+  });
+}
 
 async function deliver(request: APIRequestContext, type: string, id: string) {
   const data = JSON.stringify({ livemode: false, type, data: { object: { id } } });
@@ -28,6 +57,8 @@ for (const [title, number] of [
   ["declined card preserves the hold until expiry", "4000000000000002"],
 ] as const) {
   test(title, async ({ page, email }) => {
+    test.skip(fixtureMode, "Live Stripe is disabled in fixture mode");
+    test.skip(!process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_"), "Stripe test credentials unavailable");
     test.setTimeout(90_000);
     const before = new Map((await inventory.find({
       _id: { $in: Array.from({ length: 12 }, (_, i) => "G" + i) },

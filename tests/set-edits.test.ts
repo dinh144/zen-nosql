@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { alternativesFor, requestedSize, swapOffer } from "../lib/set-edits";
-import type { Offer, SetSlot } from "../lib/match";
+import { totalPrice, type Offer, type SetSlot } from "../lib/match";
 import { searchEvidence } from "../lib/search";
 
 const { findShops, findProducts, findStock, planner, retrieve, current, findScene, example } = vi.hoisted(() => ({
@@ -234,42 +234,91 @@ test("size precedes finish dominance and the eight-offer cap, and locks surface 
   }
 });
 
-test("combined command adds a stocked category and observes the lower budget", async () => {
+test("a mixed edit adds a second lamp and a new category within the lower budget", async () => {
   current.mockResolvedValue({ _id: "buyer" });
-  const fixed = offer("fixed", 600000);
+  const fixed = offer("fixed", 600000, 2);
   const old = { ...offer("old", 500000), category: "keyboard" as const };
   const warmer = { ...offer("warmer", 350000), category: "keyboard" as const };
   const plant = { ...offer("plant", 200000), category: "plant" as const };
-  findProducts.mockReturnValue({ toArray: async () => [fixed, old].map(({ sku, price, ...item }) => ({
+  const catalogue = [fixed, old, warmer, plant];
+  findProducts.mockReturnValue({ toArray: async () => catalogue.map(({ sku, price, ...item }) => ({
     ...item, images: [item.image], variants: [{ sku, price }],
   })) });
-  findStock.mockReturnValue({ toArray: async () => [fixed, old].map(({ sku, available }) => ({ _id: sku, available })) });
+  findStock.mockReturnValue({ toArray: async () => catalogue.map(({ sku, available }) => ({ _id: sku, available })) });
   planner.mockResolvedValue([
     { tool: "search", slot: 2, query: "gỗ ấm" },
-    { tool: "set_budget", budget: 1200000 },
+    { tool: "set_budget", budget: 1800000 },
+    { tool: "add_category", category: "lamp" },
     { tool: "add_category", category: "plant" },
   ]);
+  const choices = { keyboard: warmer, lamp: fixed, plant };
   retrieve.mockImplementation(async (slots: SetSlot[]) => ({
-    groups: slots.map(slot => ({ ...slot, offers: slot.category === "plant" ? [plant] : [warmer] })),
+    groups: slots.map(slot => ({ ...slot, offers: [choices[slot.category as keyof typeof choices]] })),
   }));
   vi.stubEnv("ZEN_TEXT_EDITS", "1");
   try {
-    const input = { request: "ấm hơn, thêm cây", sceneId: null, budget: 2000000,
+    const input = { request: "Warmer keyboard, add a lamp and a plant, budget 1.8 million", sceneId: null, budget: 2000000,
       selected: ["fixed", "old"], pinned: [true, false], candidates: [["fixed"], ["old"]] };
     const result = await editSetText(input);
-    expect(result?.budget).toBe(1200000);
+    expect(result?.budget).toBe(1800000);
     expect(result?.previous).toHaveLength(2);
-    expect(result?.next?.[2].evidence?.finish).toBeUndefined();
-    expect(result?.next?.map(({ sku, price }) => ({ sku, price }))).toEqual([
-      { sku: "fixed", price: 600000 }, { sku: "warmer", price: 350000 }, { sku: "plant", price: 200000 },
+    expect(result?.groups?.map(({ category }) => category)).toEqual(["lamp", "keyboard", "lamp", "plant"]);
+    expect(result?.next?.map(({ sku, qty }) => ({ sku, qty }))).toEqual([
+      { sku: "fixed", qty: 1 }, { sku: "warmer", qty: 1 }, { sku: "fixed", qty: 1 }, { sku: "plant", qty: 1 },
     ]);
-    retrieve.mockImplementation(async (slots: SetSlot[]) => ({
-      groups: slots.map(slot => ({ ...slot, offers: slot.category === "plant" ? [{ ...plant, price: 300000 }] : [warmer] })),
-    }));
+    const next = result!.next!;
+    expect(totalPrice(next)).toBe(1750000);
+    const preview = { ...input, next: next.map(({ sku, price }) => ({ sku, price })), limit: 1800000 };
+    expect(await checkTextPreview(preview)).toBe(true);
+    expect(await checkTextPreview({ ...preview, limit: 1700000 })).toBe(false);
+    fixed.available = 1;
+    expect(await checkTextPreview(preview)).toBe(false);
+    expect(await editSetText(input)).toMatchObject({ blocked: { reason: "stock" } });
+    fixed.available = 2;
+    choices.plant = { ...plant, price: 300000 };
     expect(await editSetText(input)).toMatchObject({ blocked: { reason: "budget", excess: 50000 } });
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+test("an existing category can fill slot eight but overflow rejects the whole edit", async () => {
+  const lamp = offer("lamp", 100000, 8);
+  current.mockResolvedValue({ _id: "buyer" });
+  findProducts.mockReturnValue({ toArray: async () => [{ ...lamp, images: [lamp.image], variants: [{ sku: lamp.sku, price: lamp.price }] }] });
+  findStock.mockReturnValue({ toArray: async () => [{ _id: lamp.sku, available: lamp.available }] });
+  retrieve.mockImplementation(async (slots: SetSlot[]) => ({ groups: slots.map(slot => ({ ...slot, offers: [lamp] })) }));
+  const addLamp = { tool: "add_category", category: "lamp" };
+  const input = { request: "Add another lamp", sceneId: null, budget: 1000000,
+    selected: Array<string>(7).fill(lamp.sku), pinned: Array<boolean>(7).fill(true),
+    candidates: Array.from({ length: 7 }, () => [lamp.sku]) };
+  vi.stubEnv("ZEN_TEXT_EDITS", "1");
+  try {
+    planner.mockResolvedValue([addLamp]);
+    const result = await editSetText(input);
+    expect(result?.next).toHaveLength(8);
+    expect(result?.next?.[7]).toMatchObject({ sku: lamp.sku, qty: 1 });
+    planner.mockResolvedValue([addLamp, addLamp, { tool: "set_budget", budget: 1500000 }]);
+    retrieve.mockClear();
+    expect(await editSetText(input)).toBeNull();
+    expect(retrieve).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test("the planner accepts separate additions while keeping slot, budget and category validation", () => {
+  const addLamp = { tool: "add_category", category: "lamp" };
+  const setBudget = { tool: "set_budget", budget: 1500000 };
+  const slots = [{ category: "lamp" as const, cue: "", pinned: true, finishes: [] }];
+  const parse = (commands: unknown[]) => parseSetIntent({ commands }, 5000000, slots);
+  expect(parse([addLamp, addLamp, setBudget])).toEqual([addLamp, addLamp, setBudget]);
+  expect(parse([addLamp, setBudget, setBudget])).toBeNull();
+  expect(parse([addLamp, { tool: "keep", slot: 1 }])).toBeNull();
+  expect(parse([addLamp, { tool: "search", slot: 2, query: "warm" }])).toBeNull();
+  expect(parse([addLamp, { ...addLamp, category: "unknown" }])).toBeNull();
+  expect(parse([addLamp, { ...addLamp, slot: 1 }])).toBeNull();
+  expect(parse(Array(5).fill(addLamp))).toBeNull();
 });
 
 test("style parser binds a finish to the available palette and rejects pinned, duplicate and forged targets", () => {

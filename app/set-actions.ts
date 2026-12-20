@@ -177,7 +177,7 @@ export async function editSetText(payload: TextEditInput, revised?: { targets: D
         break;
       }
       case "add_category": {
-        if (groups.length >= 8 || groups.some(({ category }) => category === command.category)) return null;
+        if (groups.length >= 8) return null;
         searches.push({ index: groups.length, query: labels[command.category][0] });
         groups.push({
           category: command.category, attributes: labels[command.category][0],

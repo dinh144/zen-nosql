@@ -97,13 +97,15 @@ export async function settle(
           _id: id,
           buyer,
           state: "held",
-          ...(state === "cancelled" && { stripeStarted: { $ne: true } }),
+          ...(state === "cancelled" && !observed && {
+            stripeStarted: { $ne: true }, stripeSession: { $exists: false }, stripeRecoveryAfter: { $exists: false },
+          }),
           ...(state === "expired" && {
             created: { $lte: new Date(now.getTime() - holdDuration) },
-            ...(observed && {
-              stripeStarted: observed.stripeStarted ?? { $exists: false },
-              stripeSession: observed.stripeSession ?? { $exists: false },
-            }),
+          }),
+          ...(state !== "paid" && observed && {
+            stripeStarted: observed.stripeStarted ?? { $exists: false },
+            stripeSession: observed.stripeSession ?? { $exists: false },
           }),
         },
         { $set: { state }, $unset: { stripeRecoveryAfter: "" } },

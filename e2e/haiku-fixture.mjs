@@ -57,6 +57,8 @@ globalThis.fetch = fixtureFetch(globalThis.fetch, (url, options) => {
   const commands = [];
   if (request.includes("cây cảnh")) {
     commands.push({ tool: "add_category", category: "plant" }, { tool: "set_budget", budget: 5000000 });
+  } else if (request === "thêm một đèn bàn và đặt ngân sách là 5 triệu đồng.") {
+    commands.push({ tool: "add_category", category: "lamp" }, { tool: "set_budget", budget: 5000000 });
   } else if (request.includes("fixture style")) {
     const targets = { lamp: "Milk white", stand: "Oak", headphones: "Satin silver" };
     for (const [index, slot] of slots.entries()) {

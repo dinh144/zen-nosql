@@ -3,8 +3,10 @@ import { client, orders, inventory } from "../lib/db.ts";
 import type { Order } from "../lib/model.ts";
 
 vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_fixture");
+vi.mock("../lib/auth", () => ({ current: async () => ({ _id: buyer, role: "buyer" }) }));
 const { expireHold, expireHolds } = await import("../lib/expire-holds.ts");
 const { expiredStripeState } = await import("../lib/stripe.ts");
+const { release } = await import("../app/actions");
 const created = new Date("2001-01-01T00:00:00.500Z");
 const now = new Date("2001-01-01T01:00:00Z");
 const buyer = crypto.randomUUID();
@@ -27,6 +29,61 @@ afterEach(async () => {
   await inventory.deleteMany({ _id: { $in: ids } });
 });
 afterAll(async () => { vi.unstubAllEnvs(); await client.close(); });
+
+test.each(["cancelled", "paid", "retry"] as const)("buyer cancellation with a saved session: %s", async outcome => {
+  const order = await fixture();
+  const stripeSession = "cs_test_cancel";
+  await orders.updateOne({ _id: order._id }, { $set: { stripeSession, created: new Date() } });
+  const open = { id: stripeSession, client_reference_id: order._id, livemode: false,
+    currency: "vnd", amount_total: order.total, status: "open", payment_status: "unpaid" };
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json(open));
+  if (outcome === "cancelled") {
+    fetch.mockResolvedValueOnce(Response.json({ ...open, status: "expired" }));
+  } else {
+    fetch.mockResolvedValueOnce(new Response(null, { status: 400 }));
+    if (outcome === "paid") {
+      fetch.mockResolvedValueOnce(Response.json({ ...open, status: "complete", payment_status: "paid" }));
+    } else {
+      fetch.mockRejectedValueOnce(Error("offline"));
+    }
+  }
+  vi.stubGlobal("fetch", fetch);
+
+  const released = await release(order._id);
+  if (outcome === "retry") expect(released).toBeNull();
+  else expect(released).toMatchObject({ state: outcome, stripeTest: true });
+  expect(fetch.mock.calls.map(([url, init]) => [new URL(url).pathname, init?.method ?? "GET"])).toEqual([
+    ["/v1/checkout/sessions/" + stripeSession, "GET"],
+    ["/v1/checkout/sessions/" + stripeSession + "/expire", "POST"],
+    ...(outcome === "cancelled" ? [] : [["/v1/checkout/sessions/" + stripeSession, "GET"]]),
+  ]);
+  expect(await orders.findOne({ _id: order._id })).toMatchObject({ state: outcome === "retry" ? "held" : outcome });
+  expect(await inventory.findOne({ _id: order._id })).toMatchObject({
+    available: outcome === "cancelled" ? 1 : 0, held: outcome === "retry" ? 1 : 0,
+  });
+  if (outcome !== "retry") {
+    expect(await release(order._id)).toMatchObject({ state: outcome });
+    expect(fetch).toHaveBeenCalledTimes(outcome === "cancelled" ? 2 : 3);
+  }
+});
+
+test("a pending checkout creation or changed session prevents buyer cancellation", async () => {
+  const order = await fixture();
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  expect(await release(order._id)).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+
+  const stripeSession = "cs_test_changed";
+  await orders.updateOne({ _id: order._id }, { $set: { stripeSession } });
+  fetch.mockImplementationOnce(async () => {
+    await orders.updateOne({ _id: order._id }, { $set: { stripeSession: "cs_test_replaced" } });
+    return Response.json({ id: stripeSession, client_reference_id: order._id, livemode: false,
+      currency: "vnd", amount_total: order.total, status: "expired", payment_status: "unpaid" });
+  });
+  expect(await release(order._id)).toMatchObject({ state: "held" });
+  expect(await inventory.findOne({ _id: order._id })).toMatchObject({ available: 0, held: 1 });
+});
 
 for (const paid of [true, false]) test("10,001 sessions resume without premature release, final payment " + paid, async () => {
   const order = await fixture();

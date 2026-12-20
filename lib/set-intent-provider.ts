@@ -4,6 +4,8 @@ import { recordIntentHit } from "./ai-usage.ts";
 import { parseAnthropic, sonnet as model } from "./anthropic.ts";
 import { parseSetIntent, setIntentSchema, type PlanningSlot, type SetCommand } from "./set-intent.ts";
 
+const promptRevision = 2;
+
 export async function planSetEdit(
   buyer: string,
   request: string,
@@ -15,7 +17,7 @@ export async function planSetEdit(
   const normalized = request.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
   const content = JSON.stringify({ request: normalized, slots, ...context, minBudget: 1000000, maxBudget });
   const revision = process.env.CATALOGUE_REVISION || "1";
-  const _id = createHash("sha256").update(JSON.stringify([model, buyer, language, revision, content])).digest("hex");
+  const _id = createHash("sha256").update(JSON.stringify([model, promptRevision, buyer, language, revision, content])).digest("hex");
   const cache = db.collection<{ _id: string; commands: SetCommand[]; expiresAt: Date }>("studioIntents");
   const entry = await cache.findOne({ _id });
   if (entry) {
@@ -47,6 +49,7 @@ async function interpret(buyer: string, content: string, slots: PlanningSlot[], 
       "If the request has no interpretable edit or the required finish is ambiguous, return empty commands. Use search only for a non-finish appearance feature on an identifiable slot.",
       "Set a budget only when explicit, in whole VND, a multiple of 50000 within the supplied bounds. Do not round.",
       "For a budget stated as under an amount, use the next valid step strictly below that amount.",
+      "For an explicit addition, emit one add_category per requested item, even if that category is already present or repeated. Each addition creates a separate slot; never interpret it as a replacement. The resulting set can have at most eight slots.",
       "Do not invent categories or extra edits. Search queries contain only short appearance words, no numbers, prices, or SKUs.",
     ].join(" "),
     messages: [{ role: "user", content }],

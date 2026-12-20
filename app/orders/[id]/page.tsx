@@ -42,13 +42,15 @@ export default async function Receipt({ params, searchParams }: {
   const self = path + "?" + new URLSearchParams(query);
   const stock = await availability(order.lines);
 
-  async function act() {
+  async function pay() {
     "use server";
-    if (stripeReady) {
-      const result = await confirm(id, query);
-      if (result?.url) redirect(result.url);
-      redirect(result?.order.state === "paid" ? self : self + "&retry=1");
-    }
+    const result = await confirm(id, query);
+    if (result?.url) redirect(result.url);
+    redirect(result?.order.state === "paid" ? self : self + "&retry=1");
+  }
+
+  async function cancel() {
+    "use server";
     const released = await release(id);
     redirect(released && released.state !== "held" ? self : self + "&retry=1");
   }
@@ -56,7 +58,7 @@ export default async function Receipt({ params, searchParams }: {
   return (
     <BuyerPage params={query} path={path} title={held && !pending ? stateNames.held[en ? 1 : 0] : t("Đơn hàng", "Order")}>
       {options.retry && <Alert className="purchase-alert">{t(
-        "Chưa thể hoàn tất. Hãy kiểm tra lại trạng thái đơn hàng.", "Couldn’t complete the request. Check the current order status.")}</Alert>}
+        "Chưa thể hoàn tất. Hãy kiểm tra lại trạng thái đơn hàng trước khi thử lại.", "Couldn’t complete the request. Check the current order status before trying again.")}</Alert>}
       <div className="purchase-grid purchase-receipt-grid">
         <section className="purchase-total dir-g-panel">
           {held && !pending ? <div role="status"><h2>{t("Giữ đến", "Held until")} · {localTime(deadline, en)}</h2>
@@ -79,8 +81,11 @@ export default async function Receipt({ params, searchParams }: {
           {held && !pending && !stripeReady && <p>{t(
             "Đơn này chưa hỗ trợ thanh toán trực tuyến.",
             "Online payment is unavailable for this order.")}</p>}
-          {held && !pending && (stripeReady ? mode !== "wait" : !order.stripeStarted) && <form action={act}>
-            <Button variant="zen" type="submit" className={stripeReady ? "dir-g-button" : "purchase-cancel"}>{!stripeReady ? t("Hủy giữ hàng", "Cancel reservation") : mode === "reopen" ? stripeReopen[en ? 1 : 0] : t("Thanh toán thử", "Test checkout")}</Button>
+          {held && !pending && stripeReady && mode !== "wait" && <form action={pay}>
+            <Button variant="zen" type="submit" className="dir-g-button">{mode === "reopen" ? stripeReopen[en ? 1 : 0] : t("Thanh toán thử", "Test checkout")}</Button>
+          </form>}
+          {held && !pending && (stripeReady || (!order.stripeStarted && !order.hasSession)) && <form action={cancel}>
+            <Button variant="zen" type="submit" className="purchase-cancel">{t("Hủy giữ hàng", "Cancel reservation")}</Button>
           </form>}
           <a className="purchase-link" href={self}>{t("Kiểm tra lại tình trạng hàng", "Recheck stock")}</a>
           <Link className="purchase-link" href={{ pathname: "/orders", query }}>{t("Về danh sách đơn hàng", "Back to orders")}</Link>

@@ -72,8 +72,10 @@ export function parseSetIntent(raw: unknown, maxBudget: number, slots?: Planning
     const slot = Number.isInteger(entry.slot) && entry.slot >= 1 && entry.slot <= 8;
     if (slot && slots && (!slots[entry.slot - 1] || slots[entry.slot - 1].pinned)) return null;
     const id = slot ? "slot:" + entry.slot : entry.tool;
-    if (seen.has(id)) return null;
-    seen.add(id);
+    if (entry.tool !== "add_category") {
+      if (seen.has(id)) return null;
+      seen.add(id);
+    }
     switch (entry.tool) {
       case "swap":
         if (keys !== 3 || !slot || !["cheaper", "replace"].includes(entry.mode)) return null;
