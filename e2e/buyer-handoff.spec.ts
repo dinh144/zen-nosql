@@ -34,12 +34,11 @@ for (const lang of ["vi", "en"] as const) {
       }
       await page.goto("/catalogue" + query + "&category=mouse");
       await expect(page.locator(".browse-grid .browse-card").first()).toBeVisible();
-      await expect(page.locator(".browse ~ .browse-ask form")).toBeVisible();
-      const ask = page.getByRole("link", { name: lang === "en" ? "Ask about this category" : "Hỏi về loại sản phẩm này" });
+      const ask = page.getByRole("button", { name: lang === "en" ? "Ask zen" : "Hỏi zen", exact: true });
       await expect(ask).toBeVisible();
-      await expect(page.getByRole("heading", { name: lang === "en" ? "Answer" : "Câu trả lời", exact: true })).toHaveCount(0);
       await ask.click();
-      await expect(page).toHaveURL(/#catalogue-question$/);
+      await expect(page.getByRole("dialog").getByLabel(lang === "en" ? "Question" : "Câu hỏi", { exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
       const categories = page.getByRole("navigation", { name: lang === "en" ? "Product categories" : "Loại sản phẩm" });
       if (width === 390) expect(await categories.evaluate(nav => ({
         rows: new Set(Array.from(nav.children, item => item.getBoundingClientRect().top)).size,
@@ -51,17 +50,12 @@ for (const lang of ["vi", "en"] as const) {
         return chip.left >= bounds.left && chip.right <= bounds.right;
       });
       await expect.poll(activeTabVisible).toBe(true);
-      const current = page.locator(".catalogue-question-category");
-      await expect(current).toContainText(lang === "en" ? "Mouse" : "Chuột");
-      await current.getByRole("link").click();
       await categories.getByRole("link", { name: lang === "en" ? "Lamp" : "Đèn bàn", exact: true }).click();
       await expect(page).toHaveURL(/category=lamp/);
       await expect(page.locator(".browse nav [aria-current=page]")).toHaveText(lang === "en" ? "Lamp" : "Đèn bàn");
-      await expect(current).toContainText(lang === "en" ? "Lamp" : "Đèn bàn");
       await page.goBack();
       await expect(page).toHaveURL(/category=mouse/);
       await expect.poll(activeTabVisible).toBe(true);
-      await expect(current).toContainText(lang === "en" ? "Mouse" : "Chuột");
       await check("catalogue");
       await page.goto("/" + query);
       if (width === 1440) {

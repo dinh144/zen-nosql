@@ -2,6 +2,32 @@ import { carts, orders, sellers, inventory, products, noVectors } from "./db.ts"
 import type { Line, Order } from "./model.ts";
 import { buyerReceiptInput, requoteInput } from "./forms/commerce.ts";
 import { seedPortrait } from "./portraits.ts";
+import { validSku } from "./model.ts";
+
+export async function addLine(buyer: string, sku: string) {
+  if (!validSku(sku)) return false;
+  const product = await products.findOne({ "variants.sku": sku });
+  const offer = product?.variants.find(variant => variant.sku === sku);
+  if (!product || !offer) return false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const cart = await carts.findOne({ _id: buyer });
+    const lines = cart?.lines ?? [];
+    const existing = lines.find(line => line.sku === sku);
+    const quantity = (existing?.qty ?? 0) + 1;
+    if (!await inventory.findOne({ _id: sku, available: { $gte: quantity } })) return false;
+    const line = { ...offer, qty: quantity, name: product.name, category: product.category,
+      image: product.images[0], seller: product.seller };
+    const updated = existing ? lines.map(item => item.sku === sku ? line : item) : [...lines, line];
+    const revision = crypto.randomUUID();
+    if (cart) {
+      if ((await carts.updateOne({ _id: buyer, revision: cart.revision }, { $set: { lines: updated, revision } })).modifiedCount) return true;
+    } else {
+      try { await carts.insertOne({ _id: buyer, revision, lines: updated }); return true; }
+      catch (error) { if ((error as { code?: number }).code !== 11000) throw error; }
+    }
+  }
+  return false;
+}
 
 export async function portraitThumbnails<T extends Pick<Line, "sku" | "category" | "image">>(lines: T[]) {
   const legacy = lines.filter(line => /^G\d{1,4}(?:-L)?$/.test(line.sku) &&

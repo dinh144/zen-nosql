@@ -165,6 +165,9 @@ async function capture(page, lang, width, theme, changes) {
     if (!studioOnly) {
       await visit("/catalogue");
       await shot("guest-catalogue", "Browse");
+      await page.getByRole("button", { name: en ? "Ask zen" : "Hỏi zen", exact: true }).click();
+      await shot("guest-assistant", "Assistant sign-in", '[data-slot="sheet-content"]');
+      await page.keyboard.press("Escape");
       await visit("/products/G0");
       await shot("guest-product", "G0");
       await visit("/products/G0?with=G4");
@@ -182,11 +185,13 @@ async function capture(page, lang, width, theme, changes) {
         citations.push({ _id, category, attributes, name, image: images[0], seller: (await sellers.findOne({ _id: product.seller })).name,
           variants: [{ sku, price, available }] });
     }
-    await page.route("**/api/assistant/qa", route => route.fulfill({ json: { citations, answer: "", hybrid: false } }));
-    await find(".catalogue-query textarea").fill(en ? "Mouse prices and SKUs?" : "Giá và mã sản phẩm của chuột?");
-    await find(".catalogue-query button").click();
-    await find(".dir-g-answer [data-slot=collapsible-trigger]").click();
-    await shot("buyer-catalogue-answered", "Answer with sources open", ".dir-g-answer");
+    await page.route("**/api/assistant/chat", route => route.fulfill({ contentType: "text/event-stream", body:
+      `event: delta\ndata: ${JSON.stringify({ text: en ? "Here are matching products." : "Đây là các sản phẩm phù hợp." })}\n\nevent: products\ndata: ${JSON.stringify({ items: citations })}\n\nevent: done\ndata: {}\n\n` }));
+    await page.getByRole("button", { name: en ? "Ask zen" : "Hỏi zen", exact: true }).click();
+    await page.getByLabel(en ? "Question" : "Câu hỏi", { exact: true }).fill(en ? "Mouse prices and SKUs?" : "Giá và mã sản phẩm của chuột?");
+    await page.getByRole("button", { name: en ? "Send question" : "Gửi câu hỏi" }).click();
+    await page.getByRole("dialog").getByRole("link").first().waitFor();
+    await shot("buyer-catalogue-answered", "Answer with product cards", '[data-slot="sheet-content"]');
     }
     await visit("/");
     await find("[data-zen-photo-ready=true]").waitFor({ state: "attached" });

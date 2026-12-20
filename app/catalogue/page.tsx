@@ -11,8 +11,6 @@ import { current } from "../../lib/auth";
 import { shopCards, validCategory } from "../../lib/catalogue";
 import { categories, features, labels } from "../../lib/model";
 import CategoryTabs from "./category-tabs";
-import CatalogueQuestion from "./question";
-import { nativeQuestion } from "./native-question";
 import CatalogueSignIn from "./sign-in";
 import { CatalogueHeader, type Filters } from "./header";
 import { attribute, priceFormatter } from "./display";
@@ -73,9 +71,6 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
               </Button>
             ))}
           </CategoryTabs>
-          {account?.role === "buyer" && <Button variant="zen" nativeButton={false} render={<a role="link" className="dir-g-button browse-question-link" href="#catalogue-question" />}>
-            {t("Hỏi về loại sản phẩm này", "Ask about this category")}
-          </Button>}
           {!products.length && <p>{t("Chưa có sản phẩm. Hãy chọn loại khác.", "No products yet. Try a different category.")}</p>}
           <div className="browse-grid">
             {cards.map((product) => {
@@ -104,10 +99,6 @@ export default async function Catalogue({ searchParams }: { searchParams: Promis
             "MongoDB · Up to 12 products using the category and price index. Open a SKU to check current stock.",
           )}</p>
         </section>
-        {account?.role === "buyer" && <section className="browse-ask" id="catalogue-question" tabIndex={-1} aria-labelledby="browse-ask-title">
-          <h2 id="browse-ask-title">{t("Hỏi về sản phẩm", "Ask about products")}</h2>
-          <CatalogueQuestion action={nativeQuestion.bind(null, query.lang)} theme={query.theme} key={category} category={category} locale={query.lang} />
-        </section>}
         {account?.role !== "buyer" && <section className="browse-ask browse-ask-guest dir-g-panel" aria-labelledby="browse-ask-title">
           <h2 id="browse-ask-title">{t("Hỏi về sản phẩm", "Ask about products")}</h2>
           <div className="browse-signin">

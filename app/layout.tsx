@@ -2,6 +2,9 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 import { ZenTheme } from "./theme";
 import RouteFocus from "./route-focus";
+import { current } from "../lib/auth";
+import { qaEnabled } from "../lib/assistant/qa-contract";
+import AssistantPanel from "./assistant/panel";
 import "@fontsource-variable/lora";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
@@ -20,11 +23,13 @@ export const metadata = {
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const lang = (await headers()).get("x-zen-language") === "en" ? "en" : "vi";
+  const account = qaEnabled() ? await current() : null;
   return (
     <html lang={lang} suppressHydrationWarning>
       <body>
         <ZenTheme>
           {children}
+          {qaEnabled() && <Suspense><AssistantPanel buyer={account?.role === "buyer"} lang={lang} /></Suspense>}
           <Suspense><RouteFocus /></Suspense>
         </ZenTheme>
       </body>

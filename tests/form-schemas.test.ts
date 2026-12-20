@@ -5,7 +5,7 @@ import {
 } from "../lib/forms/commerce.ts";
 import { formFields, type FormLocale } from "../lib/forms/fields.ts";
 import {
-  adminComparisonInput, adminWeekInput, catalogueQuestionInput, productCompareInput,
+  adminComparisonInput, adminWeekInput, productCompareInput,
   sellerCursorInput, sellerInventoryInput, sellerPageInput, sellerReceiptInput, sellerSkuInput,
 } from "../lib/forms/queries.ts";
 import {
@@ -62,9 +62,6 @@ const cases: Case[] = [
     invalid: Array(9).fill(offer), messages: ["Bộ sản phẩm không hợp lệ.", "Invalid set."] },
   { name: "stock edit", schema: stockEditInput, valid: stock, boundary: { ...stock, held: "1", next: "2147483646" },
     invalid: { ...stock, held: "1", next: "2147483647" }, messages: ["Nhập số nguyên mới", "Enter a different whole number"] },
-  { name: "catalogue question", schema: catalogueQuestionInput, valid: { category: "lamp", question: "  Còn hàng?  " },
-    boundary: { category: "lamp", question: "x".repeat(400) }, invalid: { category: "lamp", question: "x".repeat(401) },
-    messages: ["Hãy chọn danh mục", "Choose a category"] },
   { name: "product comparison", schema: productCompareInput, valid: { sku: code, with: "G0" },
     boundary: { sku: code, with: maxSku }, invalid: { sku: code, with: code }, messages: skuMessage },
   { name: "seller report page", schema: sellerPageInput, valid: 0, boundary: 500, invalid: 501,
@@ -130,6 +127,4 @@ test("preserves normalized values, legacy query fallbacks and strict JSON fields
   expect(sellerInventoryInput().parse({ sku: code, page: "999" })).toEqual({ sku: code, page: 0 });
   expect(sellerReceiptInput().parse({ receipt: " #O1 " })).toEqual({ receipt: "O1" });
   expect(photoUploadInput().parse({ file: png, language: "fr" }).language).toBe("vi");
-  expect(catalogueQuestionInput().parse({ category: "lamp", question: " Còn hàng? " }).question).toBe("Còn hàng?");
-  expect(catalogueQuestionInput().safeParse({ category: "lamp", question: "Còn hàng?", extra: true }).success).toBe(false);
 });

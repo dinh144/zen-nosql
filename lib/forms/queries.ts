@@ -1,11 +1,6 @@
 import { z } from "zod";
 import { category, message, sku, trimmedText, type FormLocale } from "./fields.ts";
 
-export function catalogueQuestionInput(locale: FormLocale = "vi") {
-  const error = message(locale, "Hãy chọn danh mục và nhập câu hỏi.", "Choose a category and enter a question.");
-  return z.strictObject({ category: category(error), question: trimmedText(400, error) }, { error });
-}
-
 export function productCompareInput(locale: FormLocale = "vi") {
   const error = message(locale, "Mã sản phẩm không hợp lệ.", "Invalid SKU.");
   return z.object({ sku: sku(error), with: sku(error).optional() }, { error })

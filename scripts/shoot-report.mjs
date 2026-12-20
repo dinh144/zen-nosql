@@ -125,14 +125,14 @@ try {
           await shoot(page, "buyer-orders");
 
           await open(page, catalogue);
-          await page.getByLabel("Danh mục").selectOption({ label: "Chuột" });
-          await page.getByLabel("Câu hỏi").fill("Cho tôi xem giá và mã SKU của chuột trong kết quả tìm kiếm.");
+          await page.getByRole("button", { name: "Hỏi zen", exact: true }).click();
+          await page.getByLabel("Câu hỏi", { exact: true }).fill("Cho tôi xem giá và mã SKU của chuột.");
           const [response] = await Promise.all([
-            page.waitForResponse((res) => new URL(res.url()).pathname === "/api/assistant/qa"),
+            page.waitForResponse((res) => new URL(res.url()).pathname === "/api/assistant/chat"),
             page.getByRole("button", { name: "Gửi câu hỏi" }).click(),
           ]);
           if (!response.ok()) throw new Error("Catalogue Q&A returned HTTP " + response.status());
-          await expect(page.locator(".dir-g-records")).toBeVisible({ timeout: 30_000 });
+          await expect(page.getByRole("dialog").getByRole("link").first()).toBeVisible({ timeout: 30_000 });
           await shoot(page, "buyer-catalogue", true);
         } else {
           await shoot(page, role.toLowerCase() + "-report", true);

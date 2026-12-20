@@ -72,7 +72,7 @@ test("private records and controls stay with the signed-in owner", async ({ page
     await page.goto(studio);
     await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
     if (process.env.ZEN_CATALOGUE_QA === "1")
-      expect((await page.request.post("/api/assistant/qa")).status()).toBe(401);
+      expect((await page.request.post("/api/assistant/chat")).status()).toBe(401);
 
     await login("A");
     for (const path of [receipt, studio, "/cart"]) {

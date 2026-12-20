@@ -33,7 +33,6 @@
   .browse nav a { padding: 10px 12px; }
   .browse-price { gap: 4px; }
 }
-.dir-g .citation-link { text-decoration: underline; text-underline-offset: 3px; }
 .browse-ask { display: grid; gap: 8px; }
 .browse-signin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .browse-login { background: var(--g-surface); color: var(--g-ink); }
@@ -63,14 +62,3 @@
   font-size: 12px; font-weight: 700;
 }
 .browse-stock[data-unknown] { color: var(--g-muted); background: var(--g-raised); }
-
-.dir-g .browse-question-link { display: inline-flex; margin-bottom: 14px; color: var(--g-on-accent); }
-#catalogue-question { scroll-margin-top: 18px; }
-
-.catalogue-question-category a { text-decoration: underline; text-underline-offset: 3px; }
-
-.dir-g-answer [data-slot=collapsible] { border-top: 1px solid var(--g-rule); padding-top: 9px; }
-.dir-g-records [data-slot=collapsible] { margin-top: 10px; }
-.dir-g-evidence [data-slot=collapsible-trigger] { color: var(--g-accent); font-size: 13px; font-weight: 730; min-height: 24px; }
-.dir-g-evidence [data-slot=collapsible-trigger]::before { content: "▸" / ""; margin-right: 5px; }
-.dir-g-evidence [data-slot=collapsible-trigger][aria-expanded=true]::before { content: "▾" / ""; }

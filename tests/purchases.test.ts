@@ -1,9 +1,31 @@
 import { afterAll, expect, test } from "vitest";
 import { carts, client, products, inventory, orders } from "../lib/db.ts";
-import { cartFor, cartStock, linesByShop, requote, recentOrders, receiptFor } from "../lib/purchases.ts";
+import { addLine, cartFor, cartStock, linesByShop, requote, recentOrders, receiptFor } from "../lib/purchases.ts";
 import { totalPrice } from "../lib/match.ts";
 
 afterAll(() => client.close());
+
+test("addLine preserves the cart, checks stock and changes revision", async () => {
+  const buyer = crypto.randomUUID(), sku = crypto.randomUUID();
+  try {
+    await products.insertOne({ _id: sku, name: "Lamp", category: "lamp", seller: "S1", attributes: { shade: "cone", finish: "oak" }, description: "Test", images: ["/item-0.webp"], variants: [{ sku, price: 5000 }] });
+    await inventory.insertOne({ _id: sku, available: 2, held: 0 });
+    expect(await addLine(buyer, sku)).toBe(true);
+    const first = (await carts.findOne({ _id: buyer }))!;
+    expect(first.lines).toMatchObject([{ sku, qty: 1, price: 5000 }]);
+    expect(await addLine(buyer, sku)).toBe(true);
+    const second = (await carts.findOne({ _id: buyer }))!;
+    expect(second.revision).not.toBe(first.revision);
+    expect(second.lines).toMatchObject([{ sku, qty: 2 }]);
+    expect(await addLine(buyer, sku)).toBe(false);
+    expect(await addLine(buyer, "missing")).toBe(false);
+    expect(await carts.findOne({ _id: buyer })).toEqual(second);
+  } finally {
+    await carts.deleteOne({ _id: buyer });
+    await inventory.deleteOne({ _id: sku });
+    await products.deleteOne({ _id: sku });
+  }
+});
 
 test("legacy demo thumbnails resolve to portraits without rewriting cart or receipt data", async () => {
   const buyer = crypto.randomUUID();
