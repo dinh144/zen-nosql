@@ -11,9 +11,9 @@
 @source "../components/animate-ui";
 @source "../components/commercn";
 @source "../components/dashboardblocks/{animated-number,block-state,change-amount,kpi}.tsx";
-@source "../components/ui/{accordion,alert,badge,button,card,chart,checkbox,collapsible,dialog,empty,field,input,input-group,label,native-select,pagination,scroll-area,separator,sheet,sidebar,skeleton,slider,spinner,table,textarea,toast,tooltip}.tsx";
+@source "../components/ui";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @media (prefers-reduced-motion: no-preference) {
   .offer-grid > :first-child > img { view-transition-name: zen-product; }

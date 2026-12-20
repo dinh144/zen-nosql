@@ -3,6 +3,10 @@
 The shadcn CLI copied these sources into the repository on **14 Dec 2026**. The
 URLs below identify the registries configured for that import.
 
+On 21 Dec 2026 the shadcn CLI added the remaining Base Nova components,
+`hooks/use-highlighted-code.ts` and `lib/highlighter.tsx` from shadcn/ui
+under the same MIT terms. Existing customized components were retained.
+
 | Registry | Source URL | Copied paths |
 | --- | --- | --- |
 | shadcn/ui (Base UI, Nova) | https://ui.shadcn.com/ | `components/ui/`, shared shadcn setup |
