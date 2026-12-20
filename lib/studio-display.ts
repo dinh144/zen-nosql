@@ -33,7 +33,7 @@ export function chipLayout(boxes: number[][], width: number, height: number) {
   if (!fitsCompact) gap = 0;
   const chipWidth = compact ? (fitsCompact ? 44 : Math.min(44, width / boxes.length)) : 128;
   const chipHeight = compact ? Math.min(44, height) : 44;
-  const columns = Math.max(1, Math.floor((width + gap) / (chipWidth + gap)));
+  const columns = fitsCompact || !compact ? Math.max(1, Math.floor((width + gap) / (chipWidth + gap))) : boxes.length;
   const rows = Math.max(1, Math.floor((height + gap) / (chipHeight + gap)));
   const used = new Set<number>();
   return boxes.map(box => {
