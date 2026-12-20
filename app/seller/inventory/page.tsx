@@ -11,6 +11,7 @@ import { sellerInventory } from "../../../lib/reports";
 import { labels } from "../../../lib/model";
 import { Shop, shopContext, type Params } from "../shop";
 import { Edit } from "./edit";
+import "./inventory.css";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   return pageTitle(await searchParams, "Kho hàng", "Inventory");
@@ -28,10 +29,12 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
   const pathname = "/seller/inventory";
   return (
     <Shop context={context} name={data?.name} section="inventory" params={params}>
-      <p className="shop-stock-guide">{t("Có thể bán là lượng hàng còn lại ngoài các đơn đang giữ.",
-        "Available stock is what customers can buy outside existing reservations.")}</p>
-      <div className="shop-bar">
-        <strong>{data && <>{data.count.toLocaleString(lang === "en" ? "en-GB" : "vi-VN")} {t("sản phẩm", data.count === 1 ? "product" : "products")}</>}</strong>
+      <div className="shop-bar stock-bar">
+        <div>
+          {data && <strong>{data.count.toLocaleString(lang === "en" ? "en-GB" : "vi-VN")} {t("sản phẩm", data.count === 1 ? "product" : "products")}</strong>}
+          <p className="shop-stock-guide">{t("Số lượng có thể bán không tính hàng đang giữ cho khách.",
+            "Available stock excludes items reserved for customers.")}</p>
+        </div>
         <ValidatedForm kind="inventory" lang={lang} className="shop-search" role="search" action={pathname}>
           <input name="lang" type="hidden" value={lang} />
           <input name="theme" type="hidden" value={query.theme} />
@@ -40,7 +43,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
         </ValidatedForm>
       </div>
       <h2 className="sr-only">{t("Danh sách sản phẩm", "Product list")}</h2>
-      <div className="shop-list">
+      <div className="shop-list stock-list">
         {!data?.rows.length && <section className="shop-row">
           <h2>{invalid ? t("Mã sản phẩm không hợp lệ.", "Invalid SKU.") : t("Không tìm thấy sản phẩm.", "No products found.")}</h2>
           {sku && <Link className="shop-link" href={{ pathname, query }}>{t("Xóa bộ lọc", "Clear filter")}</Link>}
@@ -61,7 +64,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
               <div className="shop-row" key={sku}>
                 <strong>{sku}<small>{money(price)}</small></strong>
                 {stock ? <>
-                  <span>{t("Đang giữ", "Reserved")} · {stock.held.toLocaleString(lang === "en" ? "en-GB" : "vi-VN")}</span>
+                  <span className="stock-held">{t("Đang giữ", "Reserved")} · {stock.held.toLocaleString(lang === "en" ? "en-GB" : "vi-VN")}</span>
                   <Edit stock={stock} english={lang === "en"} />
                 </> : <p>{t("Chưa có dữ liệu kho.", "Stock data unavailable.")}</p>}
               </div>

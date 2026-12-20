@@ -83,6 +83,13 @@ test("an empty inventory page links back to the first page", async ({ page }) =>
 test("shop owner can find a SKU and change only its available count", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await visit(page, "/seller/inventory?theme=dark");
+  const product = page.locator(".shop-trigger").first();
+  await expect(product).toBeInViewport();
+  await product.press("Enter");
+  await expect(page.getByRole("spinbutton")).toHaveCount(0);
+  await product.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("spinbutton")).toBeFocused();
   const toggle = page.getByRole("button", { name: "Bật/tắt thanh điều hướng" });
   await expect(toggle).toHaveAttribute("aria-haspopup", "dialog");
   await toggle.focus();
