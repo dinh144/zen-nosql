@@ -3,6 +3,79 @@ import { AxeBuilder } from "@axe-core/playwright";
 
 test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
 
+test("waits for a delayed destination image before the named snapshot", async ({ page }) => {
+  await page.goto("/catalogue?lang=en&theme=light");
+  const imageUrl = await page.locator(".browse-card img").first().evaluate((image: HTMLImageElement) => image.currentSrc);
+  let delayed = false;
+  await page.route(imageUrl, async (route) => {
+    delayed = true;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((...args: Parameters<Document["startViewTransition"]>) => {
+      const transition = start(...args);
+      void transition.ready.then(() => {
+        const image = document.querySelector<HTMLImageElement>(".offer-grid > :first-child > img");
+        document.documentElement.dataset.snapshot = JSON.stringify({
+          loaded: !!image?.complete && image.naturalWidth > 0,
+          animation: getComputedStyle(document.documentElement, "::view-transition-new(zen-product)").animationName,
+        });
+      });
+      return transition;
+    }) as Document["startViewTransition"];
+  });
+  await page.locator(".browse-card").first().click();
+  await expect.poll(() => delayed).toBe(true);
+  await expect.poll(() => page.locator("html").getAttribute("data-snapshot")).not.toBe(null);
+  const snapshot = JSON.parse((await page.locator("html").getAttribute("data-snapshot"))!);
+  expect(snapshot.loaded).toBe(true);
+  expect(snapshot.animation).not.toBe("none");
+});
+
+test("failed destination decode skips the transition without blocking navigation", async ({ page }) => {
+  await page.goto("/catalogue?lang=en&theme=light");
+  await page.evaluate(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = function () {
+      return this.closest(".offer-grid") ? Promise.reject(new Error("decode failed")) : decode.call(this);
+    };
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((...args: Parameters<Document["startViewTransition"]>) => {
+      const transition = start(...args);
+      void transition.finished.then(() => { document.documentElement.dataset.finished = "true"; });
+      void transition.ready.catch(() => { document.documentElement.dataset.skipped = "true"; });
+      return transition;
+    }) as Document["startViewTransition"];
+  });
+  await page.locator(".browse-card").first().click();
+  await expect(page).toHaveURL(/\/products\//);
+  await expect(page.locator(".offer-grid article").first()).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-skipped", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-finished", "true");
+});
+
+test("a stalled destination decode times out and keeps navigation", async ({ page }) => {
+  await page.goto("/catalogue?lang=en&theme=light");
+  await page.evaluate(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = function () {
+      return this.closest(".offer-grid") ? new Promise(() => {}) : decode.call(this);
+    };
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((...args: Parameters<Document["startViewTransition"]>) => {
+      const transition = start(...args);
+      void transition.ready.catch(() => { document.documentElement.dataset.skipped = "true"; });
+      return transition;
+    }) as Document["startViewTransition"];
+  });
+  await page.locator(".browse-card").first().click();
+  await expect(page).toHaveURL(/\/products\//);
+  await expect(page.locator("html")).toHaveAttribute("data-skipped", "true", { timeout: 5000 });
+  await expect(page.locator(".offer-grid article").first()).toBeVisible();
+});
+
 for (const [lang, theme] of [["en", "light"], ["vi", "dark"]]) {
   test(`product navigation preserves ${lang} and ${theme}`, async ({ page }) => {
     await page.goto(`/catalogue?lang=${lang}&theme=${theme}`);

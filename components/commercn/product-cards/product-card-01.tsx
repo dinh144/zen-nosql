@@ -22,18 +22,23 @@ export function ProductCardOne({ productData, href, stock }: ProductCardOneProps
         if (!image) return;
         image.style.viewTransitionName = "zen-product";
         const transition = document.startViewTransition(() => new Promise<void>((resolve) => {
+          let settled = false;
+          const finish = (ready: boolean) => {
+            if (settled) return;
+            settled = true;
+            observer.disconnect();
+            clearTimeout(timeout);
+            if (!ready) transition.skipTransition();
+            resolve();
+          };
           const observer = new MutationObserver(() => {
-            if (document.querySelector(".offer-grid > :first-child > img")) {
-              observer.disconnect();
-              clearTimeout(timeout);
-              resolve();
-            }
+            const destination = document.querySelector<HTMLImageElement>(".offer-grid > :first-child > img");
+            if (!destination) return;
+            observer.disconnect();
+            void destination.decode().then(() => finish(true), () => finish(false));
           });
           observer.observe(document.body, { childList: true, subtree: true });
-          const timeout = window.setTimeout(() => {
-            observer.disconnect();
-            resolve();
-          }, 500);
+          const timeout = window.setTimeout(() => finish(false), 3000);
         }));
         void transition.finished.then(
           () => { image.style.viewTransitionName = ""; },
