@@ -6,6 +6,10 @@
 .purchase-cart-grid .purchase-stock { padding-top: 16px; border-top: 1px solid var(--g-rule); }
 .purchase-cart-grid .purchase-edit[value=update] { background: var(--g-accent); color: var(--g-on-accent); }
 @media (max-width: 820px) {
+  .purchases[data-cart-footer=true] { height: auto; }
+  .purchases[data-cart-footer=true] .purchase-wrap { overflow: visible; }
+  .purchases .purchase-reserve { position: sticky; bottom: 0; z-index: 1; }
+  .purchases .purchase-cart-grid .purchase-stock :is(input, button) { scroll-margin-bottom: calc(86px + env(safe-area-inset-bottom)); }
   .purchases .purchase-cart-grid { grid-template-areas: "lines" "summary"; }
 }
 @media (max-width: 550px) {
