@@ -23,6 +23,7 @@ async function expectComparison(page: Page, en: boolean) {
   await expect(results).toContainText(en ? "may match the category alone" : "có thể chỉ khớp loại sản phẩm");
   if (process.env.ZEN_AUTOEMBED !== "1") {
     await expect(results).toContainText(en ? "Voyage unavailable" : "Voyage không khả dụng");
+    await expect(rankings.getByText(en ? "This run: Voyage did not run." : "Lần chạy này: Không chạy tìm kiếm bằng Voyage.")).toHaveCount(2);
     await expect(page.locator(".market-proof")).toContainText(en ? "Semantic index · not configured" : "Chỉ mục ngữ nghĩa · chưa cấu hình");
     await expect(rankings).not.toContainText(en ? "Raw semantic score" : "Điểm gốc ngữ nghĩa");
   }

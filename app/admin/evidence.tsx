@@ -74,7 +74,7 @@ export default function Evidence({ en }: { en: boolean }) {
           <div>
             <h3>{t("Tìm sản phẩm", "Product search")} · {result.sku}</h3>
             {indexStatus(result.index)}
-            {result.index === "ready" && <p>{semanticLabel(result.semantic)}</p>}
+            <p><strong>{t("Lần kiểm tra này", "This check")}:</strong> {semanticLabel(result.semantic)}</p>
             {result.retrieval ? <>
               <p>{t("Mã nguồn", "Source SKU")} · {result.sourceSku}</p>
               <p>{t("Mã đứng đầu", "Winning SKU")} · {result.retrieval.winningSku}</p>
@@ -178,8 +178,8 @@ export default function Evidence({ en }: { en: boolean }) {
         {comparison === null && <p>{fallback}</p>}
         {comparison && !searching && <>
           <p><strong>“{en ? comparison.query : `${comparison.label} · ${labels[comparison.category][0]}`}”</strong> · {localTime(comparison.observedAt, en)}</p>
-          {noMatch ? <p className="market-caution">{t("Không tìm thấy sản phẩm nào khớp với từ bạn nhập trong loại đã chọn. Hãy thử từ khác.",
-            "No products matched your terms in this category. Try different words.")}</p> : <>
+          {noMatch ? <><p>{semanticLabel("not-run")}</p><p className="market-caution">{t("Không tìm thấy sản phẩm nào khớp với từ bạn nhập trong loại đã chọn. Hãy thử từ khác.",
+            "No products matched your terms in this category. Try different words.")}</p></> : <>
           {indexStatus(comparison.index)}
           {!!(comparison.keywords?.length || comparison.hybrid?.length || comparison.scoreFusion?.length) &&
             <p className="market-caution">{t("Kết quả có thể chỉ khớp loại sản phẩm. Thứ hạng không xác nhận các đặc điểm bạn nhập.",
@@ -195,7 +195,7 @@ export default function Evidence({ en }: { en: boolean }) {
                 <h4>{method === "keywords" ? t("Chỉ từ khóa", "Keyword only") : method === "hybrid" ? "$rankFusion" : "$scoreFusion"}</h4>
                 {method !== "keywords" && <>
                   {hits?.length ? <p>{weights(semantic)}</p> : null}
-                  {comparison.index === "ready" && <p>{semanticLabel(semantic)}</p>}
+                  <p><strong>{t("Lần chạy này", "This run")}:</strong> {semanticLabel(semantic)}</p>
                 </>}
                 {!hits ? <p>{method === "keywords" ? fallback : t("Chưa tạo được véc-tơ hoặc chưa chạy được tìm kiếm kết hợp.",
                   "Could not create the vector or combine the search results.")}</p>
