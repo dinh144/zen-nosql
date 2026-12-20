@@ -14,9 +14,9 @@ Nếu một đơn có nhiều mặt hàng, làm sao tính doanh thu theo ngày v
 
 **Phạm vi thực nghiệm**
 
-Nhóm dùng dữ liệu sản phẩm tổng hợp. Các ví dụ JSON và pipeline được rút gọn để dễ đối chiếu. Ảnh giao diện ở Chương 3 chụp trên bản triển khai AWS đêm 20 rạng sáng 21/12/2026. Hỏi zen và tìm bằng ảnh gọi dịch vụ mô hình trực tuyến. Nhóm chỉ đối chiếu số tiền trên Stripe thử nghiệm, không nhập thẻ. Q1 ở mục 3.14 là phép đo cục bộ độc lập, không phải số liệu vận hành của AWS.
+Nhóm dùng dữ liệu sản phẩm tổng hợp, ví dụ JSON và pipeline rút gọn. Ảnh giao diện Chương 3 chụp trên máy cục bộ ngày 21/12/2026. Phần diễn tập dùng nhãn, câu trả lời và véc-tơ mẫu; giá, tồn và đơn giữ lấy từ MongoDB thử nghiệm. Q1 là phép đo cục bộ riêng, không phải số liệu AWS.
 
-Địa chỉ trình diễn: {{ZEN_DEPLOY_URL}}. Nhóm kiểm tra lại các luồng chính trên bản triển khai W3b ngày 20/12/2026.
+Địa chỉ trình diễn: {{ZEN_DEPLOY_URL}}. Nhóm đã kiểm tra riêng các luồng chính trên AWS ngày 20/12/2026, dừng ở số tiền trên Stripe thử nghiệm.
 
 ---
 
@@ -376,7 +376,7 @@ Studio đặt ảnh, điểm đánh dấu và dải sản phẩm cùng khung. Đ
 
 Hỏi zen dùng Claude Sonnet 5.5 với năm công cụ: search_products, filter_products, cheapest_products, product_details và show_products. Máy chủ kiểm tra tham số và dựng truy vấn MongoDB, không nhận pipeline tùy ý. Để tìm chuột rẻ nhất, máy chủ nối inventory và xếp các biến thể còn hàng theo giá.
 
-Giao diện nhận tiến trình và câu trả lời theo luồng. Thẻ nguồn chỉ dùng SKU do công cụ trả về trong lượt hỏi. Khi hỏi về chuột và đèn, bản W3b giữ cả hai liên kết G1444 và G1890 từ hai đợt kết quả.
+Hỏi zen hiện các bước tra cứu và liên kết tới từng SKU đã kiểm tra. Công cụ trả cả mã biến thể cùng mẫu, có thể lọc hết hàng và kiểm tra tổng giá hai món. Khi chưa có đủ căn cứ, cần đối chiếu thẻ với trang sản phẩm.
 
 ![Hình 3.4. Hỏi zen trả lời về chuột máy tính kèm thẻ nguồn](img/chat.png){width=3.5cm}
 
@@ -430,7 +430,7 @@ Qua bài toán mua một bộ phụ kiện, nhóm nhận thấy ranh giới tài
 
 Kiểm thử với hai người cùng đặt món cuối cho thấy chỉ một người giữ được hàng. Thử nghiệm theo ngày cũng chỉ ra vì sao không thể tách dòng trước khi tính tổng đơn. Đây là hai trường hợp mà một giao diện hiển thị đúng ở lần dùng đầu tiên chưa đủ để kết luận dữ liệu đúng.
 
-**Giới hạn.** Dữ liệu tổng hợp không chứng minh độ liên quan của tìm kiếm hay tốc độ trên AWS. Trên bản W3b, tám lần quét ô hỏi trống ở hai ngôn ngữ và hai giao diện sáng, tối, cùng hai lần quét sau khi hoàn tác trong Studio đều không báo lỗi trợ năng. Kết quả chỉ áp dụng cho các trạng thái đã kiểm tra.
+**Giới hạn.** Dữ liệu tổng hợp không chứng minh độ liên quan của tìm kiếm hay tốc độ trên AWS. Hạng cao không xác nhận mọi thuộc tính. Khi không khớp từ khóa trong loại đã chọn, trang quản trị báo không tìm thấy thay vì gợi ý chỉ theo loại.
 
 **Hướng phát triển.** Bổ sung bộ chọn chế độ tìm kiếm cho khách chưa đăng nhập, tạo sản phẩm mới kèm ảnh cho người bán và chỉnh giỏ bằng câu lệnh tự do ngay trên trang giỏ. Nhóm cũng muốn đánh giá độ liên quan trên truy vấn tiếng Việt do người dùng viết và đo riêng thời gian tạo véc-tơ với thời gian truy xuất.
 
@@ -438,9 +438,9 @@ Kiểm thử với hai người cùng đặt món cuối cho thấy chỉ một 
 
 MongoDB Manual: Data Modeling, Multikey Indexes, Transactions, TTL Indexes, Change Streams, $facet, $densify, $fill và $setWindowFields. MongoDB Search: $search, $vectorSearch, $rankFusion và $scoreFusion.
 
-Mã nguồn zen, bản 0b68979: lib/search.ts, lib/embed.ts, lib/image-search.ts, lib/assistant/tools.ts, lib/seller-orders.ts, lib/checkout.ts, lib/reports.ts và lib/order-feed.ts. Kết quả Q1: docs/quantization-bench.json; mã đo: scripts/quantization-bench.ts.
+Mã nguồn zen, bản f512c9f: lib/search.ts, lib/embed.ts, lib/image-search.ts, lib/assistant/tools.ts, lib/seller-orders.ts, lib/checkout.ts, lib/reports.ts và lib/order-feed.ts. Kết quả Q1: docs/quantization-bench.json; mã đo: scripts/quantization-bench.ts.
 
-Kiểm tra trực tuyến ngày 20/12/2026: cả ba vai đăng nhập được; ảnh mẫu trả đèn G0 đầu tiên, giỏ một chuột G1444 khớp số tiền 120.000 ₫ trên Stripe thử. Nhóm dừng trước khi nhập thẻ. Bản sửa hai lỗi trợ năng (0b68979) đạt kiểm tra cục bộ: 275/275 kiểm thử đơn vị ở cả hai lần chạy; trình duyệt đạt 91 ca, bỏ qua 6 ca có điều kiện, không có ca thất bại.
+Kiểm tra trực tuyến ngày 20/12/2026: cả ba vai đăng nhập được; ảnh mẫu trả đèn G0 đầu tiên, giỏ một chuột G1444 khớp số tiền 120.000 ₫ trên Stripe thử. Nhóm không nhập thẻ. Ngày 21/12, kiểm thử cục bộ đạt 298 ca đơn vị và 98 ca trình duyệt; bỏ qua 6 ca có điều kiện, không có ca thất bại.
 
 ---
 

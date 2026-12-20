@@ -2,7 +2,7 @@
 
 **13:00, thứ Hai 21/12/2026 · Phòng A104 · 126CPQH02**
 
-**Đề tài:** Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js). Thứ tự phụ trách theo phụ lục `docs/report/bao-cao.md:424`. Mã nguồn đối chiếu: `310a5eb`. Trả lời phần đầu trước; phần in nghiêng là mốc mở mã khi thầy hỏi sâu.
+**Đề tài:** Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js). Thứ tự phụ trách theo phụ lục `docs/report/bao-cao.md:451`. Mã nguồn đối chiếu: `f512c9f`. Trả lời phần đầu trước; phần in nghiêng là mốc mở mã khi thầy hỏi sâu.
 
 ## Định · Studio
 
@@ -23,6 +23,8 @@
 **`$rankFusion` khác `$scoreFusion`? Có chạy ngữ nghĩa trên site không?** Một bên gộp vị trí xếp hạng, bên kia gộp điểm sau chuẩn hóa; **Điểm gốc** là điểm từng nhánh, không phải điểm hợp nhất. Nếu không tạo được véc-tơ, có đường từ khóa; vẫn cần mongot. W3b trực tuyến chỉ có số liệu từ khóa và Vertex. Chỉ mục `semantic` chưa sẵn sàng do giới hạn lượt gọi. Trong thử nghiệm cục bộ dùng Voyage thật, autoEmbed với một tiến trình ghi đã trả đúng ba đèn, không lẫn ghế. Không suy ra điểm Voyage từ hạng của Gemini. *`lib/search.ts:19`, `lib/search.ts:44`, `lib/evidence.ts:66`, `app/admin/evidence.tsx:139`.*
 
 **Chat biết chuột rẻ nhất thế nào? Có bịa giá không?** `cheapest_products` tra danh mục, nối tồn, lọc SKU còn bán rồi sắp theo giá, không chọn “rẻ nhất” từ một danh sách xếp hạng ngắn. `show_products` lấy thẻ SKU đã tra. Giá/tồn trên thẻ đến từ DB; văn bản mô hình vẫn cần đối chiếu, nhất là khi thiếu trích dẫn. SSE gửi tiến trình rồi câu trả lời; nhanh/chậm tùy lần, không cam kết chạy mượt từng chữ. *`lib/assistant/tools.ts:30`, `lib/assistant/tools.ts:99`, `lib/assistant/agent.ts:22`, `app/api/assistant/chat/route.ts`.*
+
+**Nếu thầy hỏi về biến thể hoặc giới hạn giá?** Tra đúng mã trước, rồi kiểm tra các mã cùng mẫu để biết tồn và giá từng biến thể. “Rẻ hơn” phải thấp hơn giá tham chiếu, không tính bằng giá. Với hai loại sản phẩm, so tổng giá hai món còn hàng với ngân sách. Không lấy kết quả cùng loại để khẳng định màu, chất liệu hay kết nối chưa được xác nhận. *`lib/assistant/tools.ts:145`.*
 
 **Bảng 3.3 có chứng minh tìm lai tốt hơn không?** Không. Một truy vấn “orange dome”, 10 lượt mỗi cách sau khởi động, trung vị 13,14 ms từ khóa và 25,23 ms tìm lai. Dùng lại vector tổng hợp P1060 của cấu hình cũ, không đo tạo vector, không chấm độ đúng. Đây là phép đo khác với Q1 và khác so sánh trực tiếp trên site. *`docs/report/bao-cao.md:250`.*
 
@@ -61,7 +63,7 @@ Theo phụ lục, điền câu hỏi và câu trả lời ngắn theo ba mục s
 **Video có chạy thật không?** Nhóm quay các thao tác trên AWS đêm 20 rạng sáng 21/12/2026. Hỏi zen gọi Sonnet 5.5, tìm bằng ảnh dùng `gemini-embedding-2`, còn hai cột kết hợp hiển thị kết quả từ khóa và véc-tơ. Sản phẩm là dữ liệu mẫu. Phần giải thích truy vấn MongoDB từ 3:00 đến 4:06 và số đo Q1 là bằng chứng cục bộ. Màn hình Stripe chỉ trích vùng số tiền thử nghiệm, không có thanh toán.
 
 - **Trực tuyến W3b, 20/12/2026:** câu trả lời theo luồng giữ cả hai nguồn `G1444` và `G1890` từ hai đợt kết quả; tìm bằng ảnh có lọc đèn trả `G0` đầu tiên. Giỏ một `G1444` khớp 120.000 ₫ tại Stripe; dừng trước nhập thẻ, chưa xác nhận thanh toán hay webhook. Bảng Q1 có trên site nhưng là số đo cục bộ.
-- **Trợ năng:** sau bản sửa `0b68979`, cả tám lần quét ô hỏi trống trước và sau trả lời (Việt/Anh, sáng/tối) đều không báo lỗi. Hai lần quét Studio sau Hoàn tác ở 32 và 800 mili giây cũng không báo lỗi. Đó là kết quả kiểm tra trực tuyến ở các trạng thái cụ thể, không phải chứng nhận cho toàn bộ site.
+- **Trợ năng:** khi diễn tập cục bộ, nhóm kiểm tra màn hình 390 và 1440 điểm ảnh, hai giao diện sáng và tối. Bảng số liệu theo ngày nhận tiêu điểm bàn phím để cuộn ngang. Phím Esc đóng Hỏi zen và trả tiêu điểm về nút mở. Đây không phải chứng nhận cho toàn bộ trang.
 - **Cục bộ:** `pnpm demo:local` mở bản dự phòng ở `http://127.0.0.1:4420/`, dùng dữ liệu mẫu `goc_e2e` và mongot trên laptop. Có thể kiểm tra `$rankFusion` bằng véc-tơ đã lưu. Hỏi zen trực tuyến, tìm bằng ảnh mới, Voyage và Stripe không nằm trong phần diễn tập này. Không dùng kết quả giả lập hay số đo Q1 để suy ra độ chính xác của mô hình, tốc độ AWS hoặc thanh toán thật.
 - **Phạm vi đã giao:** khách duyệt danh mục/xem chi tiết/so sánh; ảnh danh mục và chat cần người mua. Người bán xem đơn và sửa tồn của mình, không tạo listing. Lệnh tự do là trong Studio, không phải trong giỏ.
 - **Kịch bản thao tác:** `docs/demo-5min.vi.md` hoặc `docs/demo-10min.vi.md`. Khi chạy Stripe test, chỉ chủ demo tự nhập thẻ test; chuyển hướng thành công không đồng nghĩa đã trả tiền.
