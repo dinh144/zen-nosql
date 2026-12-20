@@ -1,240 +1,438 @@
+# Lời mở đầu
+
+Một ảnh bàn làm việc có thể gợi ý một chiếc đèn hợp màu. Nhưng nếu đèn đã hết hàng, hoặc mua thêm đèn khiến cả bộ vượt ngân sách thì gợi ý đó chưa đủ để đặt hàng. Vì vậy, nhóm em chia bài toán thành hai phần: nhận dạng đồ vật trong ảnh và tìm những sản phẩm thực sự có thể mua cùng nhau.
+
+Trong đề tài **Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)**, nhóm em xây dựng ứng dụng zen. Người mua có thể sửa nhãn, ghim món muốn giữ và thay đổi ngân sách trước khi đặt. Người bán theo dõi kho và đơn của cửa hàng. Quản trị viên xem doanh thu theo ngày và chi phí sử dụng AI.
+
+**Ba câu hỏi của nhóm**
+
+Thông tin nào nên lưu ngay trong sản phẩm, thông tin nào phải tách riêng để hai người mua có thể đặt hàng cùng lúc?
+
+Khi cửa hàng có nhiều đơn, MongoDB phải đọc bao nhiêu tài liệu để hiển thị một trang? Nếu hai đơn trùng thời điểm thì có bỏ sót đơn nào không?
+
+Nếu một đơn có nhiều mặt hàng, làm sao tính doanh thu theo ngày và theo cửa hàng mà không cộng một đơn nhiều lần?
+
+**Phạm vi thực nghiệm**
+
+Nhóm dùng dữ liệu tổng hợp. Các ví dụ JSON được rút gọn để dễ đối chiếu. Phép đo trên dữ liệu khởi tạo và các kiểm thử có dữ liệu riêng được ghi tách biệt. Ảnh minh họa dùng dịch vụ AI và thanh toán giả lập, không có giao dịch thật.
+
+Địa chỉ trình diễn: {{ZEN_DEPLOY_URL}}
+
 ---
-lang: vi-VN
-toc-title: MỤC LỤC
----
-
-# LỜI MỞ ĐẦU {.unnumbered}
-
-Đề tài **Xây dựng ứng dụng AI tái tạo góc làm việc từ ảnh theo ngân sách và đặt mua sản phẩm (MongoDB, Next.js)** giải quyết bài toán chọn một bộ phụ kiện theo ảnh, sở thích và ngân sách. Người mua tải ảnh bàn làm việc, kiểm tra nhãn gợi ý, ghim món muốn giữ, xem giá và đặt giữ hàng. Người bán xem danh mục và các dòng hàng của mình. Quản trị viên xem số đơn, doanh thu và chi phí AI.
-
-Báo cáo trình bày cách tổ chức dữ liệu theo document, kiểm tra tính đúng của dữ liệu, tìm kiếm lai và bảo vệ tồn kho khi nhiều người mua cùng lúc. Dữ liệu kiểm thử là dữ liệu tổng hợp. Luồng thanh toán sử dụng Stripe test mode.
-
-\newpage
-
-# MỤC LỤC {.unnumbered}
-
-```{=openxml}
-<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Cập nhật mục lục trong Word.</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>
-```
-
-# DANH MỤC BẢNG VÀ HÌNH {.unnumbered}
-
-- Bảng 2.1. Collections trong cơ sở dữ liệu `goc`
-- Bảng 2.2. Đối chiếu truy vấn SQL và MongoDB
-- Bảng 3.1. Điểm đánh giá bảy phương án giao diện
-- Bảng 3.2. Kết quả so sánh bốn phương pháp tìm kiếm
-- Hình 2.1–2.4. Use case theo tác nhân
-- Hình 2.5–2.7. Activity diagram các luồng chính
-- Hình 3.1–3.10. Giao diện theo tác nhân
 
 # Chương 1. Cơ sở lý thuyết
 
-## 1.1. NoSQL và mô hình document
+**Tài liệu BSON và ranh giới cập nhật**
 
-NoSQL gồm các nhóm như key-value, document, wide-column và graph. SQL mô hình hóa quan hệ bằng bảng, khóa ngoại và JOIN. MongoDB thuộc nhóm document, lưu BSON trong collection và hỗ trợ lựa chọn giữa nhúng và tham chiếu theo truy vấn. Với zen, một sản phẩm có thể chứa các biến thể và thuộc tính riêng theo danh mục. Người đọc trang sản phẩm lấy được dữ liệu liên quan trong một document. Các thực thể có vòng đời độc lập như người bán và tồn kho được tham chiếu bằng ID hoặc SKU.
+MongoDB tổ chức dữ liệu thành các tập hợp (collection). Mỗi tài liệu (document) có khóa _id. Khác với chuỗi JSON dùng để minh họa, BSON phân biệt kiểu ngày với chuỗi và có nhiều kiểu số. Trong zen, ngày tạo đơn là Date, còn số lượng tồn là số nguyên không âm.
 
-## 1.2. Replica set, transaction và chỉ mục
+Ghi trên một tài liệu có tính nguyên tử. Vì thế, nhóm đặt số còn bán được và số đang giữ của một mã hàng (SKU) cạnh nhau để thay đổi cả hai trong một phép ghi. Khi một đơn có nhiều SKU, tính nguyên tử của từng lần ghi chưa đủ: phải dùng giao dịch để mọi dòng cùng thành công hoặc cùng bị hủy.
 
-Replica set cung cấp nền tảng cho multi-document transaction. zen cần transaction khi chuyển lượng hàng từ `available` sang `held` và ghi đơn. Đây là thao tác cần nhất quán giữa nhiều document. Chỉ mục multikey hỗ trợ truy vấn mảng. Partial index chỉ lập chỉ mục các đơn đang giữ hàng để giới hạn số document mà tiến trình hết hạn phải xét.
+**Chỉ mục và chi phí đọc**
 
-MongoDB Search dùng chỉ mục văn bản cho từ khóa. Vector Search dùng embedding để tìm mô tả gần nhau về nghĩa. Reciprocal rank fusion kết hợp thứ hạng của hai nhánh. Score fusion chuẩn hóa điểm trước khi kết hợp. Chỉ mục tìm kiếm cập nhật bất đồng bộ, vì vậy giá và tồn kho được đối chiếu với dữ liệu nguồn.
+Chỉ mục ghép lưu các khóa theo thứ tự xác định. Với câu hỏi “đơn mới nhất của cửa hàng nào?”, nhóm đặt mã cửa hàng trước thời gian. Nếu trường được lập chỉ mục nằm trong một mảng, một tài liệu có thể sinh nhiều khóa. Vì thế số khóa đã xét không nhất thiết bằng số tài liệu đã đọc.
 
-## 1.3. Công nghệ sử dụng
+| Thuật ngữ | Cách đọc trong kết quả explain |
+|-------|-----------|
+| COLLSCAN | Quét tài liệu trong collection. |
+| IXSCAN | Duyệt khóa của chỉ mục. Có thể cần đọc thêm tài liệu gốc. |
+| nReturned | Số kết quả trả về. |
+| totalDocsExamined | Số lượt kiểm tra tài liệu, không phải thời gian chạy. |
 
-Next.js 16.5.1 chạy trên Node.js 26.15.0, kết nối MongoDB qua Node.js Driver. Claude Haiku 5.5 phân tích ảnh và phục vụ trợ lý. Vertex AI `gemini-embedding-001` tạo vector 256 chiều. Sharp chuẩn hóa ảnh. Stripe Checkout xử lý thanh toán thẻ thử nghiệm.
+**Tổng hợp và tìm kiếm**
+
+Một pipeline chuyển kết quả của bước trước cho bước sau. Chẳng hạn, lọc đơn theo ngày rồi mới nhóm theo cửa hàng giúp giảm đầu vào của phép nhóm. Tìm kiếm lại quan tâm đến thứ hạng: một sản phẩm có thể gần với mô tả về nghĩa mà không trùng từ. Nhóm thử cả hai cách trên cùng bộ câu hỏi.
+
+---
 
 # Chương 2. Phân tích thiết kế hệ thống (dùng NoSQL)
 
-## 2.1. Yêu cầu và luồng xử lý
+**2.1. Tác nhân và ca sử dụng**
 
-Người mua tải ảnh, sửa nhãn, xem bộ đề xuất và chọn ngân sách. Ứng dụng tra danh mục, đọc tồn kho và tìm tổ hợp phù hợp với các món đã ghim. Người mua có thể xác nhận một đề xuất chỉnh bộ hoặc hoàn tác. Hệ thống kiểm tra lại giá và tồn kho khi tạo giỏ và khi giữ hàng. Máy chủ xác định vai trò theo phiên đăng nhập. Báo cáo người bán chỉ trả các dòng thuộc người bán đó.
+Nhóm chọn các thao tác tiêu biểu để phân biệt việc xem dữ liệu mẫu với các thao tác cần xác định chủ sở hữu.
 
-| Tác nhân | Yêu cầu chức năng | Yêu cầu phi chức năng |
-|---|---|---|
-| Khách vãng lai | Xem bộ mẫu, thử ngân sách, đăng ký hoặc đăng nhập. | Điều khiển được bằng bàn phím; không bắt buộc đăng nhập để thử bộ mẫu. |
-| Khách hàng | Tải và sửa nhãn ảnh, phối bộ, hỏi danh mục, giữ hàng và thanh toán. | Ảnh riêng tư; tồn kho nhất quán; câu trả lời có nguồn và giới hạn lượt AI. |
-| Người bán | Xem, phân trang danh mục, tồn kho và dòng bán thuộc cửa hàng. | Lọc theo người bán trên server; tránh truy vấn toàn danh mục. |
-| Admin | Theo dõi đơn, doanh thu, sản phẩm bán chạy và chi phí AI. | Phân quyền theo phiên; tổng hợp theo múi giờ Việt Nam và không nhân đôi số liệu. |
+![Hình 2.1. Các ca sử dụng chính của zen](img/use-case.svg){width=15.2cm}
 
-![Hình 2.1. Use case khách vãng lai](img/use-guest.png){width=15cm}
+Người mua chỉ sửa nhãn khi kết quả nhận dạng chưa đúng. Đây là hành vi mở rộng («extend»). Ngược lại, mỗi yêu cầu giữ hàng mới đều phải kiểm tra tồn kho («include»). Thông tin còn hàng tại lúc tìm kiếm có thể đã cũ khi người mua xác nhận.
 
-![Hình 2.2. Use case khách hàng](img/use-buyer.png){width=15cm}
+Một đơn có thể chứa sản phẩm của nhiều cửa hàng. Vì vậy, quyền xem của người bán áp dụng đến từng dòng hàng, không chỉ đến cấp đơn. Quản trị viên cần số liệu tổng hợp, không cần xem từng giỏ hàng để tính doanh thu.
 
-![Hình 2.3. Use case người bán](img/use-seller.png){width=15cm}
+---
 
-![Hình 2.4. Use case admin](img/use-admin.png){width=15cm}
+## 2.2. Hoạt động đặt giữ hàng
 
-![Hình 2.5. Activity diagram ảnh, phối bộ và checkout](img/activity-photo.png){width=15cm}
+![Hình 2.2. Xử lý một yêu cầu giữ hàng mới, chưa có đơn cùng phiên bản](img/activity.svg){width=15.2cm}
 
-![Hình 2.6. Activity diagram xem danh mục người bán](img/activity-seller.png){width=15cm}
+Hình minh họa hai kết quả nghiệp vụ. Việc kiểm tra tồn và chuyển số lượng sang trạng thái giữ nằm trong cùng phép cập nhật có điều kiện. Nếu một dòng không đủ hàng, ứng dụng hủy cả giao dịch, kể cả những dòng vừa cập nhật trước đó.
 
-![Hình 2.7. Activity diagram giám sát của admin](img/activity-admin.png){width=15cm}
+Khi gửi lại một yêu cầu đã thành công, ứng dụng kiểm tra mã người mua và phiên bản báo giá trước khi lấy giỏ. Nhánh này trả về đơn cũ, không chạy lại quy trình trong hình.
 
-Admin hiện có báo cáo để giám sát. Duyệt sản phẩm, khóa tài khoản và chỉnh sửa đơn từ màn hình admin chưa được triển khai.
+---
 
-## 2.2. Thiết kế dữ liệu
+## 2.3. Phân chia dữ liệu
 
-**Bảng 2.1. Collections trong cơ sở dữ liệu `goc`**
+Trình duyệt gửi thao tác đến Next.js. Phía máy chủ dùng trình điều khiển MongoDB để truy vấn và thực hiện giao dịch trên replica set. Tiến trình mongot phục vụ chỉ mục tìm kiếm. Tệp ảnh người dùng được lưu riêng; ứng dụng liên kết ảnh với kết quả nhận dạng qua mã cảnh.
 
-| Collection | Nội dung và quyết định thiết kế |
-|---|---|
-| `users` | Tài khoản, vai trò, digest phiên và hạn dùng. |
-| `sellers` | Hồ sơ người bán, dùng chung ID với tài khoản. |
-| `products` | Nhúng ảnh, thuộc tính, biến thể SKU/giá và embedding; tham chiếu người bán. |
-| `inventory` | Một document cho mỗi SKU, chứa `available` và `held`. |
-| `carts` | Một giỏ hiện hành cho mỗi người mua và một revision cho báo giá. |
-| `orders` | Nhúng snapshot các dòng hàng, giá và số lượng để giữ lịch sử. |
-| `scenes` | Tham chiếu người mua và nhúng danh sách nhãn có tọa độ chuẩn hóa. Ảnh JPEG nằm trong thư mục riêng. |
-| `aiUsage` | Ghi số token và chi phí theo nghiệp vụ; quản lý lượt gọi theo người mua và nghiệp vụ. |
-| `studioIntents` | Lưu tạm đề xuất đã phân tích; `expiresAt` có chỉ mục TTL. |
+**Bảng 2.1. Chín collection và cách truy cập chính**
 
-Các document bên dưới lấy từ dữ liệu demo hoặc bản chiếu demo. Ví dụ `carts` được tạo qua chính hàm tạo giỏ trên database cô lập. Các trường xác thực và embedding đầy đủ được lược bỏ.
+| Collection | Dữ liệu được đọc hoặc cập nhật cùng nhau |
+|-----|-------------|
+| users | Tìm theo email hoặc dấu băm phiên, kiểm tra vai trò và hạn phiên. |
+| sellers | Dùng chung tên cửa hàng cho nhiều sản phẩm. |
+| products | Đọc mô tả, thuộc tính, ảnh và các biến thể theo danh mục. |
+| inventory | Cập nhật số lượng còn bán và đang giữ theo SKU. |
+| carts | Lấy giỏ hiện tại theo mã người mua, sửa theo phiên bản. |
+| orders | Xem trạng thái, tổng tiền và các dòng hàng lúc đặt. |
+| scenes | Lấy nhãn, vị trí và mức chắc chắn của từng vật trong ảnh. |
+| studioIntents | Dùng lại lệnh đã phân tích khi còn hạn. |
+| aiUsage | Tổng hợp số lượt và chi phí theo nghiệp vụ, mô hình và thời gian. |
 
-| Collection | Trường chính và trường tùy chọn |
-|---|---|
-| `users` | `_id`, `email`, `role`; tùy chọn `hash`, `session`, `expires`. |
-| `sellers` | `_id`, `name`. |
-| `products` | `_id`, `seller`, `name`, `description`, `category`, `attributes`, `images`, `variants`; tùy chọn `embedding`. |
-| `inventory` | `_id` (SKU), `available`, `held`. |
-| `carts` | `_id` (buyer), `revision`, `lines`. |
-| `orders` | `_id`, `buyer`, `created`, `state`, `lines`, `total`; metadata Stripe tùy chọn. |
-| `scenes` | `_id`, `buyer`, `created`, `slots` với `category`, `box`, `attributes`, `uncertain`. |
-| `aiUsage` | `_id`, `buyer`, `model`, `input`, `output`, `costUSD`, `created`; tùy chọn `operation`, `admissions`. |
-| `studioIntents` | `_id`, `commands`, `expiresAt`. |
+**Kiểm tra cấu trúc.** Hàm tạo lược đồ khai báo trường bắt buộc, kiểu BSON và giới hạn mảng. Với collection đã tồn tại, nhóm dùng collMod để cập nhật quy tắc kiểm tra. Kiểm thử đếm được chín collection có bộ kiểm tra và nhận lỗi 121 khi thử ghi số tồn âm.
 
-```json
-{"_id":"U21","email":"u21@zen.example","role":"buyer"}
-{"_id":"U1","name":"Mơ"}
-{"_id":"P0","seller":"U2","name":"Nấm","description":"Đèn bàn Lamp Nấm · Cam đất Tangerine · dome · dành cho góc nhỏ","category":"lamp","attributes":{"finish":"Cam đất Tangerine","shade":"dome"},"images":["/item-0.webp"],"variants":[{"sku":"G0","price":790000}]}
-{"_id":"G0","available":83,"held":0}
-{"_id":"U21","revision":"6b54d565-31ee-459d-9e83-d1c163240dec","lines":[{"sku":"G0","price":790000,"qty":1,"name":"Nấm","category":"lamp","image":"/item-0.webp","seller":"U2"}]}
-{"_id":"O0","buyer":"U16374","state":"shipped","created":"2026-07-07T02:50:28.008Z","lines":[{"sku":"G3764","price":1090000,"qty":1,"name":"Gỗ 3764","seller":"U10","category":"mouse","image":"/desk.webp"}],"total":1090000}
-{"_id":"17c344de-0f87-43bc-8baf-3562b849980d","buyer":"U21","created":"2026-12-13T12:10:01.986Z","slots":[{"category":"lamp","box":[0.057,0.359,0.239,0.713],"attributes":"orange dome","uncertain":false}]}
-{"_id":"1445cf88-9c3a-4056-9761-2571b6e612f8","buyer":"U21","model":"claude-haiku-5-5","input":2287,"output":825,"costUSD":0.0006412,"created":"2026-12-13T12:08:20.668Z"}
-```
+Quy tắc cấu trúc không thay thế việc kiểm tra quyền sở hữu hoặc sự tồn tại của mã tham chiếu. Ví dụ, một chuỗi hợp lệ về kiểu chưa chắc là SKU của người bán đang đăng nhập.
 
-`$jsonSchema` ở mức strict quy định trường bắt buộc, kiểu BSON, số lượng phần tử và thuộc tính theo danh mục. `pnpm schema` dùng `collMod` cho collection hiện có. Trong rehearsal MongoDB 9.0.9, một document cũ không hợp lệ chặn chuyển sang constraint validation. Sau khi sửa document và thực hiện bước prepare, lần chuyển thành công. Thử ghi sai và thử bypass đều bị từ chối. Ứng dụng sử dụng strict validation.
-
-Chỉ mục unique trên email chuẩn hóa và chỉ mục unique dạng sparse trên digest phiên hỗ trợ xác thực. Chỉ mục unique multikey trên `variants.sku` tìm sản phẩm theo SKU. `seller + _id` hỗ trợ phân trang danh mục người bán; `category + variants.price` hỗ trợ phương án rẻ hơn. Chỉ mục `(lines.seller, created, _id)` hỗ trợ phân trang đơn theo con trỏ với thứ tự giảm dần trên `created` và `_id`. Khi hai đơn có cùng thời điểm, `_id` quyết định thứ tự; đọc thêm một kết quả để biết có trang sau. Hai chỉ mục partial chỉ chứa đơn đang giữ. `words` lập chỉ mục danh mục và mô tả; `visual` lập chỉ mục embedding và cho phép lọc theo danh mục.
-
-## 2.3. Đối chiếu truy vấn
-
-**Bảng 2.2. Đối chiếu truy vấn SQL và MongoDB**
-
-| SQL tương đương | MongoDB trong zen |
-|---|---|
-| `SELECT ... WHERE email = ?` | `users.findOne({ email })` |
-| `JOIN product_variant ... WHERE sku = ?` | `products.findOne({ "variants.sku": sku })` |
-| `WHERE seller_id = ? ORDER BY id LIMIT 10` | `find({ seller }).sort({ _id: 1 }).limit(10)` |
-| `WHERE buyer_id = ? ORDER BY created DESC` | `find({ buyer }).sort({ created: -1 })` |
-| `GROUP BY` doanh thu và lượng bán | `$facet`, `$unwind`, `$group` trên các dòng snapshot |
-| `BEGIN`, cập nhật tồn rồi ghi đơn, `COMMIT` | `withTransaction`, `$inc` có điều kiện, `insertOne` |
-
-Các ví dụ SQL mô tả nghiệp vụ tương đương. Phần triển khai hiện tại dùng MongoDB.
-
-## 2.4. Giữ hàng và tính nhất quán
-
-Transaction tiêu thụ revision chính xác của giỏ, kiểm tra giá và giảm `available` nếu còn đủ hàng. Cùng transaction tăng `held` và ghi đơn. Lỗi ở SKU thứ hai rollback các cập nhật trước đó. Gửi lại cùng revision trả về đơn đã có. Khi thanh toán, hệ thống giảm `held`. Khi hủy hoặc hết hạn, lượng giữ quay lại `available`. Điều kiện trạng thái `held` ngăn xử lý hai lần.
-
-Thời hạn giữ là 45 phút. Tiến trình chạy lúc khởi động và mỗi phút, đối soát Stripe trước khi nhả hàng. Ứng dụng dùng lịch quét và webhook, không đăng ký change stream. TTL chỉ áp dụng cho cache lệnh `studioIntents` (hạn bảy ngày); giỏ dùng cập nhật có điều kiện theo revision, còn đơn hết hạn phải đổi trạng thái và hoàn tồn kho trong transaction, không bị TTL xóa.
+---
 
 # Chương 3. Ứng dụng NoSQL trong zen
 
-## 3.1. Triển khai và giao diện
+**3.1. Nhúng biến thể hay tách từng SKU?**
 
-Khởi động replica set và mongot, cấu hình biến môi trường trên server, chạy `pnpm schema`, `pnpm seed`, `pnpm index`, chờ hai chỉ mục READY rồi chạy `pnpm build` và `pnpm start`. Phương án triển khai dùng máy Linux luôn chạy, HTTPS ở lớp ingress, MongoDB và mongot trong mạng riêng. Sao lưu database cùng thư mục ảnh. Phương án scale-to-zero cần dịch vụ lưu ảnh riêng và lịch gọi tác vụ hết hạn.
+Khi người mua mở một sản phẩm, họ cần cả tên, ảnh và giá các lựa chọn. Nhóm nhúng tối đa mười biến thể. Ví dụ dưới đây dùng một chiếc đèn có một lựa chọn để minh họa.
 
-**URL demo:** {{ZEN_DEPLOY_URL}}
+```json
+{
+  "_id": "p1", "seller": "s1", "name": "Đèn bàn",
+  "category": "lamp", "description": "Đèn màu kem",
+  "attributes": {"finish": "kem", "shade": "vải"},
+  "images": ["/item-0.webp"],
+  "variants": [{"sku": "L1", "price": 250000}]
+}
+```
 
-Hình 3.1a và 3.1b là ảnh mới chụp ở bản `f777ecd`, trên cơ sở dữ liệu mẫu cô lập, giao diện tiếng Việt và chế độ sáng. Hình 3.2–3.10 là ảnh minh họa lưu trong mã nguồn, không phải ảnh mới chụp.
+Ngược lại, cửa hàng thay đổi tồn kho mà không cần ghi lại mô tả. Nhóm tách inventory, lấy SKU làm _id. Hồ sơ cửa hàng cũng chỉ lưu một lần trong sellers. Truy vấn sau minh họa hai lần đọc khi cần cả giá và số lượng.
 
-Studio dùng phương án G, đưa ảnh góc làm việc tràn khung với các điểm đánh dấu sản phẩm. Trên máy tính, thẻ đề xuất nổi trên ảnh, cho xem sản phẩm trước và sau khi đổi, chênh lệch giá và tổng mới trước khi áp dụng. Dải sản phẩm cuộn ngang nằm cạnh thanh tổng tiền và nút mở giỏ hàng. Trên điện thoại, dải sản phẩm và đề xuất nằm trong bảng ở ngay dưới ảnh, còn thanh tổng tiền bám đáy màn hình. Giao diện có chế độ tối và sáng. Ảnh mẫu giữ nguyên khi người dùng đổi sản phẩm trong bộ.
+```js
+db.products.findOne({"variants.sku": "L1"},
+                    {variants: 1, seller: 1})
+db.inventory.findOne({_id: "L1"})
+```
 
-Nhóm dựng bảy phương án và chấm ẩn danh qua ảnh chụp trên máy tính và điện thoại trước khi đọc ghi chú triển khai. Nhóm cũng đối chiếu bộ giao diện Astryx, shadcn/ui, Mantine và Base UI về khả năng tích hợp và chi phí tải. G đạt 33/40, cao nhất, vì người mua trên điện thoại có thể thấy mức ngân sách, số tiền chênh lệch và tổng mới trước khi mở giỏ. G dùng Base UI, CSS và Motion sẵn có.
+**Kết quả khởi tạo.** Nhóm ghi nhận 5.000 sản phẩm và 5.990 bản ghi tồn kho, bên cạnh 20 cửa hàng, 20.000 người dùng và 100.000 đơn. Số bản ghi tồn khác số sản phẩm vì kho được quản lý theo biến thể.
 
-**Bảng 3.1. Điểm đánh giá bảy phương án giao diện**
+**Đánh đổi.** Tách kho làm phát sinh lượt tra cứu. Bù lại, mỗi lần giữ hàng chỉ tác động đến bộ đếm của đúng SKU. Chỉ mục duy nhất trên variants.sku chặn cùng mã xuất hiện ở hai sản phẩm khác nhau nhưng không tự phát hiện hai phần tử trùng mã trong cùng một mảng.
 
-| Phương án | Thiết kế / 10 | Dễ dùng / 10 | Sáng tạo / 10 | Nội dung / 10 | Tổng / 40 |
-|---|---:|---:|---:|---:|---:|
-| G | 9 | 8 | 9 | 7 | **33** |
-| F | 9 | 7 | 8 | 8 | 32 |
-| B | 8 | 7 | 6 | 7 | 28 |
-| E | 7 | 7 | 6 | 7 | 27 |
-| D | 7 | 6 | 6 | 7 | 26 |
-| C | 7 | 4 | 6 | 4 | 21 |
-| A | 6 | 4 | 5 | 5 | 20 |
+---
 
-![Hình 3.1a. Studio máy tính: ảnh mẫu, các món, ngân sách và tổng tiền](img/guest-studio-w3.jpg){width=15cm}
+## 3.2. Giỏ hiện tại và giá lúc đặt
 
-![Hình 3.1b. Studio điện thoại: bảng sản phẩm và thanh tổng tiền](img/guest-studio-mobile-w3.jpg){width=6.4cm}
+**Vì sao đơn và giỏ cùng lưu dòng hàng?** Hai tài liệu dưới đây minh họa hai thời điểm kế tiếp. Trong carts, _id là người mua. Mỗi lần sửa báo giá thành công, ứng dụng thay revision để nhận ra một thẻ trình duyệt vẫn giữ dữ liệu cũ.
 
-![Hình 3.2. Đăng nhập để tiếp tục mua hàng](img/guest-sign-in.jpg){width=15cm}
+```json
+{
+  "_id": "b1", "revision": "r1",
+  "lines": [{
+    "sku": "L1", "name": "Đèn bàn", "category": "lamp",
+    "image": "/item-0.webp", "seller": "s1",
+    "price": 250000, "qty": 1
+  }]
+}
+```
 
-![Hình 3.3. Khách hàng tải ảnh và sửa nhãn](img/buyer-photo.jpg){width=15cm}
+Khi đặt, ứng dụng lấy giỏ có đúng phiên bản rồi chuyển các dòng sang orders. Đơn giữ lại giá và tên cũ ngay cả khi cửa hàng đổi danh mục. Trường created dưới đây dùng ký pháp ngày của Extended JSON.
 
-![Hình 3.4. Bộ sản phẩm và tổng tiền sau khi áp dụng đề xuất](img/buyer-set.jpg){width=15cm}
+```json
+{
+  "_id": "r1", "buyer": "b1", "state": "held",
+  "created": {"$date": "2026-12-16T02:00:00Z"},
+  "lines": [{
+    "sku": "L1", "name": "Đèn bàn", "category": "lamp",
+    "image": "/item-0.webp", "seller": "s1",
+    "price": 250000, "qty": 1
+  }],
+  "total": 250000
+}
+```
 
-![Hình 3.5. Đề xuất, chênh lệch giá và thanh tổng tiền trên điện thoại ở chế độ sáng](img/buyer-preview.jpg){width=7.5cm}
+**Đánh đổi.** Việc sao chép làm tăng dung lượng nhưng không phải truy ngược lịch sử giá để in lại đơn. Cả hai mảng đều giới hạn ở 50 dòng. Trước khi giữ hàng, nhóm dùng $elemMatch để mã và giá phải khớp trên cùng một biến thể, tránh lấy mã của món này và giá của món khác.
 
-![Hình 3.6. Hỏi danh mục với nguồn và giá](img/buyer-catalogue.jpg){width=15cm}
+---
 
-![Hình 3.7. Xác nhận giỏ và giữ hàng](img/buyer-checkout.jpg){width=15cm}
+## 3.3. Chỉ mục cho đơn của người bán
 
-![Hình 3.8. Xem đơn và trạng thái giữ hàng](img/buyer-orders.jpg){width=15cm}
+**MongoDB cần đọc bao nhiêu đơn để lấy các đơn gần nhất của một cửa hàng?** Nhóm so sánh hai kế hoạch cho cùng bộ lọc, thứ tự và giới hạn kết quả. Chỉ thay cách truy cập dữ liệu.
 
-![Hình 3.9. Danh mục, tồn kho và đơn gần đây của người bán](img/seller-report.jpg){width=15cm}
+```js
+const filter = {"lines.seller": "U20",
+  created: {$lt: ISODate("2026-12-13T00:00:00Z")}}
+db.orders.find(filter).sort({created: -1}).limit(20)
+  .hint({$natural: 1}).explain("executionStats")
+db.orders.find(filter).sort({created: -1}).limit(20)
+  .hint({"lines.seller": 1, created: -1})
+  .explain("executionStats")
+```
 
-![Hình 3.10. Thống kê đơn, doanh thu và chi phí AI của admin](img/admin-report.jpg){width=15cm}
+**Bảng 3.1. Kế hoạch truy vấn**
 
-## 3.2. Tìm kiếm, RAG và thanh toán
+| Cách truy cập | Tài liệu đã đọc | Trả về |
+|--------|------|-----|
+| COLLSCAN + SORT | 100.000 | 20 |
+| IXSCAN + FETCH | 20 | 20 |
 
-Nhánh từ khóa dùng `$search`. Nhánh vector dùng `$vectorSearch` với 400 ứng viên để lấy tối đa 40 kết quả. `$rankFusion` ghép hai nhánh. Sau đó Studio đọc tồn kho và bổ sung phương án giá thấp. Với bộ ứng viên nhỏ, thuật toán duyệt tối đa 4.096 tổ hợp; bộ lớn dùng heuristic.
+**Kết quả ngày 16/12/2026.** Trên 100.000 đơn vừa khởi tạo trong goc_e2e, nhóm ép quét tự nhiên để mô phỏng trường hợp không dùng chỉ mục, không xóa chỉ mục thật. Nhánh dùng chỉ mục xét 20 khóa và đọc ít tài liệu hơn 5.000 lần với bộ lọc trên.
 
-RAG tìm tối đa ba sản phẩm trong danh mục và đối chiếu tồn kho, hoặc dùng các thẻ đang hiển thị nếu câu hỏi nhắc tới lưới sản phẩm. Haiku chọn chỉ số trích dẫn. Server kiểm tra liên quan và hiển thị giá, SKU, số lượng và người bán từ MongoDB. Khi thiếu bằng chứng như tải trọng, trợ lý trả “Không đủ thông tin”. Mỗi nghiệp vụ AI có giới hạn 12 lượt trong một giờ; cập nhật atomic giữ chỗ trước khi gọi dịch vụ. Các tính năng trợ lý có feature flag riêng.
+Mỗi phần tử của lines có thể thuộc một cửa hàng khác nhau. Chỉ mục ghép bắt đầu bằng lines.seller để tìm đúng nhóm khóa trước khi duyệt theo created giảm dần. Nếu đã có thứ tự cần thiết, truy vấn có thể dừng khi đủ kết quả thay vì sắp xếp mọi đơn phù hợp.
 
-Stripe dùng API `2026-11-18.endive`. Webhook kiểm tra HMAC và timestamp, đọc Checkout Session trực tiếp từ Stripe, đối chiếu mã đơn, số tiền và loại tiền trước khi chuyển trạng thái. Lặp webhook không trừ kho thêm.
+```js
+db.orders.createIndex({"lines.seller": 1, created: -1})
+db.orders.createIndex({"lines.seller": 1,
+                       created: -1, _id: -1})
+```
 
-## 3.3. Kết quả thực nghiệm
+**Chi phí.** Mỗi đơn mới phải cập nhật cả các khóa chỉ mục liên quan. Hai chỉ mục trên có phần đầu giống nhau. Nhóm cần đo thêm chi phí ghi và khả năng dùng chung chỉ mục dài trước khi quyết định bỏ chỉ mục ngắn. Số tài liệu đọc không cho biết trực tiếp thời gian chờ trên trình duyệt.
 
-Seed tạo 5.000 sản phẩm, 20 người bán, 20.000 tài khoản và 100.000 đơn lịch sử. Rehearsal trên MongoDB 9.0.9 và mongot 1.80.0 có 5.000 embedding và cả hai chỉ mục READY. Truy vấn người bán trả 20 đơn. Natural scan đọc 100.001 document, còn chỉ mục compound đọc 20 document và 20 khóa.
+---
 
-**Bảng 3.2. Kết quả so sánh bốn phương pháp tìm kiếm**
+## 3.4. Con trỏ khi hai đơn trùng thời điểm
 
-| Phương pháp | Trúng trong top 3 / 12 | MRR | Trung vị aggregation (ms) |
-|---|---:|---:|---:|
-| Lexical | 11 | 0,917 | 14 |
-| Vector | 11 | 0,917 | 13 |
-| `$rankFusion` | 11 | 0,917 | 28,5 |
-| `$scoreFusion` | 11 | 0,917 | 36 |
+**Có thể chỉ dùng giờ tạo đơn làm mốc không?** Nếu điều kiện là created nhỏ hơn thời điểm cuối trang, những đơn còn lại có cùng thời điểm sẽ bị bỏ sót. Nhóm thêm _id làm khóa phụ và sắp xếp cả hai khóa giảm dần.
 
-Truy vấn “neon blue rubber” là trường hợp trượt của cả bốn. Lexical xếp thảm nỉ màu gỗ sồi đầu tiên, còn hai phương pháp fusion xếp hai mẫu thảm linen màu cam khác nhau. Các mẫu đo có nhiều tổ hợp thuộc tính lặp. Thời gian đo không gồm tạo embedding hoặc đọc tồn kho.
+```js
+db.orders.find({
+  "lines.seller": seller,
+  $or: [
+    {created: lastDate, _id: {$lt: lastId}},
+    {created: {$lt: lastDate}}
+  ]
+}).sort({created: -1, _id: -1}).limit(11)
+```
 
-Đợt kiểm thử lưu trong `docs/qa/flake-sweep.md` ghi nhận 170 bài kiểm thử đơn vị đạt, bộ Playwright cấu hình live đạt 62 ca (bỏ qua 11 ca theo cấu hình), và tám ca fixture mục tiêu đều đạt tại bản `9e6b5f9`. Đây là kết quả lịch sử, không phải kết quả chạy lại trong đợt lập báo cáo. Các phép đo tìm kiếm ở trên cũng là số liệu diễn tập được lưu trong `docs/mongodb.md`.
+Ứng dụng lấy tối đa 11 đơn, hiển thị 10. Nếu có đơn thứ 11, mốc chuyển trang là đơn thứ 10, không phải đơn vừa lấy dư. Đây là truy vấn giao diện, khác phép đo ở mục 3.3.
 
-# Kết luận và hướng phát triển
+**Bảng 3.2. Kiểm thử 11 đơn có cùng thời điểm tạo**
 
-zen minh họa ba vai trò của MongoDB trong cùng hệ thống: lưu catalog linh hoạt, truy xuất kết hợp từ khóa và vector, và giữ tồn kho bằng transaction. Snapshot bảo toàn lịch sử giá. Trợ lý dùng lại dữ liệu của cửa hàng và chỉ hiển thị nguồn kiểm chứng được.
+| Trang | Kết quả kiểm thử |
+|----|-------------|
+| Đầu | Hiển thị 10 mã đầu theo thứ tự giảm dần, có mốc tiếp. |
+| Sau | Trả đúng mã còn lại, đọc một tài liệu, không còn mốc tiếp. |
 
-Dữ liệu tổng hợp giới hạn khả năng đánh giá chất lượng tìm kiếm. Một lần đo cục bộ và 12 truy vấn chưa đủ để chọn phương pháp fusion cho triển khai rộng. Hướng tiếp theo là tăng bộ truy vấn có đánh giá, thử phục hồi bản sao lưu và kiểm tra phần triển khai HTTPS trước khi công bố.
+**Phạm vi dữ liệu.** Bộ lọc chọn đơn chưa đủ để bảo vệ các dòng của cửa hàng khác. Trong phép chiếu, nhóm dùng biểu thức sau và không trả trường buyer.
 
-# Tài liệu tham khảo {.unnumbered}
+```js
+lines: {$filter: {
+  input: "$lines", as: "line",
+  cond: {$eq: ["$$line.seller", {$literal: seller}]}
+}}
+```
 
-1. MongoDB. [Manual](https://www.mongodb.com/docs/manual/), [Search và Vector Search self-managed](https://www.mongodb.com/docs/search/self-managed/).
-2. MongoDB. [Schema validation](https://www.mongodb.com/docs/manual/core/schema-validation/), [Transactions](https://www.mongodb.com/docs/manual/core/transactions/).
-3. Stripe. [Checkout](https://docs.stripe.com/payments/checkout), [Webhook signatures](https://docs.stripe.com/webhooks/signature).
-4. zen. Tài liệu dự án `docs/mongodb.md`, `docs/deploy.md`, `docs/chatbot-research.md`, `docs/dir-g.md`, `docs/ui-directions-judging.md` và `docs/review-2026-12-13.md`.
+Con trỏ phù hợp khi đọc tuần tự. Đổi lại, không thể nhảy thẳng đến trang thứ 100 nếu chưa biết mốc và hai lần đọc không tạo thành một ảnh chụp dữ liệu cố định.
 
-\newpage
+---
 
-# BẢNG CÔNG VIỆC {.unnumbered}
+## 3.5. Tìm sản phẩm theo từ khóa và vector
 
-**BÁO CÁO BÀI TẬP LỚN HỌC PHẦN NOSQL · NHÓM 14 · 126CPQH02**
+**Khi người mua mô tả khác câu chữ trong danh mục thì sao?** Nhánh words giới hạn danh mục và tìm trong description. Nhánh visual so sánh vector 256 chiều theo độ tương đồng cosine trong cùng danh mục. Đây là cấu trúc rút gọn của truy vấn có vector.
 
-**BẢNG TỔNG HỢP CHỨC NĂNG ĐÃ THỰC HIỆN**
+```js
+const words = [{$search: {index: "words", compound: {
+  filter: [{equals: {path: "category", value: category}}],
+  should: [{text: {path: "description", query}}]
+}}}, {$limit: 40}]
+const visual = [{$vectorSearch: {
+  index: "visual", path: "embedding", queryVector: vector,
+  filter: {category}, limit: 40, numCandidates: 400
+}}]
+db.products.aggregate([
+  {$rankFusion: {input: {pipelines: {words, visual}}}},
+  {$limit: 40}
+])
+```
 
-| MSSV | Họ tên | Email và điện thoại | Đóng góp | Số nhóm chức năng đã thực hiện |
-|---|---|---|---|---|
-| Chờ xác nhận | Nguyễn Hữu Định | Chờ xác nhận | 50% | 6 nhóm cùng thực hiện |
-| Chờ xác nhận | Nguyễn Minh Tuệ | Chờ xác nhận | 50% | 6 nhóm cùng thực hiện |
+**Bảng 3.3. So sánh các phương pháp trên cùng bộ truy vấn**
 
-Trong mỗi nhóm công việc, Nguyễn Hữu Định và Nguyễn Minh Tuệ cùng đóng góp 50%: Studio; danh mục và tìm kiếm; hạ tầng và kiểm thử; giỏ hàng và đơn; báo cáo người bán; báo cáo quản trị.
+| Phương pháp | Lần đo | Trung vị (ms) |
+|---------|----|------|
+| Từ khóa | 10 | 13,14 |
+| Từ khóa và vector | 10 | 25,23 |
+
+Nhóm tìm đèn với mô tả “orange dome”, chạy khởi động mỗi cách một lần rồi đo thời gian lấy 40 kết quả. Nhánh lai dùng vector tổng hợp tạo từ mã P1060. Đây là một truy vấn lặp lại, không đo thời gian tạo vector hay độ chính xác.
+
+**Nhánh lai mua được gì?** Trên phép đo này, nhánh lai chậm hơn khoảng 12 ms và nhóm chưa đo chất lượng kết quả, nên báo cáo không khẳng định nhánh lai cho kết quả tốt hơn. Lý do nhóm vẫn giữ nhánh vector là trường hợp người mua chụp một chiếc đèn mà không biết gọi tên: mô tả “đèn tròn màu cam” không chứa từ nào trong description “orange dome”, nên nhánh từ khóa không trả về sản phẩm đó, còn nhánh vector vẫn so được theo hình ảnh. Đo độ chính xác trên một bộ truy vấn như vậy là việc ở phần hướng phát triển.
+
+**Đánh đổi.** $rankFusion kết hợp vị trí thay vì cộng thẳng hai điểm có thang đo khác nhau. Hai nhánh làm tăng công việc truy xuất. Khi không có vector, hàm xếp hạng chỉ trả pipeline từ khóa. Nhánh này vẫn cần mongot.
+
+Kết quả tìm kiếm là ứng viên, chưa phải báo giá. Studio còn đối chiếu tồn kho và chọn bộ theo ngân sách cùng các món đã ghim. Nếu không có bằng chứng phù hợp, phần hỏi đáp danh mục không nên đưa ra một mức giá tự suy đoán.
+
+---
+
+## 3.6. Hai người cùng giữ món cuối
+
+**Nếu cả hai cùng thấy còn một chiếc đèn, ai được đặt?** Đọc số tồn trước rồi ghi lại số mới có thể khiến cả hai cùng tưởng mình đã mua được. Nhóm đặt điều kiện đủ hàng ngay vào phép cập nhật. Đoạn sau minh họa một dòng trong giao dịch.
+
+```js
+const result = await inventory.updateOne(
+  {_id: sku, available: {$gte: qty}},
+  {$inc: {available: -qty, held: qty}},
+  {session}
+)
+if (!result.matchedCount) throw new Conflict()
+```
+
+**Bảng 3.4. Kiểm thử tranh chấp trên một SKU riêng**
+
+| Thời điểm | Còn bán | Đang giữ |
+|----------|----|----|
+| Trước hai yêu cầu | 1 | 0 |
+| Sau một lần thành công và một xung đột | 0 | 1 |
+
+Trong kiểm thử đầy đủ với hai người mua, nhóm kiểm tra cả dòng hàng khác trong cùng giỏ. Khi một dòng thất bại, việc giữ dòng trước cũng bị hoàn tác. Gửi lại phiên bản đã thành công trả về đúng đơn cũ. Không có lần trừ kho thứ hai.
+
+**Phạm vi giao dịch.** Trong withTransaction, ứng dụng tìm đơn cũ theo mã phiên bản và người mua, lấy và xóa giỏ khớp phiên bản, kiểm tra giá, giữ từng SKU rồi ghi đơn. Các bước này dùng cùng phiên kết nối. Nếu giao dịch thất bại, giỏ không bị mất.
+
+**Đánh đổi.** Giao dịch nhiều tài liệu cần replica set trong môi trường của nhóm và có thể phải thử lại khi tranh chấp. Nhóm không thực hiện cuộc gọi thanh toán ngoài hệ thống bên trong giao dịch MongoDB.
+
+---
+
+## 3.7. Tính doanh thu mà không đếm trùng
+
+**Một đơn có hai dòng thì tính một hay hai lần?** Với báo cáo theo ngày, mỗi đơn chỉ đóng góp một tổng tiền. Theo cửa hàng, mỗi dòng đóng góp đơn giá nhân số lượng. Nhóm lọc trước rồi dùng $facet để tách hai cách tính. Đoạn sau lược bỏ các nhánh phụ và tùy chọn loại đơn thử.
+
+```js
+const paid = {$in: ["$state", ["paid", "shipped"]]}
+db.orders.aggregate([
+  {$match: {created, state: {$in: ["paid","shipped","held"]}}},
+  {$facet: {
+    daily: [{$group: {_id: day,
+      amount: {$sum: {$cond: [paid, "$total", 0]}},
+      reserved: {$sum: {$cond: [paid, 0, "$total"]}}
+    }}],
+    shops: [{$match: {state: {$ne: "held"}}},
+      {$unwind: "$lines"}, {$group: {_id: "$lines.seller",
+        amount: {$sum: {$multiply: ["$lines.price",
+                                   "$lines.qty"]}}
+      }}]
+  }}
+])
+```
+
+Biến created giới hạn bảy ngày lịch theo giờ Việt Nam, đến tối đa thời điểm xem. Biến day dùng $dateToString với múi giờ Asia/Ho_Chi_Minh. Nhóm kiểm thử tại 00:30 ngày 07/02/2000, với các đơn nằm cả trong và ngoài khoảng thời gian cần tính.
+
+| Ngày kiểm thử | Đơn đã bán | Doanh thu (đ) | Đang giữ (đ) |
+|------|-----|------|------|
+| 01/02 | 1 | 40 | 0 |
+| 07/02 | 1 | 40 | 200 |
+
+**Kết quả.** Hai đơn đã bán có hai dòng mỗi đơn nhưng tổng doanh thu chỉ là 80 đồng. Khoản giữ 200 đồng không được cộng vào doanh thu. $facet giúp dùng chung đầu vào, nhưng từng nhánh vẫn phải xử lý dữ liệu; nhánh tách dòng có thể lớn hơn nhiều so với số đơn.
+
+---
+
+## 3.8. Hết hạn không phải lúc nào cũng xóa
+
+**Vì sao chỉ dùng TTL cho lệnh đã phân tích?** Nếu lệnh hết hạn, ứng dụng có thể phân tích lại. Nếu xóa đơn đang giữ, hệ thống mất căn cứ trả tồn kho và đối soát thanh toán. Hai dữ liệu đều có hạn nhưng cần cách xử lý khác nhau.
+
+```js
+db.studioIntents.createIndex(
+  {expiresAt: 1}, {expireAfterSeconds: 0}
+)
+db.orders.createIndex({created: 1, _id: 1}, {
+  partialFilterExpression: {state: "held"},
+  name: "held_by_age_and_id"
+})
+```
+
+**Bảng 3.5. Ba loại thời hạn trong zen**
+
+| Đối tượng | Khi hết hạn |
+|-----|-------------|
+| Lệnh Studio | Đặt expiresAt sau bảy ngày. Ứng dụng kiểm tra hạn khi đọc; MongoDB dọn tài liệu bằng TTL. |
+| Phiên đăng nhập | Kiểm tra hạn phiên trong truy vấn xác thực, không xóa tài khoản. |
+| Đơn đang giữ | Sau 45 phút, xét điều kiện hết hạn và đối soát nếu cần. Khi chuyển từ held sang expired, trả hàng về kho. |
+
+**Kiểm thử.** Nhóm kiểm tra chỉ mục expiresAt có expireAfterSeconds bằng 0. Ba dạng lệnh không hợp lệ đều bị từ chối với mã 121. Trong kiểm thử bộ nhớ đệm, nhóm đưa hạn về mốc thời gian đã qua để thử đường đọc lại, không chờ bảy ngày. Nhóm không đo thời điểm tiến trình TTL thực sự xóa tài liệu.
+
+**Đánh đổi.** Chỉ mục có điều kiện chỉ chứa đơn đang giữ, giúp giới hạn phạm vi cần quét. Ứng dụng vẫn cần lịch quét và thông báo từ dịch vụ thanh toán. Nhóm không dùng change stream để xử lý hết hạn.
+
+---
+
+## 3.9. Ảnh đầu vào và đề xuất
+
+Khi người mua tải ảnh góc làm việc, ứng dụng ghi một tài liệu vào scenes gồm người mua, thời điểm và các vị trí đồ vật đã nhận dạng (slots). Ảnh gốc lưu thành tệp riêng trên máy chủ, không nằm trong tài liệu. Danh sách “Ảnh của tôi” đọc scenes theo chỉ mục {buyer: 1, created: -1}, nên chỉ quét ảnh của đúng người đang đăng nhập. Mỗi lượt gọi AI được ghi vào aiUsage để kiểm tra giới hạn theo giờ.
+
+Đề xuất trong Hình 3.2 lấy ứng viên từ truy vấn $rankFusion ở mục 3.5, sau đó đối chiếu tồn kho trong inventory và ngân sách. Khi xem hình, hãy chú ý mỗi món đều có giá và tình trạng còn hàng lấy từ MongoDB, không phải do mô hình tự sinh.
+
+![Hình 3.1. Người mua mở phần tải ảnh trong Studio](img/photo.png){width=15.3cm}
+
+![Hình 3.2. Đề xuất thay đổi bộ phụ kiện trước khi xác nhận](img/set.png){width=15.3cm}
+
+---
+
+## 3.10. Hỏi đáp và giỏ hàng
+
+Phần hỏi đáp tìm sản phẩm trong products theo danh mục, sau đó mô hình chỉ được chọn tối đa ba tài liệu trong số tìm được làm bằng chứng. Mỗi câu trả lời kèm nguồn là sản phẩm cụ thể, và giá lấy trực tiếp từ variants.price. Trong Hình 3.3, hãy để ý các thẻ nguồn bên dưới câu trả lời.
+
+Giỏ hàng trong Hình 3.4 là tài liệu carts có _id là người mua, như mục 3.2. Mỗi dòng giữ tên, ảnh, cửa hàng và giá lúc thêm, nên giỏ vẫn hiển thị đúng khi danh mục thay đổi. Trường revision giúp phát hiện một thẻ trình duyệt khác đang giữ dữ liệu cũ.
+
+![Hình 3.3. Hỏi đáp về chuột máy tính và sản phẩm được dẫn làm nguồn](img/chat.png){width=15.3cm}
+
+![Hình 3.4. Giỏ hàng và các dòng của báo giá](img/cart.png){width=15.3cm}
+
+---
+
+## 3.11. Xác nhận trước khi thanh toán thử
+
+Khi người mua xác nhận, ứng dụng tạo một đơn ở trạng thái held và giảm tồn của từng SKU trong cùng một giao dịch, như mục 3.6. Đơn chưa thanh toán được chỉ mục held_by_age_and_id tìm ra để trả hàng về kho khi hết hạn, theo mục 3.8. Thanh toán dùng Stripe ở chế độ thử, không có giao dịch tiền thật.
+
+Hình 3.6 cho thấy cùng luồng trên màn hình điện thoại: đề xuất và giỏ hàng dùng chung dữ liệu với bản máy tính.
+
+![Hình 3.5. Bộ sản phẩm đã thêm vào giỏ trước bước thanh toán thử](img/checkout.png){width=15.3cm}
+
+![Đề xuất](img/proposal-phone.png){width=4.6cm} ![Hình 3.6. Đề xuất và giỏ hàng trên điện thoại](img/cart-phone.png){width=4.6cm}
+
+---
+
+## 3.12. Đơn của cửa hàng và báo cáo chung
+
+Trang của người bán đọc orders bằng chỉ mục {"lines.seller": 1, created: -1, _id: -1} và con trỏ ở mục 3.3 và 3.4. Người bán chỉ thấy các dòng hàng thuộc cửa hàng của mình, kể cả khi đơn có sản phẩm của nhiều cửa hàng. Trong Hình 3.7, hãy để ý các đơn được sắp theo thời gian mới nhất.
+
+Báo cáo của quản trị viên trong Hình 3.8 dùng pipeline $facet ở mục 3.7: doanh thu theo ngày tính một lần mỗi đơn, còn doanh thu theo cửa hàng tính theo từng dòng.
+
+![Hình 3.7. Các đơn thuộc phạm vi cửa hàng đang đăng nhập](img/seller.png){width=15.3cm}
+
+![Hình 3.8. Báo cáo của quản trị viên theo ngày](img/admin.png){width=15.3cm}
+
+---
+
+# Chương 4. Kết luận và hướng phát triển
+
+Qua bài toán mua một bộ phụ kiện, nhóm nhận thấy ranh giới tài liệu phụ thuộc vào thao tác cần bảo vệ. Biến thể thường được xem cùng sản phẩm nên có thể nhúng. Tồn kho lại được cập nhật theo SKU. Đơn hàng phải giữ được giá cũ, dù danh mục đã thay đổi.
+
+Kiểm thử với hai người cùng đặt món cuối cho thấy chỉ một người giữ được hàng. Thử nghiệm theo ngày cũng chỉ ra vì sao không thể tách dòng trước khi tính tổng đơn. Đây là hai trường hợp mà một giao diện hiển thị đúng ở lần dùng đầu tiên chưa đủ để kết luận dữ liệu đúng.
+
+**Giới hạn.** Dữ liệu tổng hợp không phản ánh đầy đủ cách phân bố đơn giữa các cửa hàng thật. Các lần chạy trên máy cục bộ chưa cho biết độ trễ khi nhiều người dùng cùng lúc. Ảnh chụp với dịch vụ giả lập chỉ minh họa quy trình.
+
+**Hướng phát triển.** Nhóm muốn bổ sung truy vấn tiếng Việt dễ nhầm giữa các loại phụ kiện, đo riêng thời gian tạo vector và truy vấn, sau đó so sánh khi nhiều người cùng đặt một SKU. Một thử nghiệm khác là đo chi phí ghi trước và sau khi bỏ chỉ mục trùng tiền tố.
+
+**Tài liệu và mã đối chiếu**
+
+MongoDB Manual: Data Modeling, Multikey Indexes, Transactions, TTL Indexes và $facet. MongoDB Search: $search, $vectorSearch và $rankFusion.
+
+Mã nguồn zen, phiên bản f777ecd: lib/schema.ts, lib/search.ts, lib/seller-orders.ts, lib/checkout.ts, lib/reports.ts và lib/set-intent-provider.ts.
+
+Kiểm thử: tests/schema.test.ts, tests/seller-orders.test.ts, tests/race.test.ts, tests/admin.test.ts và tests/ai-usage.test.ts. Lần chạy lại trên cơ sở dữ liệu kiểm thử riêng đạt 170/170 sau khi lần đầu có hai kiểm thử không đạt.
+
+---
+
+# Phụ lục. Phân công công việc
+
+**Nhóm 14 · Cơ sở dữ liệu phi quan hệ · 126CPQH02**
+
+Nhóm em cùng thực hiện sáu phần. Tỷ lệ trong mỗi hàng tính trên khối lượng công việc của riêng phần đó.
+
+| Công việc | Nguyễn Hữu Định | Nguyễn Minh Tuệ |
+|----------|------|------|
+| Studio: nhận dạng ảnh, sửa nhãn, ghim món và điều chỉnh ngân sách | 50% | 50% |
+| Danh mục: tìm kiếm từ khóa, vector và hỏi đáp | 50% | 50% |
+| Hạ tầng và kiểm thử: replica set, lược đồ và dữ liệu thử | 50% | 50% |
+| Giỏ hàng và đơn: báo giá, giữ hàng và thanh toán thử | 50% | 50% |
+| Người bán: cập nhật kho, xem đơn và phân trang | 50% | 50% |
+| Quản trị: thống kê doanh thu và chi phí AI | 50% | 50% |
+| Toàn bộ đồ án | 50% | 50% |
