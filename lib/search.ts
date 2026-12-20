@@ -8,6 +8,7 @@ import type { Document } from "mongodb";
 
 type ExtraBranch = "crop" | "semantic";
 type RankingOptions = {
+  requireTerms?: boolean;
   fusion?: "rank" | "score";
   weights?: Partial<Record<"words" | "visual" | ExtraBranch, number>>;
   extraBranches?: Partial<Record<ExtraBranch, Document[]>>;
@@ -50,11 +51,12 @@ export function ranking(slot: Slot, vector?: number[], scoreDetails = false, sta
         index: "words",
         compound: {
           filter: [{ equals: { path: "category", value: category } }],
+          ...(options?.requireTerms && { minimumShouldMatch: 1 }),
           should: [
             {
               text: {
                 path: "description",
-                query: attributes + " " + labels[category][1],
+                query: options?.requireTerms ? attributes : attributes + " " + labels[category][1],
               },
             },
           ],

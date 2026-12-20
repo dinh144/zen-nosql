@@ -67,6 +67,17 @@ test.each(["not-configured", "not-ready", "unavailable"] as const)("admin uses e
   }
 });
 
+test.each(["zzqvnoresult", "wireless mouse", "chuột không dây"])("category alone does not ground an admin search for %s", async text => {
+  aggregate.mockReturnValue(results());
+  const { compareSearch } = await import("../lib/evidence.ts");
+  expect(await compareSearch("admin", text, "mouse")).toMatchObject({ keywords: [], hybrid: [], scoreFusion: [] });
+  const compound = aggregate.mock.calls[0][0][0].$search.compound;
+  expect(compound.minimumShouldMatch).toBe(1);
+  expect(compound.should[0].text.query).not.toMatch(/mouse|chuột/i);
+  expect(embed).not.toHaveBeenCalled();
+  expect(aggregate).toHaveBeenCalledTimes(1);
+});
+
 test("admin falls back to keywords when ready semantic and visual branches contribute nothing", async () => {
   aggregate.mockImplementation(pipeline => {
     const stage = pipeline[0];

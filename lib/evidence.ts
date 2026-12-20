@@ -64,10 +64,12 @@ function fusionOptions(slot: Slot, fusion: "rank" | "score", withSemantic: boole
 }
 
 export async function compareSearch(admin: string, attributes = "graphite claw grip", category: Category = "mouse") {
-  const slot: Slot = { category, attributes, uncertain: false, box: [0, 0, 1, 1] };
-  const query = slot.attributes + " " + labels[slot.category][1];
+  const query = attributes + " " + labels[category][1];
+  const terms = labels[category].reduce((text, label) => text.replace(
+    new RegExp(`(?<![\\p{L}\\p{N}])${RegExp.escape(label)}(?![\\p{L}\\p{N}])`, "giu"), " "), attributes).trim();
+  const slot: Slot = { category, attributes: terms || labels[category][1], uncertain: false, box: [0, 0, 1, 1] };
   const run = async (vector?: number[], fusion: "rank" | "score" = "rank", withSemantic = false) => {
-    const stages = ranking(slot, vector, !!vector, "sku", fusionOptions(slot, fusion, withSemantic));
+    const stages = ranking(slot, vector, !!vector, "sku", { ...fusionOptions(slot, fusion, withSemantic), requireTerms: true });
     const rows = await products.aggregate<Hit & { name: string }>([
       ...stages,
       { $limit: 3 },
@@ -84,7 +86,9 @@ export async function compareSearch(admin: string, attributes = "graphite claw g
         semantic: semantic.rank, semanticScore: semantic.score };
     });
   };
-  const keywordHits = run().catch(() => null);
+  const keywords = await run().catch(() => null);
+  if (keywords?.length === 0) return { query, keywords, hybrid: [], scoreFusion: [], fallback: false,
+    index: await semanticIndexStatus(), rankSemantic: "not-run" as const, scoreSemantic: "not-run" as const, observedAt: new Date() };
   const [vector, index] = await Promise.all([
     adc().then(token => embed(query, token, "RETRIEVAL_QUERY", admin, "comparison")).catch(() => null),
     semanticIndexStatus(),
@@ -108,7 +112,7 @@ export async function compareSearch(admin: string, attributes = "graphite claw g
     }
     return { hits: null, semantic };
   };
-  const [keywords, rank, score] = await Promise.all([keywordHits, fuse("rank"), fuse("score")]);
+  const [rank, score] = await Promise.all([fuse("rank"), fuse("score")]);
   return { query, keywords, hybrid: rank.hits, scoreFusion: score.hits, fallback: !rank.hits?.length && !score.hits?.length,
     index, rankSemantic: rank.semantic, scoreSemantic: score.semantic, observedAt: new Date() };
 }
