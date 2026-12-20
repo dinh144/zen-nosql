@@ -274,9 +274,9 @@ async function capture(page, lang, width, theme, changes) {
     await expect(find(".market-race strong")).toContainText(en ? "Successful 1" : "Thành công 1");
     await shot("admin-evidence", "Index and reservation checks", "#mongodb-evidence");
     await shot("admin-seller-explain", "Seller query plan", ".market-cursor-plan");
-    await find("#market-search-example").selectOption("lamp");
-    await find(".market-search button").click();
-    await expect(find(".market-rankings li")).toHaveCount(6);
+    await page.getByRole("button", { name: en ? "Orange lamp" : "Đèn cam" }).click();
+    await find(".market-search button[type=submit]").click();
+    await expect(find(".market-rankings li")).toHaveCount(9);
     await shot("admin-evidence-expanded", "Keyword and hybrid rankings", ".market-search");
     await shot("admin-full-report", "All evidence expanded");
   } finally {

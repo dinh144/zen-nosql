@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { ValidatedForm } from "../seller/validated-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RefreshCw as AnimatedRefresh } from "@/components/animate-ui/icons/refresh-cw";
 import { useReducedMotion } from "motion/react";
 import { Database, RefreshCw } from "lucide-react";
@@ -47,7 +47,11 @@ export default function Evidence({ en }: { en: boolean }) {
   const [comparison, search, searching] = useActionState(compare, undefined);
   const [stock, compete, racing] = useActionState(race, undefined);
   const [category, setCategory] = useState<Category>("mouse");
-  const [label, setLabel] = useState("graphite claw grip");
+  const mouse = t("than chì, cầm kiểu vuốt", "graphite claw grip");
+  const lamp = t("màu cam, dạng vòm", "orange dome");
+  const [label, setLabel] = useState(mouse);
+  const noMatch = comparison && !comparison.fallback && comparison.keywords?.length === 0 &&
+    comparison.hybrid?.length === 0 && comparison.scoreFusion?.length === 0;
   const fallback = t("Chưa có dữ liệu", "Unavailable");
   return (
     <section className="market-proof dir-g-panel" id="mongodb-evidence" aria-labelledby="mongodb-evidence-title" tabIndex={-1}>
@@ -140,27 +144,26 @@ export default function Evidence({ en }: { en: boolean }) {
       <div className="market-row market-compare">
         <div>
           <h3>{t("So sánh thứ hạng", "Compare rankings")}</h3>
-          <p>{t("Hai cách kết hợp dùng chung véc-tơ mới do Vertex tạo từ nhãn tìm kiếm. Khi chỉ mục ngữ nghĩa sẵn sàng, hệ thống thử thêm nhánh ngữ nghĩa. $scoreFusion chuẩn hóa điểm về khoảng 0–1.",
-            "Both fusion methods share one fresh Vertex vector from the search label. When the semantic index is ready, the system tries adding the semantic branch. $scoreFusion scales scores to 0–1.")}</p>
+          <p>{t("Hai cách kết hợp dùng chung véc-tơ do Vertex tạo từ nhãn tìm kiếm. $scoreFusion chuẩn hóa điểm về khoảng 0–1.",
+            "Both fusion methods share one Vertex vector from the search label. $scoreFusion scales scores to 0–1.")}</p>
         </div>
       </div>
       <ValidatedForm kind="comparison" lang={en ? "en" : "vi"} action={search} className="market-search" pending={searching}>
-          <div>
-            <label htmlFor="market-search-example">{t("Ví dụ", "Example")}</label>
-            <NativeSelect id="market-search-example" defaultValue="" onChange={event => {
-              if (event.target.value === "mouse") { setCategory("mouse"); setLabel("graphite claw grip"); }
-              if (event.target.value === "lamp") { setCategory("lamp"); setLabel("orange dome"); }
-            }}>
-              <option value="">{t("Chọn ví dụ", "Choose an example")}</option>
-              <option value="mouse">{t("Chuột than chì · cầm kiểu vuốt", "Graphite claw grip mouse")}</option>
-              <option value="lamp">{t("Đèn cam · dạng vòm", "Orange dome lamp")}</option>
-            </NativeSelect>
+          <div className="market-examples">
+            {t("Ví dụ", "Examples")}
+            <Button type="button" variant="link" onClick={() => { setCategory("mouse"); setLabel(mouse); }}>
+              {t("Chuột than chì", "Graphite mouse")}
+            </Button>
+            <Button type="button" variant="link" onClick={() => { setCategory("lamp"); setLabel(lamp); }}>
+              {t("Đèn cam", "Orange lamp")}
+            </Button>
           </div>
           <div>
             <label htmlFor="market-search-category">{t("Loại sản phẩm", "Product category")}</label>
-            <NativeSelect id="market-search-category" name="category" value={category} onChange={event => setCategory(event.target.value as Category)}>
-              {categories.map(item => <option key={item} value={item}>{labels[item][en ? 1 : 0]}</option>)}
-            </NativeSelect>
+            <Select name="category" value={category} onValueChange={value => { if (value) setCategory(value); }}>
+              <SelectTrigger id="market-search-category"><SelectValue>{labels[category][en ? 1 : 0]}</SelectValue></SelectTrigger>
+              <SelectContent>{categories.map(item => <SelectItem key={item} value={item} className="min-h-11">{labels[item][en ? 1 : 0]}</SelectItem>)}</SelectContent>
+            </Select>
           </div>
           <div>
             <label htmlFor="market-search-label">{t("Nhãn tìm kiếm", "Search label")}</label>
@@ -174,10 +177,12 @@ export default function Evidence({ en }: { en: boolean }) {
       <div aria-live="polite">
         {comparison === null && <p>{fallback}</p>}
         {comparison && !searching && <>
-          <p>“{comparison.query}” · {localTime(comparison.observedAt, en)}</p>
+          <p><strong>“{en ? comparison.query : `${comparison.label} · ${labels[comparison.category][0]}`}”</strong> · {localTime(comparison.observedAt, en)}</p>
+          {noMatch ? <p className="market-caution">{t("Không tìm thấy sản phẩm nào khớp với từ bạn nhập trong loại đã chọn. Hãy thử từ khác.",
+            "No products matched your terms in this category. Try different words.")}</p> : <>
           {indexStatus(comparison.index)}
           {!!(comparison.keywords?.length || comparison.hybrid?.length || comparison.scoreFusion?.length) &&
-            <p>{t("Kết quả có thể chỉ khớp loại sản phẩm. Thứ hạng không xác nhận các đặc điểm bạn nhập.",
+            <p className="market-caution">{t("Kết quả có thể chỉ khớp loại sản phẩm. Thứ hạng không xác nhận các đặc điểm bạn nhập.",
               "Results may match the category alone. Ranking does not verify the attributes you entered.")}</p>}
           {comparison.fallback && <p>{comparison.keywords?.length
             ? t("Không có kết quả kết hợp. Dùng kết quả từ khóa.", "Fusion fallback. Using keyword results.")
@@ -196,7 +201,7 @@ export default function Evidence({ en }: { en: boolean }) {
                   "Could not create the vector or combine the search results.")}</p>
                   : !hits.length ? <p>{t("Không có kết quả", "No results")}</p>
                   : <ol>{hits.map(hit => <li key={hit.sku}>
-                    <b>{hit.sku}</b> · {hit.name}
+                    <span><b>{hit.sku}</b> · {hit.name}</span>
                     {method === "hybrid" && <small>{t("Từ khóa", "Keyword")} {hit.words ?? "—"} · {t("Véc-tơ", "Vector")} {hit.visual ?? "—"}</small>}
                     {method === "scoreFusion" && <small>{t("Điểm gốc", "Raw scores")}: {t("Từ khóa", "Keyword")} {score(hit.wordsScore)} · {t("Véc-tơ", "Vector")} {score(hit.visualScore)}</small>}
                     {(semantic === "contributed" || semantic === "no-contribution") && method !== "keywords" && <small>
@@ -209,6 +214,7 @@ export default function Evidence({ en }: { en: boolean }) {
           </div>
           {!comparison.fallback && <p>{t("Trong $rankFusion, các kết quả cùng điểm có cùng hạng. Dấu — nghĩa là cách tìm đó không trả về hạng hoặc điểm cho sản phẩm.",
             "In $rankFusion, tied scores share a rank. A dash means that search method did not report a rank or score for the product.")}</p>}
+          </>}
         </>}
       </div>
       <QuantizationBenchmark lang={en ? "en" : "vi"} />

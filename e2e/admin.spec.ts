@@ -129,7 +129,13 @@ test("admin alone can run the MongoDB check and review seven local days", async 
     await expect(cursor).toContainText("lines.seller_1_created_-1__id_-1");
     await expect(cursor).toContainText(/11 results · \d+ index keys examined · \d+ documents examined/);
     await expect(cursor).toContainText("Blocking sort · No");
-    await page.getByLabel("Example", { exact: true }).selectOption("lamp");
+    await page.getByRole("button", { name: "Orange lamp" }).press("Enter");
+    const category = page.getByRole("combobox", { name: "Product category" });
+    await expect(category).toContainText("Lamp");
+    await category.press("Enter");
+    await page.getByRole("option", { name: "Mouse" }).click();
+    await expect(category).toContainText("Mouse");
+    await page.getByRole("button", { name: "Orange lamp" }).press("Enter");
     await expect(page.getByLabel("Search label")).toHaveValue("orange dome");
     await page.getByLabel("Search label").fill("white dome");
     await page.getByRole("button", { name: "Compare live" }).click();
@@ -179,8 +185,10 @@ test("admin alone can run the MongoDB check and review seven local days", async 
       await page.getByRole("button", { name: "Thử giữ đồng thời" }).click();
       await expect(race).toContainText("Thành công 1 · Xung đột 1");
       await expect(race).toContainText("Đã xóa mã thử");
+      await expect(page.getByLabel("Nhãn tìm kiếm")).toHaveValue("than chì, cầm kiểu vuốt");
       await page.getByRole("button", { name: "So sánh trực tiếp" }).click();
       await expectComparison(page, false);
+      await expect(page.locator(".market-search + div")).toContainText("than chì, cầm kiểu vuốt · Chuột");
       await page.locator(".market-sales-data summary").press("Enter");
       await expect(page.getByRole("region", { name: "Số liệu theo ngày" })).toBeVisible();
       for (const width of [1440, 390]) {

@@ -15,7 +15,8 @@ export async function compare(_previous: unknown, form: FormData) {
   if (!admin) return null;
   const parsed = adminComparisonInput().safeParse(formFields(form, ["category", "label"]));
   if (!parsed.success) return null;
-  return compareSearch(admin._id, parsed.data.label, parsed.data.category).catch(() => null);
+  const result = await compareSearch(admin._id, parsed.data.label, parsed.data.category).catch(() => null);
+  return result && { ...result, ...parsed.data };
 }
 
 export async function race() {
