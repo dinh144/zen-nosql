@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const Target = createContext<HTMLSpanElement | null>(null);
@@ -17,5 +17,7 @@ export function ChatSlot() {
 
 export function ChatTrigger({ children }: { children: ReactNode }) {
   const target = useContext(Target);
-  return target && createPortal(children, target);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted && target && createPortal(children, target);
 }
