@@ -54,6 +54,14 @@ export default function Chat({ buyer, enhanced }: { buyer: boolean; enhanced: bo
   const transcript = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const followReply = useRef(true);
+  const [open, setOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    const background = document.getElementById("zen-page");
+    if (!open || !background) return;
+    background.inert = true;
+    return () => { background.inert = false; };
+  }, [open]);
 
   useLayoutEffect(() => {
     const region = transcript.current;
@@ -135,12 +143,12 @@ export default function Chat({ buyer, enhanced }: { buyer: boolean; enhanced: bo
   }
 
   if (pathname === "/admin" || pathname.startsWith("/seller/")) return null;
-  return <Sheet>
+  return <Sheet onOpenChange={setOpen}>
     <ChatTrigger><SheetTrigger render={<Button className={`${styles.trigger} transition-transform`} />}><img alt="" src="/brand/companion.svg" width="22" height="22" />{t("Hỏi zen", "Ask zen")}</SheetTrigger></ChatTrigger>
     <SheetContent initialFocus={buyer ? composer : undefined} data-enhanced={enhanced} className={`${styles.sheet} data-starting-style:opacity-100 data-ending-style:opacity-100`} aria-describedby="assistant-description" closeLabel={t("Đóng", "Close")}>
       <SheetHeader className={styles.header}>
         <img alt="" src="/brand/companion.svg" width="44" height="44" />
-        <div><SheetTitle className={styles.title}>{t("Hỏi zen", "Ask zen")}</SheetTitle>
+        <div><SheetTitle render={<h1 />} className={styles.title}>{t("Hỏi zen", "Ask zen")}</SheetTitle>
           <SheetDescription id="assistant-description">{t("So sánh giá và kiểm tra tồn kho.", "Compare prices and check stock.")}</SheetDescription></div>
       </SheetHeader>
       {!buyer ? <div className="p-5"><p>{t("Đăng nhập bằng tài khoản người mua để hỏi zen.", "Sign in with a buyer account to ask zen.")}</p><CatalogueSignIn lang={lang} theme={theme} assistant /></div> : <>
@@ -149,7 +157,7 @@ export default function Chat({ buyer, enhanced }: { buyer: boolean; enhanced: bo
             followReply.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 1;
           }}>
           {!messages.length && !failedQuestion && <div className={styles.welcome}>
-            <h3>{t("Bạn đang tìm gì cho góc làm việc?", "What do you need for your workspace?")}</h3>
+            <h2>{t("Bạn đang tìm gì cho góc làm việc?", "What do you need for your workspace?")}</h2>
             {prompts.map(({ photo, text }) => <Button key={text} variant="ghost" onClick={() => {
               setQuestion(text);
               composer.current?.focus();
@@ -165,11 +173,11 @@ export default function Chat({ buyer, enhanced }: { buyer: boolean; enhanced: bo
               {step.state === "running" ? <LoaderCircle className="motion-safe:animate-spin" /> : step.state === "done" ? <Check /> : <CircleAlert />}
               {toolLabel(step.tool, t)}<span className="sr-only"> · {step.state === "running" ? t("Đang xử lý", "Running") : step.state === "done" ? t("Hoàn tất", "Done") : t("Lỗi", "Error")}</span>
             </p>)}
-            {message.content && <Answer text={message.content} tableLabel={t("Bảng so sánh", "Comparison table")} />}
+            {message.content && <Answer text={message.content} tableLabel={t("Bảng so sánh", "Comparison table")} columnLabel={t("Tiêu chí", "Criteria")} />}
           </>}
           {message.products?.map(product => <article key={product._id} className={styles.product}>
             {product.image && <img src={product.image} alt="" className="size-14 rounded-md object-cover" />}
-            <div><h3 className="font-semibold">{product.name}</h3><p className="text-muted-foreground">{product.seller}</p></div>
+            <div><h2 className="font-semibold">{product.name}</h2><p className="text-muted-foreground">{product.seller}</p></div>
             {product.variants.map(variant => <div key={variant.sku} className="flex flex-wrap items-center gap-2">
               <Link className="underline" href={"/products/" + encodeURIComponent(variant.sku) + "?" + preferences}>{variant.sku}</Link>
               <span className="tabular-nums font-semibold">{price(variant.price)}

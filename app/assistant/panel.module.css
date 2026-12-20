@@ -24,7 +24,7 @@
 }
 
 .sheet [data-slot="sheet-close"] { width: 44px; height: 44px; }
-.sheet :where(h2, h3, p, ul, ol) { margin-block: 0; }
+.sheet :where(h1, h2, h3, p, ul, ol) { margin-block: 0; }
 .sheet .title { font: 600 1.5rem/1.2 var(--font-serif); }
 .sheet .header {
   display: flex;
@@ -36,7 +36,7 @@
 }
 
 .welcome { margin-block: clamp(1rem, 13vh, 9rem) 0; }
-.welcome h3 {
+.welcome h2 {
   max-width: 18ch;
   margin-bottom: 2rem;
   font: 500 clamp(1.75rem, 8vw, 2.25rem)/1.25 var(--font-serif);

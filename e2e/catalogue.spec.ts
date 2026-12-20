@@ -155,7 +155,7 @@ test("assistant clears partial results on failed streams and accepts retries", a
 test("buyer streams assistant results and adds a product", async ({ page, email }) => {
   test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
   const citation = { _id: "fixture", name: "Đèn mẫu", category: "lamp", attributes: {}, seller: "zen", variants: [{ sku: "G0", price: 100000, available: 1 }] };
-  const text = "**Đèn phù hợp.**\n\n| Mẫu | Giá |\n| --- | --- |\n| G0 | 100.000 ₫ |\n\n- [Chi tiết](https://example.invalid)\n- ![Ảnh](https://example.invalid) <button>Không mở</button>";
+  const text = "**Đèn phù hợp.**\n\n| | Giá |\n| --- | --- |\n| G0 | 100.000 ₫ |\n\n- [Chi tiết](https://example.invalid)\n- ![Ảnh](https://example.invalid) <button>Không mở</button>";
   await page.route("**/api/assistant/chat", route => route.fulfill({ contentType: "text/event-stream", body:
     `event: step\ndata: ${JSON.stringify({ id: "1", tool: "search_products", pipeline: "hybrid", state: "done" })}\n\nevent: delta\ndata: ${JSON.stringify({ text })}\n\nevent: products\ndata: ${JSON.stringify({ items: [citation] })}\n\nevent: done\ndata: {}\n\n` }));
   await page.goto("/");
@@ -179,6 +179,18 @@ test("buyer streams assistant results and adds a product", async ({ page, email 
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator("strong").filter({ hasText: "Đèn phù hợp." })).toBeVisible();
   await expect(dialog.getByRole("cell", { name: "100.000 ₫" })).toBeVisible();
+  await expect(dialog.getByRole("columnheader", { name: "Tiêu chí" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { level: 1, name: "Hỏi zen" })).toBeVisible();
+  await expect(page.locator("#zen-page")).toHaveJSProperty("inert", true);
+  await dialog.evaluate(async panel => {
+    await Promise.all(panel.getAnimations().map(animation => animation.finished));
+  });
+  await page.locator("#zen-page button").first().evaluate(button => button.focus());
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  for (const key of ["Tab", "Shift+Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    await expect(dialog.locator(":focus")).toHaveCount(1);
+  }
   await expect(dialog.getByRole("listitem")).toHaveCount(2);
   await expect(dialog.locator('[src*="example.invalid"], [href*="example.invalid"]')).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Không mở" })).toHaveCount(0);
@@ -186,11 +198,22 @@ test("buyer streams assistant results and adds a product", async ({ page, email 
   await expect(dialog.getByText("Còn 1", { exact: true })).toHaveCount(process.env.ZEN_CHAT_SURFACE === "native" ? 0 : 1);
   await expect(dialog).not.toContainText(/search_products|hybrid|\*\*|\|/);
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+  let release!: () => void;
+  const blocked = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/_next/image**", async route => { await blocked; await route.continue(); });
   await dialog.getByRole("button", { name: "Thêm vào giỏ" }).click();
   await expect(dialog.getByRole("status")).toContainText("Đã thêm vào giỏ hàng.");
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
   await expect(trigger).toBeFocused();
+  await expect(page.locator("#zen-page")).toHaveJSProperty("inert", false);
+  const thumbnail = page.locator(".purchase-cart-grid .purchase-line img").first();
+  try {
+    await expect(thumbnail).toBeVisible();
+    await expect(thumbnail).toHaveJSProperty("naturalWidth", 0);
+    await expect(thumbnail).toHaveCSS("background-image", /data:image\/svg/);
+  } finally { release(); }
+  await expect.poll(() => thumbnail.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByText("Giỏ hàng đang trống")).toHaveCount(0);
   await expect(page.getByRole("spinbutton")).toHaveValue("1");
   await expect(page.getByRole("button", { name: "Giữ hàng ngay" }).first()).toBeEnabled();

@@ -31,7 +31,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <ZenTheme>
           <ChatPlacement>
             {qaEnabled() && <Suspense><AssistantPanel key={account?.role === "buyer" ? account._id : "guest"} buyer={account?.role === "buyer"} /></Suspense>}
-            {children}
+            <div id="zen-page" className="contents">{children}</div>
           </ChatPlacement>
           <Suspense><RouteFocus /></Suspense>
         </ZenTheme>
