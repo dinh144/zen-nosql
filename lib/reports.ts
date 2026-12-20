@@ -5,6 +5,7 @@ import { orders, usage, products, sellers, inventory } from "./db.ts";
 import type { UsageOperation, Category, Order } from "./model.ts";
 import { portraitThumbnails } from "./purchases.ts";
 const timezone = "Asia/Ho_Chi_Minh";
+const dayMs = 86400000;
 const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
 const day = {
   $dateToString: {
@@ -13,9 +14,17 @@ const day = {
     timezone,
   },
 };
+type DailySales = {
+  date: string;
+  count: number;
+  held: number;
+  amount: number;
+  reserved: number;
+  movingAverage: number;
+  cumulative: number;
+};
 type Metrics = {
   tests: { count: number; amount: number }[];
-  daily: { _id: string; count: number; held: number; amount: number; reserved: number }[];
   shops: { _id: string; amount: number }[];
   top: {
     _id: string;
@@ -36,11 +45,13 @@ export async function adminReport(now = new Date(), requestedEnd?: string, exclu
     { ...deadline, sort: { created: -1 }, projection: { _id: 0, created: 1 } });
   const end = selectedEnd ?? (latest ? localDate.format(latest.created) : today);
   const midnight = Date.parse(end + "T00:00:00+07:00");
-  const start = new Date(midnight - 6 * 86400000);
-  const created = { $gte: start, $lte: new Date(Math.min(now.getTime(), midnight + 86400000 - 1)) };
+  const start = new Date(midnight - 6 * dayMs);
+  const seriesStart = new Date(midnight - 12 * dayMs);
+  const seriesEnd = new Date(midnight + dayMs);
+  const created = { $gte: start, $lte: new Date(Math.min(now.getTime(), seriesEnd.getTime() - 1)) };
   const paid = { $in: ["$state", ["paid", "shipped"]] };
   const salesFilter = excludeTests ? [{ $match: { $or: [{ state: "held" }, { stripeTest: { $ne: true } }] } }] : [];
-  const [metrics, costs] = await Promise.all([
+  const [metrics, days, costs] = await Promise.all([
     orders
       .aggregate<Metrics>([
         { $match: { created, state } },
@@ -50,13 +61,6 @@ export async function adminReport(now = new Date(), requestedEnd?: string, exclu
               { $match: { stripeTest: true, state: { $ne: "held" } } },
               { $group: { _id: null, count: { $sum: 1 }, amount: { $sum: "$total" } } },
             ],
-            daily: [...salesFilter, { $group: {
-              _id: day,
-              count: { $sum: { $cond: [paid, 1, 0] } },
-              held: { $sum: { $cond: [paid, 0, 1] } },
-              amount: { $sum: { $cond: [paid, "$total", 0] } },
-              reserved: { $sum: { $cond: [paid, 0, "$total"] } },
-            } }],
             shops: [
               ...salesFilter,
               { $match: { state: { $ne: "held" } } },
@@ -92,6 +96,36 @@ export async function adminReport(now = new Date(), requestedEnd?: string, exclu
         },
       ], deadline)
       .next(),
+    orders.aggregate<DailySales>([
+      { $match: { created: { ...created, $gte: seriesStart }, state } },
+      ...salesFilter,
+      { $group: {
+        _id: { $dateTrunc: { date: "$created", unit: "day", timezone } },
+        count: { $sum: { $cond: [paid, 1, 0] } },
+        held: { $sum: { $cond: [paid, 0, 1] } },
+        amount: { $sum: { $cond: [paid, "$total", 0] } },
+        reserved: { $sum: { $cond: [paid, 0, "$total"] } },
+      } },
+      { $project: { _id: 0, bucket: "$_id", count: 1, held: 1, amount: 1, reserved: 1 } },
+      { $unionWith: { pipeline: [{ $documents: [{ bucket: seriesEnd }] }] } },
+      { $densify: { field: "bucket", range: { step: 1, unit: "day", bounds: [seriesStart, seriesEnd] } } },
+      { $match: { bucket: { $lt: seriesEnd } } },
+      { $fill: { output: { count: { value: 0 }, held: { value: 0 }, amount: { value: 0 }, reserved: { value: 0 } } } },
+      { $setWindowFields: {
+        sortBy: { bucket: 1 },
+        output: { movingAverage: { $avg: "$count", window: { documents: [-6, "current"] } } },
+      } },
+      { $match: { bucket: { $gte: start } } },
+      { $setWindowFields: {
+        sortBy: { bucket: 1 },
+        output: { cumulative: { $sum: "$count", window: { documents: ["unbounded", "current"] } } },
+      } },
+      { $sort: { bucket: 1 } },
+      { $project: {
+        date: { $dateToString: { date: "$bucket", format: "%Y-%m-%d", timezone } },
+        count: 1, held: 1, amount: 1, reserved: 1, movingAverage: 1, cumulative: 1,
+      } },
+    ], deadline).toArray(),
     usage
       .aggregate<{
         _id: { day: string; model: string; operation: UsageOperation };
@@ -118,14 +152,6 @@ export async function adminReport(now = new Date(), requestedEnd?: string, exclu
     sellers.find({ _id: { $in: metrics?.shops.map((s) => s._id) ?? [] } }, deadline).toArray(),
     portraitThumbnails((metrics?.top ?? []).map(row => ({ ...row, sku: row._id }))),
   ]);
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const date = localDate.format(start.getTime() + i * 86400000);
-    const row = metrics?.daily.find((d) => d._id === date);
-    return {
-      date, count: row?.count ?? 0, held: row?.held ?? 0,
-      amount: row?.amount ?? 0, reserved: row?.reserved ?? 0,
-    };
-  });
   return {
     kind: "admin" as const,
     now, today, end, selected, hasLatest: !!latest,

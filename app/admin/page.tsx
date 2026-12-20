@@ -33,6 +33,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const { theme } = preferences(params);
   const t = (vi: string, english: string) => en ? english : vi;
   const number = (value: number) => value.toLocaleString(en ? "en-GB" : "vi-VN");
+  const average = new Intl.NumberFormat(en ? "en-GB" : "vi-VN", { maximumFractionDigits: 2 });
   const usd = new Intl.NumberFormat(en ? "en-GB" : "vi-VN", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
   const exclude = adminExcludeInput.parse(params.exclude);
   const latest = "/admin?lang=" + lang + "&theme=" + theme + (exclude ? "&exclude=1" : "");
@@ -115,11 +116,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                 <TableHeader><TableRow>
                   <TableHead>{t("Ngày", "Date")}</TableHead>
                   <TableHead>{t("Đơn đã thanh toán", "Paid orders")}</TableHead>
+                  <TableHead>{t("Trung bình 7 ngày", "7-day average")}</TableHead>
+                  <TableHead>{t("Lũy kế trong tuần", "Week to date")}</TableHead>
                 </TableRow></TableHeader>
                 <TableBody>
                   {days.map(day => <TableRow key={day.date}>
                     <TableCell><time dateTime={day.date}>{short(day.date)}</time></TableCell>
                     <TableCell>{number(day.count)}</TableCell>
+                    <TableCell>{average.format(day.movingAverage)}</TableCell>
+                    <TableCell>{number(day.cumulative)}</TableCell>
                   </TableRow>)}
                 </TableBody>
               </Table>
