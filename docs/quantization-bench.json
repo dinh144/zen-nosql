@@ -1,0 +1,49 @@
+{
+  "database": "goc",
+  "collection": "products",
+  "vectorPath": "embedding2",
+  "dimensions": 768,
+  "productsWithVectorArray": 5000,
+  "queryCount": 50,
+  "sampling": "Evenly spaced by product ID; stored vectors; source product excluded from results",
+  "latency": "Sequential client-side aggregate and result fetch, nearest-rank percentiles, no warm-up",
+  "recall": "Mean fraction of the exact top 10 product IDs returned in the ANN top 10; strict ID overlap even at score ties",
+  "topK": 10,
+  "numCandidates": 400,
+  "exactBaseline": {
+    "index": "multimodal_float",
+    "latencyMs": {
+      "p50": 19.42583700000023,
+      "p95": 29.896287999999913
+    },
+    "boundaryTieQueries": 17
+  },
+  "indexes": [
+    {
+      "name": "multimodal",
+      "quantization": "scalar",
+      "size": {
+        "bytes": 19599360,
+        "source": "du -s -B1 of the mongot index data directory (allocated bytes)"
+      },
+      "latencyMs": {
+        "p50": 17.01634100000001,
+        "p95": 29.550549000000046
+      },
+      "recallAt10": 0.9099999999999997
+    },
+    {
+      "name": "multimodal_float",
+      "quantization": "none",
+      "size": {
+        "bytes": 15634432,
+        "source": "du -s -B1 of the mongot index data directory (allocated bytes)"
+      },
+      "latencyMs": {
+        "p50": 15.35845399999971,
+        "p95": 25.09775300000001
+      },
+      "recallAt10": 1
+    }
+  ]
+}
