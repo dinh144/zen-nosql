@@ -2,6 +2,10 @@
 !app/
 !lib/
 !public/
+!components/
+!hooks/
+!postcss.config.mjs
+!proxy.ts
 !deploy/
 deploy/*
 !deploy/app.mjs

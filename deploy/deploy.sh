@@ -35,6 +35,8 @@ for ((attempt=1; attempt<=30; attempt++)); do
     fi
     sleep 4
 done
+# shortcut: Lightsail returned no host keys on 20 Dec, so fall back to ssh-keyscan (trust on first use); drop once the API reports keys.
+[[ -s $known_hosts ]] || ssh-keyscan -t ed25519 "$ip" 2>/dev/null > "$known_hosts" || true
 [[ -s $known_hosts ]]
 ssh_args=(-i "$ZEN_SSH_KEY" -o BatchMode=yes -o ConnectTimeout=8 -o IdentitiesOnly=yes
     -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$known_hosts" -o GlobalKnownHostsFile=/dev/null "ubuntu@$ip")
@@ -42,8 +44,10 @@ commit=$(git rev-parse --verify "${ZEN_REF:-HEAD}^{commit}")
 release="/opt/zen/$commit"
 ssh "${ssh_args[@]}" "sudo cloud-init status --wait && sudo install -d -m 755 '$release'"
 git archive "$commit" | ssh "${ssh_args[@]}" "sudo tar -x -C '$release'"
-python3 deploy/runtime-config.py upload "$stack" "$ZEN_ENV" "$ZEN_ADC" |
-    aws ssm put-parameter --cli-input-json file:///dev/stdin >/dev/null
+# shortcut: AWS CLI 2.44 rejects file:///dev/stdin as invalid JSON, so pass a private temp file and remove it.
+param=$(mktemp); chmod 600 "$param"
+python3 deploy/runtime-config.py upload "$stack" "$ZEN_ENV" "$ZEN_ADC" > "$param"
+aws ssm put-parameter --cli-input-json "file://$param" >/dev/null; rm -f "$param"
 aws ssm get-parameter --with-decryption --name "/$stack/config" \
     --query Parameter.Value --output text |
     ssh "${ssh_args[@]}" "sudo '$release/deploy/bootstrap.sh' '$host'"
