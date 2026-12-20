@@ -6,7 +6,7 @@ import AccountForm from "../account-form";
 import type { Filters } from "./header";
 import "./sign-in.css";
 
-export default function CatalogueSignIn({ lang, theme, secondary = false, assistant = false }: Pick<Filters, "lang" | "theme"> & { secondary?: boolean; assistant?: boolean }) {
+export default function CatalogueSignIn({ lang, theme, secondary = false, assistant = false, create = false }: Pick<Filters, "lang" | "theme"> & { secondary?: boolean; assistant?: boolean; create?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const t = (vi: string, english: string) => lang === "vi" ? vi : english;
@@ -31,10 +31,10 @@ export default function CatalogueSignIn({ lang, theme, secondary = false, assist
       <Button variant={assistant ? "default" : "zen"} type="button" className={assistant ? "mt-3" : secondary ? "browse-secondary-signin" : "dir-g-button"} onClick={(event) => {
         event.currentTarget.focus({ preventScroll: true });
         setOpen(true);
-        setRegister(false);
+        setRegister(create);
         dialog.current?.showModal();
       }}>
-        {t("Đăng nhập", "Sign in")}
+        {create ? t("Tạo tài khoản", "Create account") : t("Đăng nhập", "Sign in")}
       </Button>
       <dialog ref={dialog} className="browse-login" aria-labelledby={titleId} onClose={() => setOpen(false)}
         onCancel={event => { if (pending) event.preventDefault(); }} onClick={(event) => {

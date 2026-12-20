@@ -30,7 +30,7 @@ async function expectPhotoBelowHeading(page: Page, photo: string, width: number)
 for (const width of [900, 901]) {
   test(`sample Studio and heading fit the viewport at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await page.goto("/?studio=1");
     await expect(page.locator("[data-zen-photo-ready]")).toHaveAttribute("data-zen-photo-ready", "true");
     await page.evaluate(() => document.fonts.ready);
     const heading = page.getByRole("heading", { level: 1 });
@@ -45,7 +45,7 @@ for (const width of [900, 901]) {
 test("phone sample keeps the header and title clear of the photo markers", async ({ page }) => {
   for (const [width, theme] of phoneViews) {
     await page.setViewportSize({ width, height: width === 360 ? 740 : 844 });
-    await page.goto("/?theme=" + theme);
+    await page.goto("/?studio=1&theme=" + theme);
     await expect(page.locator(".photo .tag")).toHaveCount(4);
     await expectPhotoBelowHeading(page, ".studio-g-sample-photo .desk", width);
     const boxes = await page.locator(".photo .tag").evaluateAll(markers => markers.map(marker => {
@@ -70,7 +70,7 @@ test("phone sample keeps the header and title clear of the photo markers", async
 test("phone shoppers can review the savings and see every item before adding the set", async ({ page }) => {
   test.skip(process.env.ZEN_INLINE_EDITS !== "1", "Inline edits disabled");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/?studio=1");
   const suggestion = page.getByRole("region", { name: "Phương án tiết kiệm" });
   await expect(suggestion).toHaveCount(0);
   await page.getByRole("button", { name: "Xem phương án tiết kiệm" }).click();
@@ -95,7 +95,7 @@ test("phone shoppers can review the savings and see every item before adding the
 for (const viewport of [{ width: 1200, height: 900 }, { width: 844, height: 390 }]) {
   test(`sample markers can be tabbed to and clicked at ${viewport.width} × ${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/");
+    await page.goto("/?studio=1");
     const markers = page.locator(".photo .tag");
     const labels = page.getByRole("button", { name: "Ẩn nhãn" });
     await labels.focus();
@@ -118,7 +118,7 @@ for (const viewport of [{ width: 1200, height: 900 }, { width: 844, height: 390 
 }
 
 test("Studio supports keyboard, English and dark mode", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?studio=1");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await page.getByRole("button", { name: "Dark theme" }).click();
   if (process.env.ZEN_CATALOGUE_QA === "1") {
@@ -134,7 +134,7 @@ test("Studio supports keyboard, English and dark mode", async ({ page }) => {
   ).toEqual([]);
 });
 test("buy pinned set, reserve and release without Stripe", async ({ page, email }) => {
-  await page.goto("/");
+  await page.goto("/?studio=1");
   await page.getByRole("slider").press("Home");
   await expect(page.locator("[data-zen-buy-set]")).toBeDisabled();
   await page.getByRole("slider").press("End");
@@ -238,7 +238,7 @@ test("live photo to hybrid set and stock reservation", async ({ page, email }) =
   );
   test.setTimeout(100000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
+  await page.goto("/?studio=1");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.fill("[name=email]", email);
   await page.fill("[name=password]", crypto.randomUUID());
@@ -336,16 +336,16 @@ test("failed photo matching preserves edited labels and offers retry and sample 
 
 test("Studio and the document share the system theme and remember a manual choice", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/?lang=en");
+  await page.goto("/?studio=1&lang=en");
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await expect(page.locator(".studio-g")).toHaveAttribute("data-theme", "dark");
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator(".studio-g")).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: "Dark theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.goto("/");
+  await page.goto("/?studio=1");
   await expect(page.locator(".studio-g")).toHaveAttribute("data-theme", "dark");
-  await page.goto("/?theme=light");
+  await page.goto("/?studio=1&theme=light");
   await expect(page.locator("html")).toHaveClass(/\blight\b/);
   await expect(page.locator(".studio-g")).toHaveAttribute("data-theme", "light");
 });

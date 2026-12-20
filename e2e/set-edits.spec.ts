@@ -4,7 +4,7 @@ import { test } from "./fixtures";
 
 test("inline edits obey the flag and preview a swap before applying with undo", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/?studio=1");
   const cheaper = page.getByRole("button", { name: "Tìm món rẻ hơn" });
   if (process.env.ZEN_INLINE_EDITS !== "1") {
     await expect(cheaper).toHaveCount(0);
@@ -43,7 +43,7 @@ test("inline edits obey the flag and preview a swap before applying with undo", 
 test("a round trip on the slider cannot restore a superseded swap", async ({ page }) => {
   test.skip(process.env.ZEN_INLINE_EDITS !== "1", "Inline edits disabled");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/?studio=1");
   const slider = page.getByRole("slider");
   const total = page.locator(".checkout .total strong");
   await slider.press("End");
@@ -61,7 +61,7 @@ test("a round trip on the slider cannot restore a superseded swap", async ({ pag
 
 test("keyboard focus follows the suggested swap through apply and undo", async ({ page }) => {
   test.skip(process.env.ZEN_INLINE_EDITS !== "1", "Inline edits disabled");
-  await page.goto("/");
+  await page.goto("/?studio=1");
   await page.getByRole("slider").press("End");
   await page.getByRole("button", { name: "Xem phương án tiết kiệm" }).press("Enter");
   const apply = page.getByRole("button", { name: "Áp dụng thay đổi" });
@@ -75,7 +75,7 @@ test("keyboard focus follows the suggested swap through apply and undo", async (
 
 test("inline replacement undo is immediately accessible and restores keyboard focus", async ({ page }) => {
   test.skip(process.env.ZEN_INLINE_EDITS !== "1", "Inline edits disabled");
-  await page.goto("/");
+  await page.goto("/?studio=1");
   const total = page.locator(".checkout .total strong");
   const before = await total.innerText();
   await page.getByRole("button", { name: "Tìm món khác" }).first().click();
@@ -91,7 +91,7 @@ test("inline replacement undo is immediately accessible and restores keyboard fo
 
 test("text edits obey the flag and a five-item proposal can be applied, pinned and undone", async ({ page, email }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/?studio=1");
   const signIn = page.getByRole("button", { name: "Đăng nhập để nhờ zen chỉnh bộ sản phẩm" });
   if (process.env.ZEN_TEXT_EDITS !== "1") {
     await expect(signIn).toHaveCount(0);
@@ -139,7 +139,7 @@ test("text edits obey the flag and a five-item proposal can be applied, pinned a
 test("adding a lamp creates a separate slot when the set already has a lamp", async ({ page, email }) => {
   test.skip(process.env.ZEN_TEXT_EDITS !== "1" || process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires fixture text edits");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/?studio=1");
   await page.getByRole("button", { name: "Đăng nhập để nhờ zen chỉnh bộ sản phẩm" }).click();
   await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
@@ -169,7 +169,7 @@ for (const lang of ["vi", "en"]) {
     test.setTimeout(60000);
     const t = (vi: string, en: string) => lang === "en" ? en : vi;
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/?lang=" + lang);
+    await page.goto("/?studio=1&lang=" + lang);
     await page.getByRole("button", { name: t("Đăng nhập để nhờ zen chỉnh bộ sản phẩm", "Sign in to ask zen to adjust your set") }).click();
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(crypto.randomUUID());
@@ -199,7 +199,7 @@ for (const lang of ["vi", "en"]) {
     if (lang === "vi") {
       let intercept!: (route: import("@playwright/test").Route) => void;
       const intercepted = new Promise<import("@playwright/test").Route>(resolve => { intercept = resolve; });
-      await page.route("**/?lang=vi", intercept, { times: 1 });
+      await page.route("**/?studio=1&lang=vi", intercept, { times: 1 });
       await text.fill("fixture style");
       await text.dispatchEvent("compositionstart");
       await text.press("Enter");
@@ -298,7 +298,7 @@ for (const lang of ["vi", "en"]) {
 test("Studio proposal is accessible at phone and desktop widths in both themes", async ({ page, email }) => {
   test.skip(process.env.ZEN_E2E_FIXTURE_HAIKU !== "1", "Requires the local Haiku fixture");
   test.setTimeout(60000);
-  await page.goto("/");
+  await page.goto("/?studio=1");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
@@ -308,7 +308,7 @@ test("Studio proposal is accessible at phone and desktop widths in both themes",
   await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
   for (const [width, theme] of [[360, "light"], [360, "dark"], [390, "light"], [390, "dark"], [1440, "light"], [1440, "dark"]] as const) {
     await page.setViewportSize({ width, height: width <= 390 ? 844 : 900 });
-    await page.goto("/?theme=" + theme);
+    await page.goto("/?studio=1&theme=" + theme);
     if (process.env.ZEN_DISCOVERY_SHOTS) {
       await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
       await page.screenshot({ path: process.env.ZEN_DISCOVERY_SHOTS + "/studio-" + width + "-" + theme + ".png" });
@@ -345,7 +345,7 @@ for (const lang of ["vi", "en"]) {
     test.skip(process.env.ZEN_TEXT_EDITS !== "1");
     test.setTimeout(90000);
     const en = lang === "en";
-    await page.goto("/?theme=light&lang=" + lang);
+    await page.goto("/?studio=1&theme=light&lang=" + lang);
     await page.getByRole("button", { name: en ? "Sign in" : "Đăng nhập", exact: true }).click();
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(crypto.randomUUID());
@@ -395,7 +395,7 @@ for (const lang of ["vi", "en"]) {
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`rail pin plays only on explicit pinning with motion preference ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion, colorScheme: "dark" });
-    await page.goto("/?lang=en");
+    await page.goto("/?studio=1&lang=en");
     const pin = page.locator(".products .pin").first();
     await expect(pin).toHaveAttribute("aria-pressed", "false");
     await pin.evaluate(button => {
@@ -432,7 +432,7 @@ test("trusted Vietnamese IME input submits only on plain Enter", async ({ page, 
   test.skip(browserName !== "chromium", "IME composition requires Chromium CDP");
   test.skip(process.env.ZEN_TEXT_EDITS !== "1" || process.env.ZEN_E2E_FIXTURE_HAIKU !== "1",
     "Requires Studio text edits and the local planner fixture");
-  await page.goto("/?lang=vi");
+  await page.goto("/?studio=1&lang=vi");
   await page.getByRole("button", { name: "Đăng nhập để nhờ zen chỉnh bộ sản phẩm" }).click();
   await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
@@ -487,7 +487,7 @@ test("trusted Vietnamese IME input submits only on plain Enter", async ({ page, 
 for (const check of ["cancellation", "contrast"]) {
   test("pending request " + check, async ({ page, email }) => {
     test.skip(process.env.ZEN_TEXT_EDITS !== "1" || process.env.ZEN_E2E_FIXTURE_HAIKU !== "1");
-    await page.goto("/?lang=en");
+    await page.goto("/?studio=1&lang=en");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.locator("[name=email]").fill(email);
     await page.locator("[name=password]").fill(crypto.randomUUID());
@@ -497,7 +497,7 @@ for (const check of ["cancellation", "contrast"]) {
     const text = page.locator("#set-edit-text");
     await text.fill("fixture style");
     const pending = Promise.withResolvers<import("@playwright/test").Route>();
-    await page.route("**/?lang=en", pending.resolve, { times: 1 });
+    await page.route("**/?studio=1&lang=en", pending.resolve, { times: 1 });
     await text.press("Enter");
     const route = await pending.promise;
     try {

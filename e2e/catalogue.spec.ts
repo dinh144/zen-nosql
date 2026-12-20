@@ -18,7 +18,7 @@ test("English and the selected theme travel between Studio and catalogue", async
     expect(html).toContain('<html lang="' + lang + '"');
     expect(html).toContain('property="og:locale" content="' + (lang === "en" ? "en_GB" : "vi_VN") + '"');
   }
-  await page.goto("/");
+  await page.goto("/?studio=1");
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -68,7 +68,7 @@ test("catalogue flag hides the page and assistant when disabled", async ({ page 
 test("assistant sign-in on direct Studio load updates Studio account and cart", async ({ page, email }) => {
   test.skip(process.env.ZEN_CATALOGUE_QA !== "1", "Catalogue disabled");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?theme=dark");
+  await page.goto("/?studio=1&theme=dark");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   const slider = page.getByRole("slider");
   await slider.press("End");

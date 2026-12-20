@@ -3,6 +3,32 @@ import { test } from "./fixtures";
 import { users } from "../lib/db.ts";
 import { passwordHash } from "../lib/password.ts";
 
+test("guests can preview Studio and register from the landing page, buyers return to Studio", async ({ page, email }) => {
+  const { AxeBuilder } = await import("@axe-core/playwright");
+  test.setTimeout(90000);
+  for (const lang of ["vi", "en"]) for (const theme of ["dark", "light"]) for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto(`/?lang=${lang}&theme=${theme}`);
+    await expect(page.locator(".landing h1")).toContainText(lang === "en" ? "Your desk" : "Góc làm việc");
+    await expect(page.locator(".landing picture img")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect((await new AxeBuilder({ page }).analyze()).violations.map(issue => issue.id)).toEqual([]);
+  }
+  await page.getByRole("link", { name: "Try a sample desk" }).click();
+  await expect(page.locator(".studio-g")).toBeVisible();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  const dialog = page.getByRole("dialog");
+  const password = crypto.randomUUID();
+  await dialog.locator("[name=email]").fill(email);
+  await dialog.locator("[name=password]").fill(password);
+  await dialog.locator("[name=confirmation]").fill(password);
+  await dialog.locator("[value=register]").click();
+  await expect(page.locator(".studio-g")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible();
+});
+
 for (const width of [1440, 390]) for (const theme of ["light", "dark"]) {
   test(`account lifecycle for all roles at ${width} in ${theme}`, async ({ page, email }) => {
     test.setTimeout(90000);
@@ -84,7 +110,7 @@ test("buyer session cookie and server session end together", async ({ page, emai
 test("Studio applies the system palette before hydration and restores focus after invalid login", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.route("**/_next/static/**/*.js", route => route.abort());
-  await page.goto("/?lang=en");
+  await page.goto("/?studio=1&lang=en");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator(".studio-g")).toHaveCSS("color", "rgb(255, 250, 240)");
   await page.unrouteAll();
@@ -133,13 +159,13 @@ test.describe("native account submission", () => {
 });
 
 test("a closed login attempt cannot mark a new dialog invalid", async ({ page }) => {
-  await page.goto("/?lang=en");
+  await page.goto("/?studio=1&lang=en");
   const login = page.getByRole("banner").getByRole("button", { name: "Sign in", exact: true });
   await login.click();
   await page.locator("[name=email]").fill("invalid@example.test");
   await page.locator("[name=password]").fill("invalid-password");
   const response = page.waitForResponse(r => !!r.request().headers()["next-action"]);
-  await page.route("**/?lang=en", async route => {
+  await page.route("**/?studio=1&lang=en", async route => {
     const result = await route.fetch();
     await page.keyboard.press("Escape");
     await expect(login).toBeFocused();
@@ -155,13 +181,13 @@ test("a closed login attempt cannot mark a new dialog invalid", async ({ page })
 });
 
 test("a late sign-in cannot upload a newly selected photo", async ({ page, email }) => {
-  await page.goto("/?lang=en");
+  await page.goto("/?studio=1&lang=en");
   const picker = page.locator("[data-zen-photo-ready=true]");
   await picker.setInputFiles("public/desk.webp");
   await page.locator("[name=email]").fill(email);
   await page.locator("[name=password]").fill(crypto.randomUUID());
   const pending = Promise.withResolvers<import("@playwright/test").Route>();
-  await page.route("**/?lang=en", pending.resolve, { times: 1 });
+  await page.route("**/?studio=1&lang=en", pending.resolve, { times: 1 });
   await page.locator("[data-register]").click();
   await page.locator("[name=confirmation]").fill(await page.locator("[name=password]").inputValue());
   await page.locator("[value=register]").click();

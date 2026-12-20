@@ -17,7 +17,7 @@ export function PrimaryLinks({ role, path, query, catalogue, category }: {
   }
   return links.length > 0 && <nav className="zen-links" aria-label={t("Điều hướng chính", "Main navigation")}>
     {links.map(([pathname, label]) => <Button variant="zen" nativeButton={false} key={pathname} render={<BuyerLink role="link" prefetch={false}
-      href={{ pathname, query: { ...query, ...(pathname === "/catalogue" && category ? { category } : {}) } }}
+      href={{ pathname, query: { ...query, ...(!role && pathname === "/" ? { studio: "1" } : {}), ...(pathname === "/catalogue" && category ? { category } : {}) } }}
       aria-current={path === pathname ? "page" : pathname === "/catalogue" && path.startsWith("/products/") ? "location" : undefined} />}>{label}</Button>)}
   </nav>;
 }

@@ -134,6 +134,8 @@ test("buyers reach chat by keyboard before the catalogue results", async ({ page
   const dialog = page.getByRole("dialog");
   await dialog.locator("[name=email]").fill(email);
   await dialog.locator("[name=password]").fill(crypto.randomUUID());
+  await dialog.locator("[data-register]").click();
+  await dialog.locator("[name=confirmation]").fill(await dialog.locator("[name=password]").inputValue());
   await dialog.locator("[value=register]").click();
   await expect(dialog).toBeHidden();
   await page.goto("/catalogue?lang=vi&category=mouse");
