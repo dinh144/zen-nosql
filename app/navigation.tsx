@@ -2,6 +2,7 @@ import { Button } from "../components/ui/button";
 import Link from "next/link";
 import { BuyerLink } from "./buyer-link";
 import { PrimaryLinks } from "./primary-links";
+import { ChatSlot } from "./assistant/placement";
 import { redirect } from "next/navigation";
 import { ThemeLink } from "./theme";
 import { LogOut, ShoppingBag } from "lucide-react";
@@ -43,6 +44,7 @@ export function Navigation({ role, path, params, filters = {} }: {
     <header className="zen-header">
       <Link className="dir-g-brand" href={home}><img src="/brand/mark.svg" alt="" />zen</Link>
       <nav className="zen-controls" aria-label={t("Tùy chọn", "Preferences")}>
+        {qaEnabled() && (!role || role === "buyer") && <ChatSlot />}
         <Button variant="zen" nativeButton={false} render={<Link role="link" className="dir-g-icon" scroll={false} href={{ pathname: path, query: { ...filters, ...query, lang: t("en", "vi") } }} />}>{t("EN", "VI")}</Button>
         <ThemeLink path={path} query={{ ...filters, ...query }} />
         {role === "buyer" && <Button variant="zen" nativeButton={false} render={<BuyerLink role="link" className="dir-g-icon" href={{ pathname: "/cart", query }}

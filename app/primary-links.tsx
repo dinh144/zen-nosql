@@ -1,5 +1,6 @@
 import { Button } from "../components/ui/button";
 import { BuyerLink } from "./buyer-link";
+import { ChatSlot } from "./assistant/placement";
 import type { Role } from "../lib/model";
 import "./navigation.css";
 
@@ -16,6 +17,7 @@ export function PrimaryLinks({ role, path, query, catalogue, category }: {
     if (role === "buyer") links.push(["/scenes", t("Ảnh của tôi", "My photos")], ["/orders", t("Đơn hàng", "Orders")]);
   }
   return links.length > 0 && <nav className="zen-links" aria-label={t("Điều hướng chính", "Main navigation")}>
+    {path === "/" && catalogue && <ChatSlot />}
     {links.map(([pathname, label]) => <Button variant="zen" nativeButton={false} key={pathname} render={<BuyerLink role="link" prefetch={false}
       href={{ pathname, query: { ...query, ...(!role && pathname === "/" ? { studio: "1" } : {}), ...(pathname === "/catalogue" && category ? { category } : {}) } }}
       aria-current={path === pathname ? "page" : pathname === "/catalogue" && path.startsWith("/products/") ? "location" : undefined} />}>{label}</Button>)}

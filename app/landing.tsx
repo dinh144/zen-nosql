@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import CatalogueSignIn from "./catalogue/sign-in";
 import type { Filters } from "./catalogue/header";
 import { ThemeLink } from "./theme";
+import { ChatSlot } from "./assistant/placement";
 import "./dir-g.css";
 import "./landing.css";
 
@@ -14,6 +15,7 @@ export default function Landing({ query, catalogue }: { query: Pick<Filters, "la
     <header>
       <span className="dir-g-brand"><img src="/brand/mark.svg" alt="" />zen</span>
       <nav aria-label={t("Tùy chọn", "Preferences")}>
+        {catalogue && <ChatSlot />}
         <Link className="dir-g-icon" href={{ pathname: "/", query: { ...query, lang: t("en", "vi") } }}>{t("EN", "VI")}</Link>
         <ThemeLink path="/" query={query} />
         <CatalogueSignIn {...query} />

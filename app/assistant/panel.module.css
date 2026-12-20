@@ -1,19 +1,17 @@
-.trigger {
-  position: fixed;
-  z-index: 24;
-  inset: auto 16px max(16px, env(safe-area-inset-bottom)) auto;
+:global(.zen-chat-slot) .trigger {
+  display: inline-flex;
+  gap: 6px;
   min-height: 44px;
   border-radius: 99px;
-  padding-inline: 16px;
-  box-shadow: 0 4px 20px #17100522;
+  padding-inline: 14px;
+  background: var(--g-accent);
+  color: var(--g-on-accent);
+  font-size: 13px;
+  font-weight: 700;
+  transition-property: transform;
 }
-body:has(.studio-g) .trigger { left: 16px; right: auto; }
-body:has(.landing) .trigger { position: absolute; top: 20px; right: max(270px, calc(50% - 420px)); bottom: auto; }
 @media (max-width: 680px) {
-  body:has(.landing) .trigger { top: 14px; right: calc(50% + 25px); width: 44px; padding: 0; font-size: 0; gap: 0; }
-}
-@media (max-width: 900px) {
-  body:has(.studio-g, .purchase-total) .trigger { bottom: calc(104px + env(safe-area-inset-bottom)); }
+  :global(.zen-chat-slot) .trigger { width: 44px; padding: 0; font-size: 0; gap: 0; }
 }
 
 .sheet[data-side] {

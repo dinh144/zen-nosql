@@ -5,6 +5,7 @@ import RouteFocus from "./route-focus";
 import { current } from "../lib/auth";
 import { qaEnabled } from "../lib/assistant/qa-contract";
 import AssistantPanel from "./assistant/panel";
+import { ChatPlacement } from "./assistant/placement";
 import "@fontsource-variable/lora";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
@@ -28,8 +29,10 @@ export default async function Layout({ children }: { children: React.ReactNode }
     <html lang={lang} suppressHydrationWarning>
       <body>
         <ZenTheme>
-          {qaEnabled() && <Suspense><AssistantPanel key={account?.role === "buyer" ? account._id : "guest"} buyer={account?.role === "buyer"} /></Suspense>}
-          {children}
+          <ChatPlacement>
+            {qaEnabled() && <Suspense><AssistantPanel key={account?.role === "buyer" ? account._id : "guest"} buyer={account?.role === "buyer"} /></Suspense>}
+            {children}
+          </ChatPlacement>
           <Suspense><RouteFocus /></Suspense>
         </ZenTheme>
       </body>

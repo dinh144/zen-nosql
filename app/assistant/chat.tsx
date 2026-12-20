@@ -12,6 +12,7 @@ import type { Citation } from "@/lib/assistant/qa-contract";
 import { addAssistantLine } from "./actions";
 import { categories, validSku } from "@/lib/model";
 import CatalogueSignIn from "../catalogue/sign-in";
+import { ChatTrigger } from "./placement";
 import { formatCount, priceFormatter } from "../catalogue/display";
 import styles from "./panel.module.css";
 
@@ -135,7 +136,7 @@ export default function Chat({ buyer, enhanced }: { buyer: boolean; enhanced: bo
 
   if (pathname === "/admin" || pathname.startsWith("/seller/")) return null;
   return <Sheet>
-    <SheetTrigger render={<Button className={styles.trigger} />}><img alt="" src="/brand/companion.svg" width="22" height="22" />{t("Hỏi zen", "Ask zen")}</SheetTrigger>
+    <ChatTrigger><SheetTrigger render={<Button className={`${styles.trigger} transition-transform`} />}><img alt="" src="/brand/companion.svg" width="22" height="22" />{t("Hỏi zen", "Ask zen")}</SheetTrigger></ChatTrigger>
     <SheetContent initialFocus={buyer ? composer : undefined} data-enhanced={enhanced} className={`${styles.sheet} data-starting-style:opacity-100 data-ending-style:opacity-100`} aria-describedby="assistant-description" closeLabel={t("Đóng", "Close")}>
       <SheetHeader className={styles.header}>
         <img alt="" src="/brand/companion.svg" width="44" height="44" />
