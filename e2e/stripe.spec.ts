@@ -89,7 +89,7 @@ for (const [title, number] of [
     const before = new Map((await inventory.find({
       _id: { $in: Array.from({ length: 12 }, (_, i) => "G" + i) },
     }).toArray()).map((stock) => [stock._id, stock]));
-    await page.goto("/");
+    await page.goto("/?studio=1");
     await page.getByRole("slider").press("End");
     await page.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
     await page.locator("[name=email]").fill(email);

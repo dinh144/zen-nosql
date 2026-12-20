@@ -7,6 +7,10 @@ On 21 Dec 2026 the shadcn CLI added the remaining Base Nova components,
 `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx` from shadcn/ui
 under the same MIT terms. Existing customized components were retained.
 
+The chat renderer uses `react-markdown` 10.1.0 (MIT, copyright Espen
+Hovlandsdal) and `remark-gfm` 4.0.1 (MIT, copyright Titus Wormer).
+Neither CopilotKit nor assistant-ui is included in the shipped application.
+
 | Registry | Source URL | Copied paths |
 | --- | --- | --- |
 | shadcn/ui (Base UI, Nova) | https://ui.shadcn.com/ | `components/ui/`, shared shadcn setup |

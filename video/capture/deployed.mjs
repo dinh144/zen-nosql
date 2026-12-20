@@ -54,7 +54,7 @@ async function signIn(role) {
   }
   const context = await browser.newContext(options);
   const page = await context.newPage();
-  await page.goto("/?lang=vi&theme=light");
+  await page.goto("/?studio=1&lang=vi&theme=light");
   await page.locator("input[data-zen-photo-ready=true]").waitFor({ state: "attached" });
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
@@ -234,7 +234,7 @@ async function admin(page) {
   await page.locator(".market-sales-chart").waitFor();
   await shot(page, "admin");
   await page.waitForTimeout(3000);
-  await page.locator("#market-search-example").selectOption("mouse");
+  await page.getByRole("button", { name: "Chuột than chì" }).click();
   await page.getByRole("button", { name: "So sánh trực tiếp" }).click();
   const comparison = page.locator(".market-rankings");
   await expect(comparison).toContainText(/Véc-tơ \d+/, { timeout: 45000 });
@@ -249,7 +249,7 @@ async function admin(page) {
 }
 
 try {
-  if (selected.has("title")) await film("01-title", null, "/?lang=vi", async page => {
+  if (selected.has("title")) await film("01-title", null, "/?studio=1&lang=vi", async page => {
     await page.getByRole("slider").press("End");
     await page.waitForTimeout(3200);
   });

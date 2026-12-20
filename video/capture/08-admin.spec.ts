@@ -5,7 +5,7 @@ test("admin sales, fixture rankings and historical benchmark", () => take("08-ad
   await expect(page.locator(".market-sales-chart")).toBeVisible();
   await page.waitForTimeout(3000);
   const evidence = page.locator("#mongodb-evidence");
-  await evidence.locator("#market-search-example").selectOption("lamp");
+  await evidence.getByRole("button", { name: "Đèn cam" }).click();
   await click(evidence.getByRole("button", { name: "So sánh trực tiếp" }));
   const comparisons = evidence.locator(".market-rankings");
   await expect(comparisons.getByRole("heading", { name: "Chỉ từ khóa" })).toBeVisible({ timeout: 35000 });

@@ -46,7 +46,7 @@ export async function take(id: string, role: Role, shoot: (page: Page, click: (e
   const main = localOrigin(process.env.VIDEO_APP_URL ?? "http://127.0.0.1:4428");
   const baseURL = stripe ? localOrigin(process.env.VIDEO_STRIPE_URL ?? "http://127.0.0.1:4679") : main;
   const route = localRoute(startPath ?? (catalogue ? (process.env.VIDEO_CATALOGUE_ROUTE ?? "/catalogue")
-    : (process.env.VIDEO_STUDIO_ROUTE ?? "/")), baseURL);
+    : (process.env.VIDEO_STUDIO_ROUTE ?? "/?studio=1")), baseURL);
   const options = { baseURL, proxy: fixtureBrowserProxy, serviceWorkers: "block" as const, colorScheme: "light" as const, locale: "vi-VN", viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, reducedMotion: "reduce" as const };
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const markers: ({ type: "click"; time: number; x: number; y: number } | { type: "wait"; name: string; start: number; end: number; cut: boolean })[] = [];

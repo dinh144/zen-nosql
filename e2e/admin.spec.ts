@@ -224,7 +224,7 @@ for (const role of ["seller", "admin"] as const) {
     try {
       await users.insertOne({ _id: id, email, role, hash: await passwordHash(password) });
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto("/");
+      await page.goto("/?studio=1");
       await page.getByRole("button", { name: "EN", exact: true }).click();
       await page.getByRole("button", { name: "Dark theme" }).click();
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
