@@ -824,6 +824,16 @@
 .app.studio-g .board .boardTitle h2 { font: 650 20px/1.15 'Lora Variable', Georgia, serif; }
 .app.studio-g .board .offer b { font-size: 14px; font-variant-numeric: tabular-nums; }
 .app.studio-g .board .pin { z-index: 1; }
+.app.studio-g > header .zen-chat-slot button:hover { color: var(--g-ink); }
+@media (max-width: 650px) {
+  .app.studio-g .board .studio-g-set { padding: 8px; }
+  .app.studio-g .board .dir-g-dock-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .app.studio-g .board .budget { width: 100%; }
+  .app.studio-g .board .boardTitle h2 { font-size: 16px; }
+  .app.studio-g .board .offer b { font-size: 12px; }
+  .app.studio-g > header .zen-chat-slot button { min-height: 36px; width: 36px; }
+  .app.studio-g > header .zen-links a { padding-inline: 6px; }
+}
 @media (min-width: 901px) {
   .app.studio-g .board .checkout { border-radius: 24px; padding: 20px; }
   .app.studio-g .studio:not(:has(.source)) .intro h1 span { display: block; }
