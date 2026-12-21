@@ -12,7 +12,9 @@ import { addProduct, removeProduct, saveProduct } from "./actions";
 
 const priceMax = 2147483647;
 
-export function AddProduct({ query, groups }: {
+export function AddProduct({ query, groups, shops, path = "/seller/inventory" }: {
+  shops?: { _id: string; name: string }[];
+  path?: string;
   query: { lang: "en" | "vi"; theme: string };
   groups: { label: string; styles: { image: string; label: string }[] }[];
 }) {
@@ -24,10 +26,15 @@ export function AddProduct({ query, groups }: {
       <ValidatedForm kind="product-create" lang={query.lang} className="product-form" action={submit} pending={pending}
         feedback={result && <p className="shop-feedback" role="status">
           {result.status === "created" ? <>{t("Đã thêm sản phẩm.", "Product added.")}{" "}
-            <Link className="shop-link" href={{ pathname: "/seller/inventory", query: { ...query, sku: result.sku } }}>
+            <Link className="shop-link" href={{ pathname: path, query: { ...query, [shops ? "q" : "sku"]: result.sku } }}>
               {t("Xem ", "View ") + result.sku}</Link></>
             : t("Chưa thêm được sản phẩm. Kiểm tra lại thông tin.", "Couldn’t add the product. Check the details.")}
         </p>}>
+        {shops && <label>{t("Cửa hàng", "Shop")}
+          <NativeSelect name="seller" required>
+            {shops.map((shop) => <NativeSelectOption key={shop._id} value={shop._id}>{shop.name}</NativeSelectOption>)}
+          </NativeSelect>
+        </label>}
         <label>{t("Mẫu", "Style")}
           <NativeSelect name="style" required>
             {groups.map(({ label, styles }) => <NativeSelectOptGroup key={label} label={label}>

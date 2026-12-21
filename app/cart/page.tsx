@@ -65,6 +65,13 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
     if (!result) redirect("/cart?conflict=1&" + suffix);
     redirect(result.url ?? "/orders/" + encodeURIComponent(result.order._id) + "?" + suffix);
   }
+  async function reserveCash() {
+    "use server";
+    if (!revision) return;
+    const result = await confirm(revision, query, true);
+    const suffix = new URLSearchParams(query);
+    redirect(result ? "/orders/" + encodeURIComponent(result.order._id) + "?" + suffix : "/cart?conflict=1&" + suffix);
+  }
   const checkoutButton = <Button variant="zen" type="submit" disabled={blocked} className="dir-g-button">
     {stripeReady ? t("Thanh toán thử", "Test checkout") : t("Giữ hàng ngay", "Reserve this set")}
   </Button>;
@@ -93,6 +100,10 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
             : t(`Giữ ngay trong ${holdTime}, đến khoảng ${holdUntil}. Chưa cần thanh toán.`, `Reserve now for ${holdTime}, until about ${holdUntil}. No payment required.`)}</p>}
           <p>{t("Mỗi thay đổi sẽ cập nhật giá của cả giỏ hàng.", "Prices update whenever you change your cart.")}</p>
           <CheckoutForm action={checkout} revision={cart.revision} lang={query.lang} className="purchase-checkout">{checkoutButton}</CheckoutForm>
+          {stripeReady && !blocked && <CheckoutForm action={reserveCash} revision={cart.revision} lang={query.lang} className="purchase-cash">
+            <Button type="submit" variant="outline">{t("Trả tiền mặt khi nhận hàng", "Pay cash on delivery")}</Button>
+            <small>{t(`Giữ hàng ${holdTime} để cửa hàng xác nhận.`, `Held for ${holdTime} while the shop confirms.`)}</small>
+          </CheckoutForm>}
           <StudioLink params={query} />
         </section>
       </div> : <section className="purchase-total dir-g-panel">

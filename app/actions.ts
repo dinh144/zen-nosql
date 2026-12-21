@@ -144,12 +144,12 @@ export async function historyForBuyer() {
       .toArray(),
   };
 }
-export async function confirm(revision: string, prefs?: { lang?: string; theme?: string }) {
+export async function confirm(revision: string, prefs?: { lang?: string; theme?: string }, cash = false) {
   const user = await current("buyer");
   if (!user || !reserveInput(prefs?.lang === "en" ? "en" : "vi").safeParse({ revision }).success) return null;
   try {
     const order = await reserve(user._id, revision);
-    const url = await stripeSession(order).catch(() => null);
+    const url = cash ? null : await stripeSession(order).catch(() => null);
     if (url) (await cookies()).set("zen-return", (prefs?.lang === "en" ? "en" : "vi") + "-" +
       (prefs?.theme === "dark" ? "dark" : "light"), { path: "/paid", maxAge: 3600, httpOnly: true, sameSite: "lax" });
     return { order, url };

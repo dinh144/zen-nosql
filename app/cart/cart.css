@@ -21,3 +21,6 @@
   .purchase-cart-grid .purchase-stock { margin-top: 4px; padding-top: 12px; }
   .purchase-cart-grid .purchase-cart-summary { gap: 10px; }
 }
+
+.purchase-cash { display: grid; gap: 6px; margin-top: 10px; }
+.purchase-cash button { min-height: 44px; border-radius: 99px; font-weight: 700; }

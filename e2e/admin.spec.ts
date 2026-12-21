@@ -244,7 +244,7 @@ for (const role of ["seller", "admin"] as const) {
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => window.innerWidth));
           const menu = page.getByRole("navigation", { name: "Main navigation" });
           const items = menu.getByRole("listitem");
-          await expect(items).toHaveCount(role === "seller" ? 2 : 3);
+          await expect(items).toHaveCount(role === "seller" ? 2 : 7);
           for (const item of await items.all()) {
             await expect(item).toHaveCSS("list-style-type", "none");
             const icon = item.getByRole("link").locator("svg");

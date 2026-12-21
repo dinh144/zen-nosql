@@ -8,10 +8,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { sellerInventory } from "../../../lib/reports";
-import { categories, labels } from "../../../lib/model";
+import { labels } from "../../../lib/model";
 import { Shop, shopContext, type Params } from "../shop";
-import { portraitStyles } from "../../../lib/portraits";
-import { attribute } from "../../catalogue/display";
+import { styleGroups } from "./style-groups";
 import { Edit } from "./edit";
 import { AddProduct, ManageProduct } from "./product-forms";
 import "./inventory.css";
@@ -45,12 +44,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
           <Button type="submit" className="shop-action"><Search />{t("Tìm mã", "Find SKU")}</Button>
         </ValidatedForm>
       </div>
-      <AddProduct query={query} groups={categories.map((category) => ({
-        label: labels[category][lang === "vi" ? 0 : 1],
-        styles: portraitStyles.filter((style) => style.category === category).map(({ image, attributes }) => ({
-          image, label: Object.entries(attributes).map(([key, value]) => attribute(lang, key, value)).join(" · "),
-        })),
-      }))} />
+      <AddProduct query={query} groups={styleGroups(lang)} />
       <h2 className="sr-only">{t("Danh sách sản phẩm", "Product list")}</h2>
       <div className="shop-list stock-list">
         {!data?.rows.length && <section className="shop-row">

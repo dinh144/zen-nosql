@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChartColumn, Database, LogOut, Moon, Package, ReceiptText, Sparkles, Sun, X } from "lucide-react";
+import { ChartColumn, Database, LogOut, Moon, Package, ReceiptText, Sparkles, Store, Sun, Users, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu,
@@ -56,9 +56,16 @@ function RoleSidebarBody({ role, path, query, filters, children, signOut }: Prop
     { href: "#market-report", label: t("Báo cáo", "Reports"), Icon: ChartColumn },
     { href: "#mongodb-evidence", label: t("Kiểm chứng MongoDB", "MongoDB evidence"), Icon: Database },
     { href: "#market-ai", label: t("Chi phí AI", "AI usage"), Icon: Sparkles },
+    { href: "/admin/users", label: t("Người dùng", "Users"), Icon: Users },
+    { href: "/admin/products", label: t("Sản phẩm", "Products"), Icon: Package },
+    { href: "/admin/orders", label: t("Đơn hàng", "Orders"), Icon: ReceiptText },
+    { href: "/admin/shops", label: t("Cửa hàng", "Shops"), Icon: Store },
   ];
+  // Report sections are anchors on /admin itself. Every other entry is a page.
+  const anchor = (href: string) => href.startsWith("#") && path === "/admin";
+  const target = (href: string) => href.startsWith("#") ? { pathname: "/admin", query, hash: href } : { pathname: href, query };
   const currentQuery = { ...filters, ...query };
-  const sectionHash = role === "admin" ? section || undefined : undefined;
+  const sectionHash = path === "/admin" ? section || undefined : undefined;
   const localeHref = { pathname: path, query: { ...currentQuery, lang: en ? "vi" : "en" }, hash: sectionHash };
   const themeHref = { pathname: path, query: { ...currentQuery, theme: next }, hash: sectionHash };
   const brand = role === "admin" ? "/admin" : "/seller/inventory";
@@ -76,15 +83,15 @@ function RoleSidebarBody({ role, path, query, filters, children, signOut }: Prop
       <SidebarContent>
         <nav aria-label={navName}>
           <SidebarMenu className="zen-role-menu" role="list">{sections.map(({ href, label, Icon }) => {
-            const active = role === "seller" ? path === href : (section || "#market-report") === href;
+            const active = anchor(href) ? (section || "#market-report") === href : path === href;
             const props = {
               "aria-label": label,
-              "aria-current": active ? (role === "seller" ? "page" : "location") as "page" | "location" : undefined,
+              "aria-current": active ? (anchor(href) ? "location" : "page") as "page" | "location" : undefined,
               onClick: () => { if (isMobile) setOpenMobile(false); },
             };
             return <SidebarMenuItem key={href}>
               <SidebarMenuButton className="zen-role-menu-button" isActive={active} tooltip={label}
-                render={role === "seller" ? <Link href={{ pathname: href, query }} {...props} /> : <a href={href} {...props} />}>
+                render={anchor(href) ? <a href={href} {...props} /> : <Link href={target(href)} {...props} />}>
                 <Icon aria-hidden="true" /><span className="zen-role-label">{label}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>;
@@ -113,8 +120,8 @@ function RoleSidebarBody({ role, path, query, filters, children, signOut }: Prop
     <div className="zen-role-content">
         <nav className="zen-role-fallback" hidden={hydrated} aria-label={navName}>
           {sections.map(({ href, label }) => <Link key={href}
-            aria-current={role === "seller" && href === path ? "page" : undefined}
-            href={role === "seller" ? { pathname: href, query } : href}>{label}</Link>)}
+            aria-current={href === path ? "page" : undefined}
+            href={anchor(href) ? href : target(href)}>{label}</Link>)}
           <Link href={localeHref}>{en ? "VI" : "EN"}</Link>
           <Link href={themeHref}>{themeLabel}</Link>
           <form action={signOut}><Button type="submit" variant="outline">
