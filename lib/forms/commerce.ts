@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { count, int32Max, message, sku, type FormLocale } from "./fields.ts";
+import { count, int32Max, message, sku, trimmedText, type FormLocale } from "./fields.ts";
 
 export const authErrors = {
   email: ["Nhập địa chỉ email hợp lệ.", "Enter a valid email address."],
@@ -64,4 +64,23 @@ export function stockEditInput(locale: FormLocale = "vi") {
   return z.object({ sku: sku(error), available: stockCount, held: stockCount, next: stockCount }, { error })
     .refine(({ available, held, next }) => available !== next && Math.max(available, next) + held <= int32Max,
       { error, path: ["next"] });
+}
+
+function productFields(locale: FormLocale) {
+  return {
+    name: trimmedText(80, message(locale, "Nhập tên sản phẩm, tối đa 80 ký tự.", "Enter a product name of up to 80 characters.")),
+    price: count(1, message(locale, "Nhập giá là số nguyên từ 1 ₫.", "Enter a whole price of at least 1 ₫.")).transform(Number),
+  };
+}
+
+export function productCreateInput(locale: FormLocale = "vi") {
+  return z.object({
+    ...productFields(locale),
+    style: z.string({ error: message(locale, "Chọn mẫu sản phẩm.", "Choose a product style.") }),
+    available: count(0, message(locale, "Nhập số lượng nguyên từ 0 trở lên.", "Enter a whole quantity of zero or more.")).transform(Number),
+  });
+}
+
+export function productEditInput(locale: FormLocale = "vi") {
+  return z.object({ ...productFields(locale), sku: sku(message(locale, "Mã sản phẩm không hợp lệ.", "Invalid SKU.")) });
 }

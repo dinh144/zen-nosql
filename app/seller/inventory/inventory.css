@@ -23,3 +23,18 @@
   .stock-list .shop-edit label { width: auto; }
   .stock-list .shop-edit button { padding-inline: 12px; }
 }
+.product-add { background: var(--g-surface); border: 1px solid var(--g-rule); border-radius: 20px; margin-bottom: 16px; }
+.product-manage { border-top: 1px solid var(--g-rule); }
+:is(.product-add, .product-manage) > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 24px;
+  cursor: pointer; font-weight: 650; list-style: none; border-radius: 16px;
+}
+:is(.product-add, .product-manage) > summary::-webkit-details-marker { display: none; }
+.product-manage > summary { text-decoration: underline; text-underline-offset: 4px; }
+.product-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 8px 24px 20px; }
+.product-form label { display: grid; gap: 4px; flex: 1 1 150px; font-size: 14px; font-weight: 600; }
+.product-form [data-slot="native-select-wrapper"], .shop .product-form [data-slot="input"] { width: 100%; }
+.product-form select { height: 44px; font-size: 16px; color: var(--g-ink); }
+.shop .product-form .product-confirm { display: flex; align-items: center; gap: 10px; min-height: 44px; flex-basis: 260px; }
+.shop .product-form input[type="checkbox"] { width: 20px; height: 20px; padding: 0; flex: none; }
+.shop .product-delete { color: var(--destructive); border: 1px solid currentColor; min-height: 44px; padding: 0 18px; border-radius: 99px; font-weight: 700; }

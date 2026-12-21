@@ -27,8 +27,8 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await inventory.deleteMany({ _id: { $in: skus } });
-  await products.deleteMany({ _id: { $in: ids }, seller: id });
+  await inventory.deleteMany({ _id: { $in: await products.distinct("variants.sku", { seller: id }) } });
+  await products.deleteMany({ seller: id });
   await sellers.deleteOne({ _id: id });
   await users.deleteOne({ _id: id });
   await client.close();
@@ -133,6 +133,42 @@ test("shop owner can find a SKU and change only its available count", async ({ p
   await checkViews(page, "inventory-empty", "/seller/inventory?sku=no-matching-sku");
 });
 
+test("shop owner can add, edit and delete a product", async ({ page }) => {
+  await visit(page, "/seller/inventory?theme=light");
+  await page.getByText("Thêm sản phẩm", { exact: true }).click();
+  const add = page.locator(".product-add");
+  await add.getByLabel("Mẫu").selectOption("/portraits/v1/mouse-graphite-claw.webp");
+  await add.getByLabel("Tên sản phẩm").fill("Chuột thử nghiệm");
+  await add.getByLabel("Giá (₫)").fill("99000");
+  await add.getByLabel("Số lượng", { exact: true }).fill("5");
+  await add.getByRole("button", { name: "Thêm vào kho" }).click();
+  await page.getByRole("link", { name: /^Xem N/ }).click();
+  const row = page.locator(".shop-list [data-slot=accordion-item]");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Chuột thử nghiệm");
+  await page.getByText("Sửa hoặc xóa sản phẩm").click();
+  await row.getByLabel("Tên sản phẩm").fill("Chuột đã sửa");
+  await row.getByLabel("Giá (₫)").fill("89000");
+  await row.getByRole("button", { name: "Lưu sản phẩm" }).click();
+  await expect(page.getByText("Đã lưu sản phẩm.")).toBeVisible();
+  await expect(row.locator(".shop-trigger")).toContainText("89.000");
+  await expect(row.locator(".shop-trigger")).toContainText("Chuột đã sửa");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect((await new AxeBuilder({ page }).analyze()).violations.map(v => [v.id, v.nodes[0]?.target])).toEqual([]);
+    if (process.env.ZEN_SELLER_SHOTS) await page.screenshot({ path: process.env.ZEN_SELLER_SHOTS + "/product-crud-" + width + ".png", fullPage: true });
+  }
+  const code = new URL(page.url()).searchParams.get("sku")!;
+  await row.getByRole("button", { name: "Xóa sản phẩm" }).click();
+  expect(await products.countDocuments({ _id: code })).toBe(1);
+  await row.getByRole("checkbox").check();
+  await row.getByRole("button", { name: "Xóa sản phẩm" }).click();
+  await expect(page.getByRole("heading", { name: "Không tìm thấy sản phẩm." })).toBeVisible();
+  expect(await products.countDocuments({ _id: code })).toBe(0);
+  expect(await inventory.countDocuments({ _id: code })).toBe(0);
+});
+
 test("orders show this shop’s subtotal and omit private fields even in the response", async ({ page }) => {
   const line = {
     seller: id, sku, name: "Cam", category: "lamp" as const, qty: 2, price: 260000, image: "/item-0.webp",
@@ -189,8 +225,8 @@ test("mobile seller can edit a second row and sign out without scripts", async (
     const nav = page.getByRole("navigation", { name: "Main navigation" });
     await expect(nav.getByRole("link", { name: "Inventory" })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("link", { name: "VI", exact: true })).toBeVisible();
-    const second = page.locator(".shop-list details").nth(1);
-    await second.locator("summary").press("Enter");
+    const second = page.locator(".shop-list [data-slot=accordion-item]").nth(1);
+    await second.locator(".shop-trigger").press("Enter");
     const count = second.getByRole("spinbutton");
     await expect(count).toBeVisible();
     await count.fill("13");

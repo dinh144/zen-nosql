@@ -8,9 +8,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { sellerInventory } from "../../../lib/reports";
-import { labels } from "../../../lib/model";
+import { categories, labels } from "../../../lib/model";
 import { Shop, shopContext, type Params } from "../shop";
+import { portraitStyles } from "../../../lib/portraits";
+import { attribute } from "../../catalogue/display";
 import { Edit } from "./edit";
+import { AddProduct, ManageProduct } from "./product-forms";
 import "./inventory.css";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
@@ -42,6 +45,12 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
           <Button type="submit" className="shop-action"><Search />{t("Tìm mã", "Find SKU")}</Button>
         </ValidatedForm>
       </div>
+      <AddProduct query={query} groups={categories.map((category) => ({
+        label: labels[category][lang === "vi" ? 0 : 1],
+        styles: portraitStyles.filter((style) => style.category === category).map(({ image, attributes }) => ({
+          image, label: Object.entries(attributes).map(([key, value]) => attribute(lang, key, value)).join(" · "),
+        })),
+      }))} />
       <h2 className="sr-only">{t("Danh sách sản phẩm", "Product list")}</h2>
       <div className="shop-list stock-list">
         {!data?.rows.length && <section className="shop-row">
@@ -69,6 +78,8 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
                 </> : <p>{t("Chưa có dữ liệu kho.", "Stock data unavailable.")}</p>}
               </div>
             ))}
+            <ManageProduct id={product._id} name={product.name} english={lang === "en"}
+              variants={product.variants.map(({ sku, price }) => ({ sku, price }))} />
             </div>
           </details>
         ))}

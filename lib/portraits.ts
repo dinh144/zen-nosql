@@ -1,4 +1,4 @@
-import { features, type Category, type Product } from "./model.ts";
+import { categories, features, type Category, type Product } from "./model.ts";
 
 const finishes: Partial<Record<Category, Record<string, string>>> = {
   lamp: { "Cam đất Tangerine": "tangerine", "Trắng sữa Milk white": "milk-white", "Vàng bơ Butter yellow": "butter-yellow" },
@@ -58,6 +58,17 @@ export function portrait(product: Pick<Product, "category" | "attributes">) {
   const shape = geometries[feature];
   return finish && shape ? `/portraits/v1/${category}-${finish}-${shape}.webp` : undefined;
 }
+
+// Every category, finish and feature combination that has its own image. The image path identifies the style.
+export const portraitStyles = categories.flatMap(category => {
+  const finishNames = genericFeatures[category] ? genericFinishes.map(([name]) => name) : Object.keys(finishes[category] ?? {});
+  const featureNames = genericFeatures[category] ?? Object.keys(shapes[category] ?? {});
+  return finishNames.flatMap(finish => featureNames.flatMap(feature => {
+    const attributes = { finish, [features[category]]: feature };
+    const image = portrait({ category, attributes });
+    return image ? [{ image, category, attributes }] : [];
+  }));
+});
 
 export function seedPortrait(product: Product) {
   const image = portrait(product);

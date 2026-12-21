@@ -220,11 +220,14 @@ async function stocked(slot: Slot, rows: SearchRow[], finish?: string, withEvide
     if (!offers.includes(item) && offers.length < 8) offers.push(item);
   return { ...slot, ...stockEvidence, offers };
 }
+// The Studio sample needs these seeded products, so sellers cannot delete them.
+export const studioSampleIds = Array.from({ length: 12 }, (_, i) => "P" + i);
+
 export async function example(sku?: string) {
   const picked = sku ? await products.findOne({ "variants.sku": sku, category: { $in: categories.slice(0, 4) } },
     { projection: noVectors }) : null;
   const rows = await products
-    .find({ _id: { $in: Array.from({ length: 12 }, (_, i) => "P" + i) } }, { projection: noVectors })
+    .find({ _id: { $in: studioSampleIds } }, { projection: noVectors })
     .sort({ "variants.price": -1, _id: 1 })
     .toArray();
   return Promise.all(

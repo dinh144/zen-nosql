@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { ZodType } from "zod";
 import {
-  addSetInput, authInput, buyerReceiptInput, cartLineInput, releaseInput, requoteInput, reserveInput, stockEditInput,
+  addSetInput, authInput, buyerReceiptInput, cartLineInput, productCreateInput, productEditInput, releaseInput, requoteInput, reserveInput, stockEditInput,
 } from "../lib/forms/commerce.ts";
 import { formFields, type FormLocale } from "../lib/forms/fields.ts";
 import {
@@ -17,6 +17,7 @@ const code = "ĐÈN 01+ABC123";
 const maxSku = "A".repeat(64);
 const revision = "a".repeat(36);
 const stock = { sku: code, available: "10", held: "3", next: "0" };
+const product = { sku: code, style: "/lamp.webp", name: " Đèn ", price: "120000", available: "3" };
 const auth = { email: "  ZEN@example.test  ", password: "1234567890", mode: "login" };
 const line = { sku: code, revision, action: "update", qty: "1" };
 const offer = { sku: code, price: 100 };
@@ -62,6 +63,10 @@ const cases: Case[] = [
     invalid: Array(9).fill(offer), messages: ["Bộ sản phẩm không hợp lệ.", "Invalid set."] },
   { name: "stock edit", schema: stockEditInput, valid: stock, boundary: { ...stock, held: "1", next: "2147483646" },
     invalid: { ...stock, held: "1", next: "2147483647" }, messages: ["Nhập số nguyên mới", "Enter a different whole number"] },
+  { name: "product create", schema: productCreateInput, valid: product, boundary: { ...product, price: "1", available: "0" },
+    invalid: { ...product, price: "0" }, messages: ["Nhập giá là số nguyên", "Enter a whole price"] },
+  { name: "product edit", schema: productEditInput, valid: product, boundary: { ...product, name: "n".repeat(80) },
+    invalid: { ...product, name: "n".repeat(81) }, messages: ["Nhập tên sản phẩm", "Enter a product name"] },
   { name: "product comparison", schema: productCompareInput, valid: { sku: code, with: "G0" },
     boundary: { sku: code, with: maxSku }, invalid: { sku: code, with: code }, messages: skuMessage },
   { name: "seller report page", schema: sellerPageInput, valid: 0, boundary: 500, invalid: 501,

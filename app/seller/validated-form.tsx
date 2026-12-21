@@ -3,15 +3,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRef, useState, type ReactNode, type ComponentProps, type FormEvent } from "react";
 import { useForm, type FieldValues, type Resolver } from "react-hook-form";
-import { stockEditInput } from "../../lib/forms/commerce";
+import { productCreateInput, productEditInput, stockEditInput } from "../../lib/forms/commerce";
 import { formFields, type FormLocale } from "../../lib/forms/fields";
 import { adminComparisonInput, adminWeekInput, sellerInventoryInput, sellerReceiptInput, sellerSkuInput } from "../../lib/forms/queries";
 
 type Validation =
-  | { kind: "stock" | "inventory" | "receipt" | "comparison"; today?: never }
+  | { kind: "stock" | "product-create" | "product-edit" | "inventory" | "receipt" | "comparison"; today?: never }
   | { kind: "week"; today: string };
 const names = {
   stock: ["sku", "available", "held", "next"],
+  "product-create": ["style", "name", "price", "available"],
+  "product-edit": ["sku", "name", "price"],
   inventory: ["sku", "page"],
   receipt: ["receipt", "after"],
   comparison: ["category", "label"],
@@ -21,6 +23,8 @@ const names = {
 function schema(validation: Validation, lang: FormLocale) {
   switch (validation.kind) {
     case "stock": return stockEditInput(lang);
+    case "product-create": return productCreateInput(lang);
+    case "product-edit": return productEditInput(lang);
     case "inventory": return sellerInventoryInput(lang)
       .refine(value => !value.sku || sellerSkuInput(lang).safeParse(value.sku).success, {
         path: ["sku"], message: lang === "vi" ? "Mã sản phẩm không hợp lệ." : "Invalid SKU.",
